@@ -335,3 +335,19 @@ BossCombat/WeaverCombat 按活动时间推进，冻结取消招式；死亡、�
 ## 结算战报与流派卡
 
 `RunStats` 仅保存固定标量计数器（四通道实际扣血伤害、击杀/Boss 击杀、承伤/护盾吸收、普攻/E/Q 施放次数），战斗逐帧路径不分配数组、日志或更新 DOM；快照采用脏标记缓存，重开与新开局统一归零。`RunSummaryPanel` 仅在通关或死亡且游戏循环休眠后按批次键渲染一次，复用已缓存的流派角色立绘地址与同一份编译构筑结果，不使用网页定时器或循环动画，事件由 `AbortController` 统一解除。导出 PNG 仅在点击「保存流派卡」时创建一次性离屏 Canvas 渲染并立即释放对象 URL，不触碰 Phaser 纹理缓存；手机真机与完整 6–8 分钟对局验证仍待实测。
+
+## 热路径索引与临时对象清理（2026-11-23）
+
+- **改动**：
+  - `EnemySystem` 维护 `enemyById: Map<number, Enemy>` 与公开 `find(id)` / `has(enemy)` 方法，将 `hit` / `freeze` / `accumulateFrost` / `slow` / `selfDestruct` 及火球溅射、闪电连锁/雷印的 $O(n)$ 线性查找降为 $O(1)$；同时维护活动灼烧列表 `burning` 与复用缓冲 `burnBuffer`，无灼烧敌人时 $O(1)$ 返回，避免 `updateBurns` 逐帧浅拷贝 `[...this.enemies]`。
+  - `IceSpell` 移除每帧 `liveIds` Set 及每根冰矛的 `filter().map().filter().sort()` 链式分配，改用 `enemies.find(id)` 与复用 `hits` 缓冲。
+  - `FireballSpell` 首次爆炸时复用 `nearby` / `nearbyPool` 并按爆炸半径平方预筛选，回调使用 `enemies.find(id)`。
+  - `LightningSpell` 移除 `update` 中每帧 `alive` Map 与 `cast` 末尾 `liveIds` Set，改用 `enemies.find(id)` / `enemies.has(enemy)`，并复用 `chainCandidates` / `forkCandidates` / `dischargeCandidates` 缓冲（同步结算后立即清空引用，重开统一清理）。
+  - `ArenaScene.publish` 复用 `enemyPositions` / `enemyPositionPool` 对象槽位，`main.ts` 复用 `activeEnemyIds` Set 并以 `markerTransforms` 缓存替代每 80 ms 对 SVG 节点的 `getAttribute('transform')` 读取。
+- **可比测量**（macOS，Node.js v24.16.0 `--experimental-transform-types`，72 怪高压逻辑桩环境，每组 2 次预热 + 7 次采样，取中位数与 p95）：
+  - `fireball-72-cluster`（900 帧多发穿透爆燃灼烧）：中位数 2.119 ms → 1.888 ms（p95 4.638 ms → 4.443 ms）
+  - `ice-72-lances`（1200 帧 4 根穿透追袭冰矛）：中位数 6.373 ms → 3.809 ms（p95 8.996 ms → 6.465 ms）
+  - `lightning-72-chain-charge`（1200 帧 18 跳主链+分叉+蓄雷）：中位数 7.306 ms → 5.058 ms（p95 8.333 ms → 5.707 ms）
+  - `enemy-hit-lookup-72x2000`（72 怪 × 2000 轮 `hit`）：中位数 2.733 ms → 2.081 ms（p95 2.934 ms → 2.176 ms）
+  - `enemy-burns-72x2000`（1000 帧无灼烧 + 1000 帧 72 怪灼烧）：中位数 0.851 ms → 0.819 ms（p95 0.863 ms → 0.866 ms）
+- **局限**：以上数据仅覆盖 Node 逻辑热路径（已桩化 Phaser 渲染对象），未包含浏览器 WebGL 渲染、SVG DOM 布局重绘耗时及手机真机 6–8 分钟完整对局采样。

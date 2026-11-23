@@ -67,6 +67,9 @@ export interface Enemy {
 /** Bounded mixed enemies; scene owns cleanup. All timers use active game time. */
 export class EnemySystem {
   readonly enemies: Enemy[] = [];
+  private enemyById = new Map<number, Enemy>();
+  private burning: Enemy[] = [];
+  private burnBuffer: Enemy[] = [];
   kills = 0;
   readonly waveClock = new WaveClock(ENEMY.waveInterval, wave => wave % 5 === 0 ? ENEMY.bossWaveInterval : ENEMY.waveInterval);
   readonly waves = new WaveTracker();
@@ -88,6 +91,9 @@ export class EnemySystem {
   private clearedDuringUpdate = false;
 
   constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.special = new SpecialEnemyCombat(scene); this.bosses = new BossCombat(scene); this.areaAttacks = new AreaAttacks(scene); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.effects = new CombatEffects(scene); }
+
+  find(id: number): Enemy | undefined { return this.enemyById.get(id); }
+  has(enemy: Enemy): boolean { return this.enemyById.get(enemy.id) === enemy; }
 
   private spawn(player: Player, wave: number, kind: EnemyKind): boolean {
     if (this.enemies.length >= this.capacity - Number(!isBoss(kind))) return false;
@@ -123,8 +129,10 @@ export class EnemySystem {
       background.setY(-spec.radius - 42);bar.setY(-spec.radius - 42).setFillStyle(0xffb36f);
       view.add(this.scene.add.image(0, -spec.radius - 68, 'boss-skull-mark').setDisplaySize(28, 28));
     }
-    this.enemies.push({ burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, dashTime: 0, dashHit: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } });
-    if (isBoss(spec.kind)) this.bosses.attach(this.enemies[this.enemies.length - 1]);
+    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, dashTime: 0, dashHit: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
+    this.enemies.push(enemy);
+    this.enemyById.set(enemy.id, enemy);
+    if (isBoss(spec.kind)) this.bosses.attach(enemy);
   }
 
   private attackRange(enemy: Enemy): number { return enemy.variant === 'dasher' ? VARIANTS.dashRange : enemy.spec.range; }
@@ -145,6 +153,9 @@ export class EnemySystem {
     this.special.reset();
     for (const enemy of this.enemies) enemy.view.destroy();
     this.enemies.length = 0;
+    this.enemyById.clear();
+    this.burning.length = 0;
+    this.burnBuffer.length = 0;
     this.shots.reset();
     this.fireFields.reset();
     this.iceShards.reset();
@@ -343,7 +354,7 @@ export class EnemySystem {
   }
 
   freeze(enemy: Enemy, duration: number, execution=true): void {
-    if (enemy.spawning > 0 || enemy.health.dead || !this.enemies.includes(enemy)) return;
+    if (enemy.spawning > 0 || enemy.health.dead || !this.has(enemy)) return;
     this.bosses.cancel(enemy.id); this.areaAttacks.cancel(enemy.id);
     enemy.frozenExecution ||= execution;
     enemy.frozen = Math.max(enemy.frozen, Math.min(6000, duration));
@@ -367,7 +378,7 @@ export class EnemySystem {
   }
 
   accumulateFrost(enemy:Enemy,gain:number,freeze:number):void {
-    if(enemy.health.dead||enemy.spawning>0||!this.enemies.includes(enemy)||enemy.frozen>0||enemy.frostProtection>0)return;
+    if(enemy.health.dead||enemy.spawning>0||!this.has(enemy)||enemy.frozen>0||enemy.frostProtection>0)return;
     enemy.frostStacks+=gain;enemy.frostRemaining=4000;
     if(enemy.frostStacks>=3){
       enemy.frostStacks=0;enemy.frostRemaining=0;
@@ -382,7 +393,7 @@ export class EnemySystem {
   }
 
   slow(enemy: Enemy, strength:number, duration:number): void {
-    if(enemy.spawning===0&&!enemy.health.dead&&this.enemies.includes(enemy)) enemy.slow.apply(strength,duration);
+    if(enemy.spawning===0&&!enemy.health.dead&&this.has(enemy)) enemy.slow.apply(strength,duration);
   }
 
   private ignite(enemy: Enemy, spec: BurnSpec, spread: boolean): void {
@@ -397,6 +408,7 @@ export class EnemySystem {
       .setDisplaySize(enemy.spec.radius*2.2,enemy.spec.radius*1.25).setAlpha(0.65);
     enemy.view.add(view);
     enemy.burn={spec,remaining:spec.duration,wait:500,spread,view};
+    this.burning.push(enemy);
   }
 
   private spreadBurn(enemy: Enemy): void {
@@ -410,24 +422,42 @@ export class EnemySystem {
     for(const other of targets) this.ignite(other,spec,false);
   }
 
+  private removeBurning(enemy: Enemy): void {
+    const idx = this.burning.indexOf(enemy);
+    if (idx < 0) return;
+    const last = this.burning.pop()!;
+    if (idx < this.burning.length) this.burning[idx] = last;
+  }
+
   private updateBurns(delta: number): void {
-    for(const enemy of [...this.enemies]) {
-      const burn=enemy.burn;
-      if(!burn || enemy.health.dead) continue;
-      burn.remaining-=delta;burn.wait-=delta;
-      burn.view.setAlpha(0.45+0.2*Math.sin(burn.remaining/110));
-      if(burn.wait<=0) {
-        burn.wait+=500;
-        this.hit(enemy,burn.spec.damage,{x:0,y:0},'spell',null,true,null,false,true,'derived');
-        if(this.clearedDuringUpdate) return;
+    const count = this.burning.length;
+    if (count === 0) return;
+    const active = this.burnBuffer;
+    active.length = count;
+    for (let i = 0; i < count; i++) active[i] = this.burning[i];
+    for (let i = 0; i < count; i++) {
+      const enemy = active[i];
+      const burn = enemy.burn;
+      if (!burn || enemy.health.dead) continue;
+      burn.remaining -= delta; burn.wait -= delta;
+      burn.view.setAlpha(0.45 + 0.2 * Math.sin(burn.remaining / 110));
+      if (burn.wait <= 0) {
+        burn.wait += 500;
+        this.hit(enemy, burn.spec.damage, { x: 0, y: 0 }, 'spell', null, true, null, false, true, 'derived');
+        if (this.clearedDuringUpdate) { active.length = 0; return; }
       }
-      if(!enemy.health.dead && burn.remaining<=0) {burn.view.destroy();enemy.burn=null;}
+      if (!enemy.health.dead && burn.remaining <= 0) {
+        burn.view.destroy();
+        enemy.burn = null;
+        this.removeBurning(enemy);
+      }
     }
+    active.length = 0;
   }
 
   /** True means contact settled, including a block. Disable deriveEffects for plain return hits. */
   hit(enemy: Enemy, damage: number, direction: Direction, source: DamageSource = 'spell', burn?: BurnSpec | null, periodic = false, ice?:IceEffectsSpec|null, shard=false, deriveEffects=true, channel?: DamageChannel): boolean {
-    if (enemy.spawning > 0 || enemy.health.dead || !this.enemies.includes(enemy) || damage <= 0) return false;
+    if (enemy.spawning > 0 || enemy.health.dead || !this.has(enemy) || damage <= 0) return false;
     if (!periodic && enemy.variant === 'guardian' && enemy.frozen === 0 && enemy.blockCooldown === 0 && this.random() < VARIANTS.blockChance) {
       enemy.blockCooldown = VARIANTS.blockCooldown;
       enemy.body.setTintFill(0xbcecff); enemy.motion.syncTint(enemy.body); enemy.flash = 180;
@@ -468,7 +498,7 @@ export class EnemySystem {
 
   /** Self-detonation settles its wave exactly once without granting spell kill energy. */
   selfDestruct(enemy: Enemy): void {
-    if (enemy.spec.kind !== 'bomber' || enemy.health.dead || !this.enemies.includes(enemy)) return;
+    if (enemy.spec.kind !== 'bomber' || enemy.health.dead || !this.has(enemy)) return;
     enemy.health.hurt(enemy.health.current + enemy.health.shield);
     this.defeat(enemy, null);
   }
@@ -483,7 +513,10 @@ export class EnemySystem {
     this.effects.death(enemy.view.x, enemy.view.y, color, enemy.spec.radius);
     const x = enemy.view.x, y = enemy.view.y;
     enemy.view.destroy();
-    this.enemies.splice(this.enemies.indexOf(enemy), 1);
+    this.enemyById.delete(enemy.id);
+    if (enemy.burn) this.removeBurning(enemy);
+    const index = this.enemies.indexOf(enemy);
+    if (index >= 0) this.enemies.splice(index, 1);
     this.split(enemy, x, y);
     this.onDefeat(enemy.id,x,y,source);
     if(deriveEffects && source && !shard && enemy.iceShard && (enemy.slow.strength>0 || enemy.frozen>0 || !!ice?.shards))

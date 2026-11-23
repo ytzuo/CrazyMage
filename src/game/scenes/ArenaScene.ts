@@ -34,6 +34,8 @@ export class ArenaScene extends Phaser.Scene {
   private enemies!: EnemySystem;
   private builds = new BuildStore();
   private stats = new RunStats();
+  private enemyPositions: { id: number; x: number; y: number; boss: boolean }[] = [];
+  private enemyPositionPool: { id: number; x: number; y: number; boss: boolean }[] = [];
 
   constructor(private movement: MovementInput, private onState: (state: MovementState) => void) {
     super('arena');
@@ -85,6 +87,7 @@ export class ArenaScene extends Phaser.Scene {
       this.ultimate.reset();
       this.skill.reset();
       this.enemies.reset();
+      this.enemyPositions.length = 0;
       this.aimIndicator.destroy();
     });
     this.movement.setEnabled(false);
@@ -388,6 +391,22 @@ export class ArenaScene extends Phaser.Scene {
     if (!this.player) return;
     const countdown = Math.ceil(this.countdownMs / 1000);
     if (this.paused || this.selectingSchool || countdown > 0 || this.won || this.builds.pendingChoice || this.player.health.dead) this.aimIndicator?.hide();
-    this.onState({ mode:this.mode, gender:this.gender, won:this.won, clearedWaves:this.enemies.waves.cleared, countdown, skillEnergy: this.skill.energy, skillRemaining: this.skill.remainingMs, skillCasts: this.skill.casts, ultimateEnergy: this.ultimate.charge.energy, ultimateKills:this.ultimate.charge.kills, ultimateKillsRequired:this.ultimate.charge.requiredKills, ultimateCasts: this.ultimate.casts, ultimateEffects: this.ultimate.effectCount, stats: this.stats.snapshot, selectingSchool: this.selectingSchool, x: this.player.view.x, y: this.player.view.y, moving: this.player.moving && !this.paused && countdown === 0, paused: this.paused, distance: this.player.distance, attacking: !this.paused && countdown === 0 && this.movement.readAttack() !== null, casts: this.spell.casts, health: this.player.health.current, maxHealth: this.player.health.maximum, shield: this.player.health.shield, waveRemaining: this.enemies.waves.remaining(this.enemies.waveClock.wave), progression: this.builds.snapshot, dead: this.player.health.dead, enemies: this.enemies.enemies.length, kills: this.enemies.kills, objects: this.children.list.length, projectiles: this.spell.projectileCount, impacts: this.spell.impactCount+this.enemies.fireFieldCount, enemyPositions: this.enemies.enemies.map(enemy => ({ id: enemy.id, x: enemy.view.x, y: enemy.view.y, boss: isBoss(enemy.spec.kind) })), wave: this.enemies.waveClock.wave, nextWaveIn: this.enemies.waveClock.remaining, elapsedTime: this.enemies.waveClock.elapsedTime });
+    const list = this.enemies.enemies;
+    this.enemyPositions.length = list.length;
+    for (let i = 0; i < list.length; i++) {
+      const enemy = list[i];
+      let slot = this.enemyPositionPool[i];
+      if (!slot) {
+        slot = { id: enemy.id, x: enemy.view.x, y: enemy.view.y, boss: isBoss(enemy.spec.kind) };
+        this.enemyPositionPool[i] = slot;
+      } else {
+        slot.id = enemy.id;
+        slot.x = enemy.view.x;
+        slot.y = enemy.view.y;
+        slot.boss = isBoss(enemy.spec.kind);
+      }
+      this.enemyPositions[i] = slot;
+    }
+    this.onState({ mode:this.mode, gender:this.gender, won:this.won, clearedWaves:this.enemies.waves.cleared, countdown, skillEnergy: this.skill.energy, skillRemaining: this.skill.remainingMs, skillCasts: this.skill.casts, ultimateEnergy: this.ultimate.charge.energy, ultimateKills:this.ultimate.charge.kills, ultimateKillsRequired:this.ultimate.charge.requiredKills, ultimateCasts: this.ultimate.casts, ultimateEffects: this.ultimate.effectCount, stats: this.stats.snapshot, selectingSchool: this.selectingSchool, x: this.player.view.x, y: this.player.view.y, moving: this.player.moving && !this.paused && countdown === 0, paused: this.paused, distance: this.player.distance, attacking: !this.paused && countdown === 0 && this.movement.readAttack() !== null, casts: this.spell.casts, health: this.player.health.current, maxHealth: this.player.health.maximum, shield: this.player.health.shield, waveRemaining: this.enemies.waves.remaining(this.enemies.waveClock.wave), progression: this.builds.snapshot, dead: this.player.health.dead, enemies: list.length, kills: this.enemies.kills, objects: this.children.list.length, projectiles: this.spell.projectileCount, impacts: this.spell.impactCount+this.enemies.fireFieldCount, enemyPositions: this.enemyPositions, wave: this.enemies.waveClock.wave, nextWaveIn: this.enemies.waveClock.remaining, elapsedTime: this.enemies.waveClock.elapsedTime });
   }
 }

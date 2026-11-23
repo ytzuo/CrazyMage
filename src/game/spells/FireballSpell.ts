@@ -2,7 +2,7 @@ import { prepareFireTextures } from '../art/SpellTextures';
 import Phaser from 'phaser';
 import { ARENA, FIREBALL, type Direction } from '../config';
 import { segmentCircleHit } from '../combat/collision';
-import { preserveCooldown, resolveProjectileHit, type ProjectileContext } from '../combat/DamageResolver';
+import { preserveCooldown, resolveProjectileHit, type DamageTarget, type ProjectileContext } from '../combat/DamageResolver';
 import type { Enemy, EnemySystem } from '../enemies/EnemySystem';
 import type { FireballSpec } from '../upgrades/build';
 interface Projectile { returning:boolean;home:Direction; view: Phaser.GameObjects.Image; direction: Direction; age: number; context: ProjectileContext }
@@ -12,6 +12,8 @@ export class FireballSpell {
   private projectiles: Projectile[] = [];
   private impacts: Impact[] = [];
   private hits: { enemy: Enemy; t: number; x: number; y: number }[] = [];
+  private nearby: DamageTarget[] = [];
+  private nearbyPool: DamageTarget[] = [];
   private cooldown = 0;
   private nextProjectile = 0;
   private runId = 0;
@@ -71,15 +73,36 @@ export class FireballSpell {
       for (const hit of this.hits) {
         if (hit.enemy.health.dead) continue;
         const impactX = previousX + (x - previousX) * hit.t, impactY = previousY + (y - previousY) * hit.t;
-        const nearby = spec.explosion && !projectile.context.explosionTriggered && projectile.context.directTargets.size === 0 ? enemies.enemies.filter(enemy => enemy.spawning === 0 && !enemy.health.dead).map(enemy => ({ id: enemy.id, x: enemy.view.x, y: enemy.view.y })) : [];
-        const exploded = resolveProjectileHit(projectile.context, { id: hit.enemy.id, x: impactX, y: impactY }, nearby, event => {
-          const target = enemies.enemies.find(enemy => enemy.id === event.targetId);
+        this.nearby.length = 0;
+        if (spec.explosion && !projectile.context.explosionTriggered && projectile.context.directTargets.size === 0) {
+          const r2 = spec.explosion.radius * spec.explosion.radius;
+          let count = 0;
+          for (let j = 0; j < enemies.enemies.length; j++) {
+            const enemy = enemies.enemies[j];
+            if (enemy.spawning > 0 || enemy.health.dead) continue;
+            const ex = enemy.view.x, ey = enemy.view.y;
+            const ddx = ex - impactX, ddy = ey - impactY;
+            if (ddx * ddx + ddy * ddy > r2) continue;
+            let slot = this.nearbyPool[count];
+            if (!slot) {
+              slot = { id: enemy.id, x: ex, y: ey };
+              this.nearbyPool[count] = slot;
+            } else {
+              slot.id = enemy.id; slot.x = ex; slot.y = ey;
+            }
+            this.nearby.push(slot);
+            count++;
+          }
+        }
+        const exploded = resolveProjectileHit(projectile.context, { id: hit.enemy.id, x: impactX, y: impactY }, this.nearby, event => {
+          const target = enemies.find(event.targetId);
           if (!target) return false;
           const tx = target.view.x, ty = target.view.y;
           const settled = enemies.hit(target, event.damage, projectile.direction, 'spell', event.source==='direct'?spec.burn:null,false,null,false,!projectile.returning,event.source==='direct'?'basic':'derived');
           if (settled && event.source === 'direct') enemies.effects.spellHit(tx, ty, 'fire', projectile.direction);
           return settled;
         });
+        this.nearby.length = 0;
         if (exploded) this.impact(impactX, impactY, spec.explosion!.radius);
         if(enemies.waves.cleared!==cleared) {
           if(projectile.returning&&projectile.context.directTargets.size>=spec.maxTargets){
@@ -125,7 +148,7 @@ export class FireballSpell {
   reset(runId = 0): void {
     for (const projectile of this.projectiles) projectile.view.destroy();
     for (const impact of this.impacts) impact.view.destroy();
-    this.projectiles.length = this.impacts.length = this.hits.length = 0;
+    this.projectiles.length = this.impacts.length = this.hits.length = this.nearby.length = 0;
     this.cooldown = this.casts = this.nextProjectile = 0; this.runId = runId;
   }
 }

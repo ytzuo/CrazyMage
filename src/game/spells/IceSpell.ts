@@ -1,7 +1,7 @@
 import { prepareIceTextures } from '../art/SpellTextures';
 import type Phaser from 'phaser';
 import { ARENA, type Direction } from '../config';
-import type { EnemySystem } from '../enemies/EnemySystem';
+import type { Enemy, EnemySystem } from '../enemies/EnemySystem';
 import type { IceSpec } from '../upgrades/build';
 import { preserveCooldown } from '../combat/DamageResolver';
 import { segmentCircleHit } from '../combat/collision';
@@ -12,6 +12,7 @@ interface Lance {view:Phaser.GameObjects.Image;aim:Direction;spec:IceSpec;distan
 export class IceSpell {
   private cooldown=0;
   private lances:Lance[]=[];
+  private hits:{enemy:Enemy;t:number}[]=[];
   private fields:IceLanceFields;
   private cleared=0;
   casts=0;
@@ -39,10 +40,9 @@ export class IceSpell {
     if(enemies.waves.cleared!==this.cleared){this.clearObjects();this.cleared=enemies.waves.cleared;return;}
     if(this.fields.update(delta,enemies)){this.clearObjects();this.cleared=enemies.waves.cleared;return;}
     if(!this.lances.length)return;
-    const liveIds=new Set(enemies.enemies.map(enemy=>enemy.id));
     for(let i=this.lances.length-1;i>=0;i--){
       const lance=this.lances[i];let step=delta;
-      for(const id of lance.hits)if(!liveIds.has(id))lance.hits.delete(id);
+      for(const id of lance.hits)if(!enemies.find(id))lance.hits.delete(id);
       if(lance.delay>0){
         lance.delay-=delta;if(lance.delay>0)continue;
         step=-lance.delay;lance.delay=0;
@@ -55,10 +55,17 @@ export class IceSpell {
       }
       const px=lance.view.x,py=lance.view.y,travel=Math.min(lance.reach-lance.distance,(lance.spec.speed??620)*step/1000);
       const x=px+lance.aim.x*travel,y=py+lance.aim.y*travel;
-      const hits=enemies.enemies.filter(e=>e.spawning===0&&!e.health.dead&&!lance.hits.has(e.id))
-        .map(enemy=>({enemy,t:segmentCircleHit(px,py,x,y,enemy.view.x,enemy.view.y,enemy.spec.radius+(lance.spec.hitRadius??16))}))
-        .filter((hit):hit is {enemy:typeof hit.enemy;t:number}=>hit.t!==null).sort((a,b)=>a.t-b.t);
-      for(const {enemy} of hits){
+      this.hits.length=0;
+      const hitRadius=lance.spec.hitRadius??16;
+      for(let j=0;j<enemies.enemies.length;j++){
+        const enemy=enemies.enemies[j];
+        if(enemy.spawning>0||enemy.health.dead||lance.hits.has(enemy.id))continue;
+        const t=segmentCircleHit(px,py,x,y,enemy.view.x,enemy.view.y,enemy.spec.radius+hitRadius);
+        if(t!==null)this.hits.push({enemy,t});
+      }
+      if(this.hits.length>1)this.hits.sort((a,b)=>a.t-b.t);
+      for(let j=0;j<this.hits.length;j++){
+        const enemy=this.hits[j].enemy;
         if(enemy.health.dead)continue;
         const ex=enemy.view.x,ey=enemy.view.y;
         if(enemies.hit(enemy,lance.spec.damage,lance.aim,'spell',null,false,lance.spec.effects)){
@@ -67,14 +74,15 @@ export class IceSpell {
           if(lance.spec.effects?.hitShards&&enemies.waves.cleared===this.cleared)
             enemies.burstIceOnHit(ex,ey,lance.spec.effects.hitShards,enemy.id);
         }
-        if(enemies.waves.cleared!==this.cleared){this.clearObjects();this.cleared=enemies.waves.cleared;return;}
+        if(enemies.waves.cleared!==this.cleared){this.hits.length=0;this.clearObjects();this.cleared=enemies.waves.cleared;return;}
       }
+      this.hits.length=0;
       lance.distance+=travel;lance.view.setPosition(x,y);
       if(lance.distance>=lance.reach){
         this.fields.add(x,y,lance.spec);lance.view.destroy();this.lances.splice(i,1);
       }
     }
   }
-  private clearObjects():void{for(const lance of this.lances)lance.view.destroy();this.lances.length=0;this.fields.reset();}
+  private clearObjects():void{for(const lance of this.lances)lance.view.destroy();this.lances.length=0;this.hits.length=0;this.fields.reset();}
   reset(_runId=0):void{this.clearObjects();this.casts=this.cooldown=this.cleared=0;}
 }

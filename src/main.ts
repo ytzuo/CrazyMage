@@ -103,6 +103,8 @@ let lastRunSeconds = -1;
 const minimapPlayer = document.querySelector<SVGGElement>('#minimap-player')!;
 const minimapEnemies = document.querySelector<SVGGElement>('#minimap-enemies')!;
 const enemyMarkers = new Map<number, SVGElement>();
+const markerTransforms = new Map<number, string>();
+const activeEnemyIds = new Set<number>();
 const notice = new BattleNotice(element('battle-notice'));
 let lastEnemyCount = 0;
 let minimapPosition = minimapPlayer.getAttribute('transform');
@@ -264,10 +266,11 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     minimapPlayer.setAttribute('transform', position);
     minimapPosition = position;
   }
-  // Reuse markers by enemy ID; no separate loop or per-frame map rebuilding.
-  const activeIds = new Set<number>();
-  for (const enemy of state.enemyPositions) {
-    activeIds.add(enemy.id);
+  // Reuse markers by enemy ID and cached transforms; avoid per-publish Set allocs and DOM reads.
+  activeEnemyIds.clear();
+  for (let i = 0; i < state.enemyPositions.length; i++) {
+    const enemy = state.enemyPositions[i];
+    activeEnemyIds.add(enemy.id);
     let marker = enemyMarkers.get(enemy.id);
     if (!marker) {
       marker = document.createElementNS('http://www.w3.org/2000/svg', enemy.boss ? 'path' : 'circle');
@@ -280,10 +283,17 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
       minimapEnemies.append(marker);
     }
     const enemyPosition = `translate(${Math.round(enemy.x / 10) * 10} ${Math.round(enemy.y / 10) * 10})`;
-    if (marker.getAttribute('transform') !== enemyPosition) marker.setAttribute('transform', enemyPosition);
+    if (markerTransforms.get(enemy.id) !== enemyPosition) {
+      marker.setAttribute('transform', enemyPosition);
+      markerTransforms.set(enemy.id, enemyPosition);
+    }
   }
   for (const [id, marker] of enemyMarkers) {
-    if (!activeIds.has(id)) { marker.remove(); enemyMarkers.delete(id); }
+    if (!activeEnemyIds.has(id)) {
+      marker.remove();
+      enemyMarkers.delete(id);
+      markerTransforms.delete(id);
+    }
   }
 });
 
@@ -450,6 +460,9 @@ if (import.meta.hot) {
     picker.destroy();
     summaryPanel.destroy();
     notice.destroy();
+    enemyMarkers.clear();
+    markerTransforms.clear();
+    activeEnemyIds.clear();
     // Phaser defers game destruction until a frame; paused games may be asleep.
     scene.audio?.destroy();
     game.destroy(true);
