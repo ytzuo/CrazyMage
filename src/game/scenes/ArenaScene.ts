@@ -13,6 +13,7 @@ import { AimIndicator } from '../ui/AimIndicator';
 import { SchoolSkill } from '../spells/SchoolSkill';
 import { UltimateSpell } from '../ultimates/UltimateSpell';
 import { mageBodyTexture, mageStaffTexture, type SchoolArtwork, type CharacterGender } from '../art/CharacterTextures';
+import { RunStats } from '../progression/RunStats';
 import { BuildStore } from '../upgrades/BuildStore';
 
 export class ArenaScene extends Phaser.Scene {
@@ -28,9 +29,11 @@ export class ArenaScene extends Phaser.Scene {
   private paused = false;
   private won = false;
   private mode: GameMode = 'race';
+  private gender: CharacterGender = 'male';
   private hudElapsed = 0;
   private enemies!: EnemySystem;
   private builds = new BuildStore();
+  private stats = new RunStats();
 
   constructor(private movement: MovementInput, private onState: (state: MovementState) => void) {
     super('arena');
@@ -51,7 +54,8 @@ export class ArenaScene extends Phaser.Scene {
     this.selectingSchool = true;
     this.won = false;
     this.builds.reset();
-    this.player = new Player(this);
+    this.stats.reset();
+    this.player = new Player(this, (healthLost, shieldLost) => this.stats.recordTaken(healthLost, shieldLost));
     this.spell = new SpellRunner(this, this.builds.effectiveBuild);
     this.spell.reset(this.builds.snapshot.build.runId);
     this.ultimate = new UltimateSpell(this,this.spell.accumulateLightning);
@@ -62,7 +66,13 @@ export class ArenaScene extends Phaser.Scene {
         this.audio.play('victory', { combat: false, priority: 3 });
         this.won=true; this.movement.setEnabled(false);
       } else { this.audio.play('wave_clear', { combat: false, priority: 3 }); this.builds.completeWave(wave, bossDefeated); }
-    }, (source, boss) => { const ready = this.ultimate.charge.ready; if (boss) this.ultimate.charge.fill(); else this.ultimate.charge.onKill(source); if (!ready && this.ultimate.charge.ready) this.audio.play('skill_ready', { priority: 2, volume: 0.4 }); },undefined,(id,x,y,source)=>this.spell.enemyDefeated(id,x,y,this.enemies,source));
+    }, (source, boss) => {
+      this.stats.recordKill(boss);
+      const ready = this.ultimate.charge.ready;
+      if (boss) this.ultimate.charge.fill();
+      else this.ultimate.charge.onKill(source);
+      if (!ready && this.ultimate.charge.ready) this.audio.play('skill_ready', { priority: 2, volume: 0.4 });
+    }, undefined, (id, x, y, source) => this.spell.enemyDefeated(id, x, y, this.enemies, source), (amount, channel) => this.stats.recordDamage(amount, channel));
     this.enemies.reset();
     this.aimIndicator = new AimIndicator(this);
     this.cameras.main.setBounds(0, 0, ARENA.width, ARENA.height);
@@ -207,6 +217,7 @@ export class ArenaScene extends Phaser.Scene {
     if(this.won || this.builds.pendingChoice) {this.movement.setEnabled(false);this.publish();return;}
     if (!this.won && !this.player.health.dead) {
       if (attack && this.spell.cast(this.player.view.x, this.player.view.y, attack, this.enemies)) {
+        this.stats.recordCast('basic');
         this.audio.cast(this.builds.snapshot.build.school);
         this.player.cast(attack, this.builds.snapshot.build.school);
         this.movement.consumeAttack();
@@ -240,6 +251,7 @@ export class ArenaScene extends Phaser.Scene {
     this.audio.setHomeMusic(true);
     this.won = false;
     this.builds.reset();
+    this.stats.reset();
     this.applyBuild();
     this.player.reset();
     this.spell.reset(this.builds.snapshot.build.runId);
@@ -251,10 +263,20 @@ export class ArenaScene extends Phaser.Scene {
     this.publish();
   }
 
+  restartSame(): boolean {
+    if (!this.player) return false;
+    const school = this.builds.snapshot.build.school;
+    const mode = this.mode;
+    const gender = this.gender;
+    this.resetPosition();
+    return this.chooseSchool(school, mode, gender);
+  }
+
   chooseSchool(school: School, mode: GameMode = 'race', gender: CharacterGender = 'male'): boolean {
     if(!this.selectingSchool || !isSchool(school) || !this.player || this.player.health.dead) return false;
-    this.mode=mode; this.won=false;
+    this.mode=mode; this.gender=gender; this.won=false;
     this.builds.reset(school,mode);
+    this.stats.reset();
     this.enemies.mode=mode;
     this.player.setGender(gender);
     this.applyBuild();
@@ -298,6 +320,7 @@ export class ArenaScene extends Phaser.Scene {
     if (!this.player || this.paused || this.selectingSchool || this.countdownMs > 0 || this.won || this.player.health.dead || this.builds.pendingChoice) return false;
     const aim = this.skillAim();
     if (!this.skill.cast(this.player.view.x, this.player.view.y, aim, this.enemies)) return false;
+    this.stats.recordCast('skill');
     this.player.cast(aim, this.builds.snapshot.build.school);
     if (this.won || this.builds.pendingChoice) this.movement.setEnabled(false);
     this.publish();
@@ -308,6 +331,7 @@ export class ArenaScene extends Phaser.Scene {
     if (!this.player || this.paused || this.selectingSchool || this.countdownMs > 0 || this.won || this.player.health.dead || this.builds.pendingChoice) return false;
     const aim=this.movement.readAttack() ?? this.touchAim() ?? this.player.aimDirection;
     if (!this.ultimate.cast(this.player.view.x, this.player.view.y, this.enemies, aim)) return false;
+    this.stats.recordCast('ultimate');
     this.player.cast(aim, this.builds.snapshot.build.school);
     if (this.won || this.builds.pendingChoice) this.movement.setEnabled(false);
     this.publish();
@@ -364,6 +388,6 @@ export class ArenaScene extends Phaser.Scene {
     if (!this.player) return;
     const countdown = Math.ceil(this.countdownMs / 1000);
     if (this.paused || this.selectingSchool || countdown > 0 || this.won || this.builds.pendingChoice || this.player.health.dead) this.aimIndicator?.hide();
-    this.onState({ mode:this.mode, won:this.won, clearedWaves:this.enemies.waves.cleared, countdown, skillEnergy: this.skill.energy, skillRemaining: this.skill.remainingMs, ultimateEnergy: this.ultimate.charge.energy, ultimateKills:this.ultimate.charge.kills, ultimateKillsRequired:this.ultimate.charge.requiredKills, ultimateCasts: this.ultimate.casts, ultimateEffects: this.ultimate.effectCount, selectingSchool: this.selectingSchool, x: this.player.view.x, y: this.player.view.y, moving: this.player.moving && !this.paused && countdown === 0, paused: this.paused, distance: this.player.distance, attacking: !this.paused && countdown === 0 && this.movement.readAttack() !== null, casts: this.spell.casts, health: this.player.health.current, maxHealth: this.player.health.maximum, shield: this.player.health.shield, waveRemaining: this.enemies.waves.remaining(this.enemies.waveClock.wave), progression: this.builds.snapshot, dead: this.player.health.dead, enemies: this.enemies.enemies.length, kills: this.enemies.kills, objects: this.children.list.length, projectiles: this.spell.projectileCount, impacts: this.spell.impactCount+this.enemies.fireFieldCount, enemyPositions: this.enemies.enemies.map(enemy => ({ id: enemy.id, x: enemy.view.x, y: enemy.view.y, boss: isBoss(enemy.spec.kind) })), wave: this.enemies.waveClock.wave, nextWaveIn: this.enemies.waveClock.remaining, elapsedTime: this.enemies.waveClock.elapsedTime });
+    this.onState({ mode:this.mode, gender:this.gender, won:this.won, clearedWaves:this.enemies.waves.cleared, countdown, skillEnergy: this.skill.energy, skillRemaining: this.skill.remainingMs, skillCasts: this.skill.casts, ultimateEnergy: this.ultimate.charge.energy, ultimateKills:this.ultimate.charge.kills, ultimateKillsRequired:this.ultimate.charge.requiredKills, ultimateCasts: this.ultimate.casts, ultimateEffects: this.ultimate.effectCount, stats: this.stats.snapshot, selectingSchool: this.selectingSchool, x: this.player.view.x, y: this.player.view.y, moving: this.player.moving && !this.paused && countdown === 0, paused: this.paused, distance: this.player.distance, attacking: !this.paused && countdown === 0 && this.movement.readAttack() !== null, casts: this.spell.casts, health: this.player.health.current, maxHealth: this.player.health.maximum, shield: this.player.health.shield, waveRemaining: this.enemies.waves.remaining(this.enemies.waveClock.wave), progression: this.builds.snapshot, dead: this.player.health.dead, enemies: this.enemies.enemies.length, kills: this.enemies.kills, objects: this.children.list.length, projectiles: this.spell.projectileCount, impacts: this.spell.impactCount+this.enemies.fireFieldCount, enemyPositions: this.enemies.enemies.map(enemy => ({ id: enemy.id, x: enemy.view.x, y: enemy.view.y, boss: isBoss(enemy.spec.kind) })), wave: this.enemies.waveClock.wave, nextWaveIn: this.enemies.waveClock.remaining, elapsedTime: this.enemies.waveClock.elapsedTime });
   }
 }

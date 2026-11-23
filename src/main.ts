@@ -1,4 +1,4 @@
-import { RACE_WAVES, MODE_NAMES, saveRecord, readRecords, formatTime } from './game/modes';
+import { RACE_WAVES, MODE_NAMES, saveRecord, readRecords } from './game/modes';
 import Phaser from 'phaser';
 import './style.css';
 import { ARENA, PLAYER, type MovementState } from './game/config';
@@ -7,6 +7,8 @@ import { ArenaScene } from './game/scenes/ArenaScene';
 import { observePerformance } from './game/diagnostics/performance';
 import { BuildPanel, spellSummary } from './ui/BuildPanel';
 import { SchoolPicker } from './ui/SchoolPicker';
+import { RunSummaryPanel } from './ui/RunSummaryPanel';
+import { summarizeRun } from './game/progression/RunStats';
 import { SCHOOL_SKILLS } from './game/spells/SchoolSkill';
 import { describeUltimate } from './game/ultimates/definitions';
 import { BattleNotice } from './ui/BattleNotice';
@@ -62,6 +64,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <div id="school-overlay" class="launch-page" role="dialog" aria-modal="true" aria-label="启动页面" hidden></div>
     <div id="guide-overlay" class="guide-overlay" hidden></div>
     <div id="build-overlay" class="build-overlay" role="dialog" aria-modal="true" aria-label="法术构筑与升级" hidden></div>
+    <div id="summary-overlay" class="summary-overlay" role="dialog" aria-modal="true" aria-labelledby="summary-title" hidden></div>
     <div id="pause-overlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
       <div class="pause-card"><h2 id="pause-title">已暂停</h2><p id="death-duration" hidden></p><button id="resume">继续 <span>→</span></button><button id="back-launch" class="back-launch">返回主菜单</button></div>
     </div>
@@ -75,6 +78,8 @@ const listenerOptions = { signal: listeners.signal };
 let paused = false;
 let dead = false;
 let recordKey = '';
+let recordRunId = -1;
+let runNewRecord = false;
 let lastHealth = '';
 let inspecting = false;
 let latestBuild: BuildSnapshot | null = null;
@@ -83,6 +88,7 @@ let appliedPause = false;
 let game: Phaser.Game;
 let panel: BuildPanel;
 let picker: SchoolPicker;
+let summaryPanel: RunSummaryPanel;
 let selectingSchool = true;
 let lastCombat = '';
 let lastUltimate = '';
@@ -209,27 +215,46 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     const summary = JSON.stringify({ ultimateEnergy: state.ultimateEnergy, ultimateCasts: state.ultimateCasts, ultimateEffects: state.ultimateEffects, school: state.progression.build.school, selectingSchool, health: state.health, enemies: state.enemies, kills: state.kills, casts: state.casts, dead: state.dead, objects: state.objects, projectiles: state.projectiles, impacts: state.impacts, waveRemaining: state.waveRemaining, wave: state.wave, nextWaveIn: state.nextWaveIn, elapsedTime: state.elapsedTime, runId: state.progression.build.runId, revision: state.progression.build.revision, completedWaves: state.progression.completedWaves, choice: state.progression.choice?.id ?? null });
     if (summary !== lastCombat) { element('game').dataset.combat = summary; lastCombat = summary; }
   }
+  if (state.progression.build.runId !== recordRunId) {
+    recordRunId = state.progression.build.runId;
+    runNewRecord = false;
+  }
   const scoreKey=`${state.progression.build.runId}/${state.mode}/${state.clearedWaves}/${state.won}`;
   if(!selectingSchool && scoreKey!==recordKey) {
     recordKey=scoreKey;
-    if(state.mode==='endless') saveRecord('endless',state.progression.build.school,state.clearedWaves);
-    else if(state.won) saveRecord('race',state.progression.build.school,state.elapsedTime);
+    if(state.mode==='endless' && saveRecord('endless',state.progression.build.school,state.clearedWaves)) runNewRecord = true;
+    else if(state.mode==='race' && state.won && saveRecord('race',state.progression.build.school,state.elapsedTime)) runNewRecord = true;
   }
   if (dead !== (state.dead || state.won)) {
     dead = state.dead || state.won;
     element('pause').toggleAttribute('disabled', dead || selectingSchool);
-    element('pause-title').textContent = state.won ? '20 波挑战完成' : dead ? '你倒下了' : '已暂停';
-    element('death-duration').hidden = !dead;
     if (dead) {
-      const record=readRecords()[state.progression.build.school];
-      element('death-duration').textContent = state.mode==='race'
-        ? `${state.won?'通关':'本局'} ${formatTime(state.elapsedTime)} · 已清 ${state.clearedWaves} / 20 波 · 最快 ${record?.fastestMs?formatTime(record.fastestMs):'—'}`
-        : `完成 ${state.clearedWaves} 波 · 最高 ${record?.mostWaves??0} 波 · 时长 ${duration}`;
+      inspecting = false;
+      panel?.update(state.progression, false);
+      element('pause-overlay').hidden = true;
+      const summary = summarizeRun({
+        mode: state.mode,
+        won: state.won,
+        gender: state.gender,
+        build: state.progression.build,
+        effective: state.progression.effective,
+        stats: state.stats,
+        elapsedTime: state.elapsedTime,
+        clearedWaves: state.clearedWaves,
+        reachedWave: state.wave,
+        record: readRecords()[school],
+        isNewRecord: runNewRecord,
+      });
+      const artwork = scene.schoolArtwork(state.gender)?.[school] ?? null;
+      summaryPanel?.show(`${state.progression.build.runId}/${state.won ? 'win' : 'dead'}`, summary, artwork);
+    } else {
+      summaryPanel?.hide();
+      element('pause-title').textContent = '已暂停';
+      element('death-duration').hidden = true;
+      element('resume').innerHTML = '继续 <span>→</span>';
+      element('pause-overlay').hidden = !paused;
     }
-    element('resume').innerHTML = dead ? '重新开始 <span>↺</span>' : '继续 <span>→</span>';
-    if (dead) { inspecting = false; panel?.update(state.progression, false); }
-    element('pause-overlay').hidden = !dead && !paused;
-    queueMicrotask(() => { syncPause(); if (dead) element('resume').focus({ preventScroll: true }); });
+    queueMicrotask(syncPause);
   }
   // Reuse the scene's throttled HUD updates; only move the marker when needed.
   const x = Math.round(Math.max(0, Math.min(ARENA.width, state.x)) / 10) * 10;
@@ -270,6 +295,10 @@ panel = new BuildPanel(element('build-overlay'), (batch, id) => {
 }, inspectBuild);
 
 picker = new SchoolPicker(element('school-overlay'), (school,mode,gender) => { if(scene.chooseSchool(school,mode,gender)) { paused = false; inspecting = false; notice.show(`${SCHOOL_INFO[school].name}流派`, `${SCHOOL_INFO[school].spell}已就绪`, school); syncPause(); } }, gender => scene.schoolArtwork(gender));
+summaryPanel = new RunSummaryPanel(element('summary-overlay'), {
+  onReplaySame: replaySame,
+  onBackLaunch: restart,
+});
 const guideOverlay = new GuideOverlay(element('guide-overlay'), {
   onUnlockAudio: () => scene.audio?.unlock(),
   onVisibilityChange: (open) => {
@@ -338,10 +367,11 @@ function syncPause(): void {
     else { syncViewportSize(); game.resume(); game.loop.wake(); }
   }
   if (import.meta.env.DEV && game.canvas) game.canvas.dataset.loopRunning = String(game.loop.running);
-  element('pause-overlay').hidden = !dead && (!paused || selectingSchool || inspecting || choosing);
+  element('pause-overlay').hidden = dead || !paused || selectingSchool || inspecting || choosing;
   element('pause').innerHTML = paused ? '▶ <span>继续</span>' : 'Ⅱ <span>暂停</span>';
   element('pause').setAttribute('aria-pressed', String(paused));
   if (dead) element('build-overlay').hidden = true;
+  else summaryPanel?.hide();
   if (!next) element('game').focus({ preventScroll: true });
 }
 function setPaused(next: boolean): void {
@@ -365,6 +395,14 @@ function restart(): void {
   inspecting = paused = false;
   scene.resetPosition();
   syncPause();
+}
+function replaySame(): void {
+  inspecting = paused = false;
+  if (scene.restartSame()) {
+    const school = latestBuild?.build.school ?? 'fire';
+    notice.show(`${SCHOOL_INFO[school].name}流派`, `${SCHOOL_INFO[school].spell}已就绪`, school);
+    syncPause();
+  }
 }
 element('resume').addEventListener('click', () => dead ? restart() : setPaused(false), listenerOptions);
 element('reset').addEventListener('click', restart, listenerOptions);
@@ -410,6 +448,7 @@ if (import.meta.hot) {
     movement.destroy();
     panel.destroy();
     picker.destroy();
+    summaryPanel.destroy();
     notice.destroy();
     // Phaser defers game destruction until a frame; paused games may be asleep.
     scene.audio?.destroy();

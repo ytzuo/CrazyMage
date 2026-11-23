@@ -111,7 +111,7 @@ export class LightningSpell {
         burstHits.add(target.id);
         const tx=target.view.x,ty=target.view.y,dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy)||1;
         // Periodic entry avoids extra knockback; no charge callbacks are installed on hit().
-        if(enemies.hit(target,spec.damage,{x:dx/d,y:dy/d},source,null,true)){
+        if(enemies.hit(target,spec.damage,{x:dx/d,y:dy/d},source,null,true,null,false,true,'derived')){
           enemies.effects.spellHit(tx,ty,'lightning',{x:dx/d,y:dy/d});
           if(target.id!==id)this.arc(x,y,tx,ty,true);
         }
@@ -148,7 +148,7 @@ export class LightningSpell {
           for(const extra of extras){
             visited.add(extra.id);branches++;
             const tx=extra.view.x,ty=extra.view.y,fx=tx-target.x,fy=ty-target.y,length=Math.hypot(fx,fy)||1;
-            if(enemies.hit(extra,damage*fork.multiplier,{x:fx/length,y:fy/length})){
+            if(enemies.hit(extra,damage*fork.multiplier,{x:fx/length,y:fy/length},'spell',null,false,null,false,true,'derived')){
               enemies.effects.spellHit(tx,ty,'lightning',{x:fx/length,y:fy/length});this.arc(target.x,target.y,tx,ty,true);
             }
             if(enemies.waves.cleared!==this.cleared){this.syncWave(enemies);return true;}

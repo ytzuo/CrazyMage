@@ -27,6 +27,7 @@ export class SchoolSkill {
   private visuals:Visual[]=[];
   private release:Release|null=null;
   private iceZone:IceZone|null=null;
+  casts = 0;
   constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit){prepareFireTextures(scene);prepareIceTextures(scene);prepareLightningTextures(scene);}
   get ready():boolean{return this.remaining===0;}
   get remainingMs():number{return this.remaining;}
@@ -89,6 +90,7 @@ export class SchoolSkill {
   cast(x:number,y:number,aim:Direction,enemies:EnemySystem):boolean {
     if(!this.ready||this.release)return false;
     const school=this.school;
+    this.casts++;
     this.remaining=this.spec.cooldown;
     const length=Math.hypot(aim.x,aim.y), direction=length?{x:aim.x/length,y:aim.y/length}:{x:1,y:0};
     const angle=Math.atan2(direction.y,direction.x);
@@ -118,7 +120,7 @@ export class SchoolSkill {
       if(!hit)continue;
       const dx=ex-(school==='fire'?tx:x),dy=ey-(school==='fire'?ty:y),d=Math.hypot(dx,dy)||1;
       const before=enemy.health.current+enemy.health.shield;
-      if(enemies.hit(enemy,spec.damage,school==='lightning'?direction:{x:dx/d,y:dy/d})){
+      if(enemies.hit(enemy,spec.damage,school==='lightning'?direction:{x:dx/d,y:dy/d},'spell',null,false,null,false,true,'skill')){
         if(school==='ice')enemies.slow(enemy,spec.slow,spec.duration);
         enemies.effects.spellHit(ex,ey,school,direction);
         if(enemies.waves.cleared!==cleared)return;
@@ -135,6 +137,6 @@ export class SchoolSkill {
   reset(school:School='fire'):void {
     for(const visual of this.visuals)visual.view.destroy();this.visuals.length=0;
     this.release=null;this.iceZone?.reset();this.iceZone=null;
-    this.spec=skillSpec(school);this.remaining=0;
+    this.spec=skillSpec(school);this.remaining=0;this.casts=0;
   }
 }

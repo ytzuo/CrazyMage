@@ -1,4 +1,5 @@
 import { audioFor } from '../audio/GameAudio';
+import type { DamageChannel } from '../progression/RunStats';
 import { IceShards } from '../effects/IceShards';
 import type { IceEffectsSpec, IceShardSpec } from '../combat/IceEffectsSpec';
 import { SpecialEnemyCombat } from './SpecialEnemyCombat';
@@ -86,7 +87,7 @@ export class EnemySystem {
   private nextId = 0;
   private clearedDuringUpdate = false;
 
-  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.special = new SpecialEnemyCombat(scene); this.bosses = new BossCombat(scene); this.areaAttacks = new AreaAttacks(scene); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.effects = new CombatEffects(scene); }
+  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.special = new SpecialEnemyCombat(scene); this.bosses = new BossCombat(scene); this.areaAttacks = new AreaAttacks(scene); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.effects = new CombatEffects(scene); }
 
   private spawn(player: Player, wave: number, kind: EnemyKind): boolean {
     if (this.enemies.length >= this.capacity - Number(!isBoss(kind))) return false;
@@ -417,7 +418,7 @@ export class EnemySystem {
       burn.view.setAlpha(0.45+0.2*Math.sin(burn.remaining/110));
       if(burn.wait<=0) {
         burn.wait+=500;
-        this.hit(enemy,burn.spec.damage,{x:0,y:0},'spell',null,true);
+        this.hit(enemy,burn.spec.damage,{x:0,y:0},'spell',null,true,null,false,true,'derived');
         if(this.clearedDuringUpdate) return;
       }
       if(!enemy.health.dead && burn.remaining<=0) {burn.view.destroy();enemy.burn=null;}
@@ -425,7 +426,7 @@ export class EnemySystem {
   }
 
   /** True means contact settled, including a block. Disable deriveEffects for plain return hits. */
-  hit(enemy: Enemy, damage: number, direction: Direction, source: DamageSource = 'spell', burn?: BurnSpec | null, periodic = false, ice?:IceEffectsSpec|null, shard=false, deriveEffects=true): boolean {
+  hit(enemy: Enemy, damage: number, direction: Direction, source: DamageSource = 'spell', burn?: BurnSpec | null, periodic = false, ice?:IceEffectsSpec|null, shard=false, deriveEffects=true, channel?: DamageChannel): boolean {
     if (enemy.spawning > 0 || enemy.health.dead || !this.enemies.includes(enemy) || damage <= 0) return false;
     if (!periodic && enemy.variant === 'guardian' && enemy.frozen === 0 && enemy.blockCooldown === 0 && this.random() < VARIANTS.blockChance) {
       enemy.blockCooldown = VARIANTS.blockCooldown;
@@ -439,8 +440,11 @@ export class EnemySystem {
     if(deriveEffects && burn) this.ignite(enemy,burn,true);
     const shatter=deriveEffects && enemy.frozen>0 && enemy.frozenExecution;
     if(shatter)this.effects.shatter(enemy.view.x,enemy.view.y,enemy.spec.radius);
+    const beforeHealth = enemy.health.current + enemy.health.shield;
     const protectedDamage = shatter ? enemy.health.current + enemy.health.shield : this.special.protect(enemy, damage);
     if (protectedDamage > 0 && !enemy.health.hurt(protectedDamage)) return false;
+    const dealt = Math.max(0, beforeHealth - (enemy.health.current + enemy.health.shield));
+    if (dealt > 0) this.onDamage(dealt, channel ?? (source !== 'spell' ? 'ultimate' : periodic || shard ? 'derived' : 'basic'));
     if (protectedDamage === 0) this.effects.block(enemy.view.x, enemy.view.y, enemy.spec.radius);
     if(!periodic) this.effects.hit(enemy.view.x, enemy.view.y, direction);
     enemy.bar.scaleX = enemy.health.current / enemy.health.maximum;

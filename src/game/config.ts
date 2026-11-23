@@ -1,4 +1,6 @@
+import type { CharacterGender } from './art/CharacterTextures';
 import type { GameMode } from './modes';
+import type { RunStatsSnapshot } from './progression/RunStats';
 import type { BuildSnapshot } from './upgrades/BuildStore';
 export const ARENA = { width: 2400, height: 1800, inset: 96, tile: 80 } as const;
 export const PLAYER = { speed: 300, radius: 18, health: 120, waveHealing: 15, invulnerability: 900 } as const;
@@ -20,17 +22,20 @@ export function stepStartCountdown(remainingMs: number, deltaMs: number): { rema
 
 export interface MovementState {
   mode: GameMode;
+  gender: CharacterGender;
   won: boolean;
   clearedWaves: number;
   selectingSchool: boolean;
   countdown: number;
   skillEnergy: number;
   skillRemaining: number;
+  skillCasts: number;
   ultimateEnergy: number;
   ultimateKills: number;
   ultimateKillsRequired: number;
   ultimateCasts: number;
   ultimateEffects: number;
+  stats: RunStatsSnapshot;
   x: number;
   y: number;
   moving: boolean;

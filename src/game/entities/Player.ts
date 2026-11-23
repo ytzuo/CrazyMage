@@ -34,7 +34,7 @@ export class Player {
   private flashTime = 0;
   speed: number = PLAYER.speed;
 
-  constructor(private scene: Phaser.Scene) {
+  constructor(private scene: Phaser.Scene, private onHurt?: (healthLost: number, shieldLost: number) => void) {
     this.view = scene.add.container(ARENA.width / 2, ARENA.height / 2).setDepth(10);
     this.aura = scene.add.circle(0, 0, 28, 0x94e3ab, 0.025).setStrokeStyle(1, 0x9be3b4, 0.25);
     this.shadow = scene.add.ellipse(0, 9, 40, 16, 0x000000, 0.35);
@@ -134,6 +134,7 @@ export class Player {
   hurt(damage: number, sourceX: number, sourceY: number): boolean {
     const health = this.health.current, shield = this.health.shield;
     if (!this.health.hurt(damage, PLAYER.invulnerability)) return false;
+    this.onHurt?.(Math.max(0, health - this.health.current), Math.max(0, shield - this.health.shield));
     const audio = audioFor(this.scene);
     if (shield > 0 && this.health.shield === 0) audio?.play('shield_break', { priority: 3 });
     if (this.health.dead) audio?.play('defeat', { combat: false, priority: 3 });

@@ -49,7 +49,7 @@ export class IceZone {
       if(d>this.spec.radius+enemy.spec.radius)continue;
       if(this.spec.fan&&dx*this.aim.x+dy*this.aim.y<d*Math.cos(Math.PI*5/18)-enemy.spec.radius)continue;
       if(this.spec.frost)this.enemies.accumulateFrost(enemy,this.spec.frost,this.spec.freeze);
-      if(this.enemies.hit(enemy,damage,{x:0,y:0},this.spec.source,null,true))
+      if(this.enemies.hit(enemy,damage,{x:0,y:0},this.spec.source,null,true,null,false,true,this.spec.fan?'skill':'ultimate'))
         this.enemies.slow(enemy,0.65,this.spec.interval+200);
       if(this.enemies.waves.cleared!==this.cleared){this.reset();return false;}
     }
