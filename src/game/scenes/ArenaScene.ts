@@ -1,6 +1,7 @@
 import { GameAudio, attachAudio, detachAudio } from '../audio/GameAudio';
 import { soundUrls, themeUrl, battleMusicUrl } from '../audio/assets';
 import { isBoss } from '../enemies/roster';
+import { BOSS_PORTRAIT_KEYS, createBossHudSnapshot, type BossHudSnapshot, type BossKind } from '../enemies/bossHud';
 import { RACE_WAVES, type GameMode } from '../modes';
 import Phaser from 'phaser';
 import { ARENA, FIREBALL, PLAYER, START_COUNTDOWN_MS, stepStartCountdown, type Direction, type MovementState } from '../config';
@@ -16,9 +17,12 @@ import { mageBodyTexture, mageStaffTexture, type SchoolArtwork, type CharacterGe
 import { RunStats } from '../progression/RunStats';
 import { BuildStore } from '../upgrades/BuildStore';
 
+export type BossArtwork = Readonly<Record<BossKind, Readonly<{ normal: string; enraged: string }>>>;
+
 export class ArenaScene extends Phaser.Scene {
   audio!: GameAudio;
   private previewArt: Partial<Record<CharacterGender, SchoolArtwork>> = {};
+  private bossArt: BossArtwork | null = null;
   private player!: Player;
   private spell!: SpellRunner;
   private ultimate!: UltimateSpell;
@@ -349,6 +353,23 @@ export class ArenaScene extends Phaser.Scene {
     }])) as SchoolArtwork;
   }
 
+  bossArtwork(): BossArtwork | null {
+    if (!this.enemies) return null;
+    if (this.bossArt) return this.bossArt;
+    const read = (key: string): string => (this.textures.exists(key) ? this.textures.getBase64(key) : '');
+    this.bossArt = {
+      boss: {
+        normal: read(BOSS_PORTRAIT_KEYS.boss.normal),
+        enraged: read(BOSS_PORTRAIT_KEYS.boss.enraged),
+      },
+      weaver: {
+        normal: read(BOSS_PORTRAIT_KEYS.weaver.normal),
+        enraged: read(BOSS_PORTRAIT_KEYS.weaver.enraged),
+      },
+    };
+    return this.bossArt;
+  }
+
   previewUpgrade(id: string) { return this.builds.preview(id); }
 
   chooseUpgrade(batchId: string, id: string): boolean {
@@ -393,20 +414,30 @@ export class ArenaScene extends Phaser.Scene {
     if (this.paused || this.selectingSchool || countdown > 0 || this.won || this.builds.pendingChoice || this.player.health.dead) this.aimIndicator?.hide();
     const list = this.enemies.enemies;
     this.enemyPositions.length = list.length;
+    let primaryBoss: (typeof list)[number] | null = null;
+    let bossCount = 0;
     for (let i = 0; i < list.length; i++) {
       const enemy = list[i];
+      const bossFlag = isBoss(enemy.spec.kind);
+      if (bossFlag && !enemy.health.dead) {
+        bossCount++;
+        if (!primaryBoss || enemy.id < primaryBoss.id) primaryBoss = enemy;
+      }
       let slot = this.enemyPositionPool[i];
       if (!slot) {
-        slot = { id: enemy.id, x: enemy.view.x, y: enemy.view.y, boss: isBoss(enemy.spec.kind) };
+        slot = { id: enemy.id, x: enemy.view.x, y: enemy.view.y, boss: bossFlag };
         this.enemyPositionPool[i] = slot;
       } else {
         slot.id = enemy.id;
         slot.x = enemy.view.x;
         slot.y = enemy.view.y;
-        slot.boss = isBoss(enemy.spec.kind);
+        slot.boss = bossFlag;
       }
       this.enemyPositions[i] = slot;
     }
-    this.onState({ mode:this.mode, gender:this.gender, won:this.won, clearedWaves:this.enemies.waves.cleared, countdown, skillEnergy: this.skill.energy, skillRemaining: this.skill.remainingMs, skillCasts: this.skill.casts, ultimateEnergy: this.ultimate.charge.energy, ultimateKills:this.ultimate.charge.kills, ultimateKillsRequired:this.ultimate.charge.requiredKills, ultimateCasts: this.ultimate.casts, ultimateEffects: this.ultimate.effectCount, stats: this.stats.snapshot, selectingSchool: this.selectingSchool, x: this.player.view.x, y: this.player.view.y, moving: this.player.moving && !this.paused && countdown === 0, paused: this.paused, distance: this.player.distance, attacking: !this.paused && countdown === 0 && this.movement.readAttack() !== null, casts: this.spell.casts, health: this.player.health.current, maxHealth: this.player.health.maximum, shield: this.player.health.shield, waveRemaining: this.enemies.waves.remaining(this.enemies.waveClock.wave), progression: this.builds.snapshot, dead: this.player.health.dead, enemies: list.length, kills: this.enemies.kills, objects: this.children.list.length, projectiles: this.spell.projectileCount, impacts: this.spell.impactCount+this.enemies.fireFieldCount, enemyPositions: this.enemyPositions, wave: this.enemies.waveClock.wave, nextWaveIn: this.enemies.waveClock.remaining, elapsedTime: this.enemies.waveClock.elapsedTime });
+    const boss: BossHudSnapshot | null = primaryBoss
+      ? createBossHudSnapshot(primaryBoss.id, primaryBoss.spec.kind as BossKind, primaryBoss.health.current, primaryBoss.health.maximum, bossCount)
+      : null;
+    this.onState({ mode:this.mode, gender:this.gender, won:this.won, clearedWaves:this.enemies.waves.cleared, countdown, skillEnergy: this.skill.energy, skillRemaining: this.skill.remainingMs, skillCasts: this.skill.casts, ultimateEnergy: this.ultimate.charge.energy, ultimateKills:this.ultimate.charge.kills, ultimateKillsRequired:this.ultimate.charge.requiredKills, ultimateCasts: this.ultimate.casts, ultimateEffects: this.ultimate.effectCount, stats: this.stats.snapshot, selectingSchool: this.selectingSchool, x: this.player.view.x, y: this.player.view.y, moving: this.player.moving && !this.paused && countdown === 0, paused: this.paused, distance: this.player.distance, attacking: !this.paused && countdown === 0 && this.movement.readAttack() !== null, casts: this.spell.casts, health: this.player.health.current, maxHealth: this.player.health.maximum, shield: this.player.health.shield, waveRemaining: this.enemies.waves.remaining(this.enemies.waveClock.wave), progression: this.builds.snapshot, dead: this.player.health.dead, enemies: list.length, kills: this.enemies.kills, objects: this.children.list.length, projectiles: this.spell.projectileCount, impacts: this.spell.impactCount+this.enemies.fireFieldCount, boss, enemyPositions: this.enemyPositions, wave: this.enemies.waveClock.wave, nextWaveIn: this.enemies.waveClock.remaining, elapsedTime: this.enemies.waveClock.elapsedTime });
   }
 }

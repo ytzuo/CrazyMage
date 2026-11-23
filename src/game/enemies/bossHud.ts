@@ -1,0 +1,69 @@
+import type { EnemyKind } from './roster.ts';
+
+export type BossKind = 'boss' | 'weaver';
+
+export interface BossHudCandidate {
+  readonly id: number;
+  readonly kind: EnemyKind;
+  readonly current: number;
+  readonly maximum: number;
+  readonly dead: boolean;
+}
+
+export interface BossHudSnapshot {
+  readonly id: number;
+  readonly kind: BossKind;
+  readonly name: string;
+  readonly current: number;
+  readonly maximum: number;
+  readonly ratio: number;
+  readonly enraged: boolean;
+  readonly count: number;
+}
+
+export const BOSS_TITLES: Readonly<Record<BossKind, Readonly<{ normal: string; enraged: string }>>> = {
+  boss: { normal: '魔核守卫', enraged: '破甲守卫' },
+  weaver: { normal: '裂隙织主', enraged: '断界织主' },
+};
+
+export const BOSS_PORTRAIT_KEYS: Readonly<Record<BossKind, Readonly<{ normal: string; enraged: string }>>> = {
+  boss: { normal: 'enemy-boss-detail', enraged: 'enemy-boss-enraged-detail' },
+  weaver: { normal: 'enemy-weaver-detail', enraged: 'enemy-weaver-enraged-detail' },
+};
+
+export function createBossHudSnapshot(
+  id: number,
+  kind: BossKind,
+  currentHp: number,
+  maximumHp: number,
+  count: number,
+): BossHudSnapshot {
+  const maximum = Math.max(1, maximumHp);
+  const current = Math.max(0, Math.min(maximum, currentHp));
+  const ratio = current / maximum;
+  const enraged = ratio <= 0.5;
+  return {
+    id,
+    kind,
+    name: enraged ? BOSS_TITLES[kind].enraged : BOSS_TITLES[kind].normal,
+    current,
+    maximum,
+    ratio,
+    enraged,
+    count: Math.max(1, count),
+  };
+}
+
+/** Select the primary live Boss (earliest spawned by ID) for the dedicated HUD health bar. */
+export function selectBossHud(candidates: readonly BossHudCandidate[]): BossHudSnapshot | null {
+  let primary: BossHudCandidate | null = null;
+  let count = 0;
+  for (let i = 0; i < candidates.length; i++) {
+    const item = candidates[i];
+    if (item.dead || (item.kind !== 'boss' && item.kind !== 'weaver')) continue;
+    count++;
+    if (!primary || item.id < primary.id) primary = item;
+  }
+  if (!primary) return null;
+  return createBossHudSnapshot(primary.id, primary.kind as BossKind, primary.current, primary.maximum, count);
+}

@@ -1,4 +1,5 @@
 import type { CharacterGender } from './art/CharacterTextures';
+import type { BossHudSnapshot } from './enemies/bossHud';
 import type { GameMode } from './modes';
 import type { RunStatsSnapshot } from './progression/RunStats';
 import type { BuildSnapshot } from './upgrades/BuildStore';
@@ -54,6 +55,7 @@ export interface MovementState {
   objects: number;
   projectiles: number;
   impacts: number;
+  boss: BossHudSnapshot | null;
   enemyPositions: { id: number; x: number; y: number; boss: boolean }[];
   wave: number;
   nextWaveIn: number;

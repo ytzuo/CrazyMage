@@ -351,3 +351,7 @@ BossCombat/WeaverCombat 按活动时间推进，冻结取消招式；死亡、�
   - `enemy-hit-lookup-72x2000`（72 怪 × 2000 轮 `hit`）：中位数 2.733 ms → 2.081 ms（p95 2.934 ms → 2.176 ms）
   - `enemy-burns-72x2000`（1000 帧无灼烧 + 1000 帧 72 怪灼烧）：中位数 0.851 ms → 0.819 ms（p95 0.863 ms → 0.866 ms）
 - **局限**：以上数据仅覆盖 Node 逻辑热路径（已桩化 Phaser 渲染对象），未包含浏览器 WebGL 渲染、SVG DOM 布局重绘耗时及手机真机 6–8 分钟完整对局采样。
+
+## Boss 专属血条与小头像
+
+Boss HUD 复用场景初始化已缓存的四张 Boss 纹理（`enemy-boss-detail`、`enemy-boss-enraged-detail`、`enemy-weaver-detail`、`enemy-weaver-enraged-detail`），由 `ArenaScene.bossArtwork()` 首次按需导出一次 base64 地址并缓存，不新增纹理或逐帧绘图。`ArenaScene.publish()` 在既有每 80 ms 敌人位置遍历中同步筛出主 Boss，无 Boss 时返回 `null`（零分配）；`main.ts` 按变化键差异更新血条、数值和头像，仅用 `scaleX` 缩放血条，无网页定时器或循环动画，`pointer-events: none` 不拦截输入，Boss 死亡、结算与重开立即隐藏。

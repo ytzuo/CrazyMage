@@ -39,6 +39,20 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div class="upgrade-heading"><span id="spell-level">火球 Lv.1</span><span id="wave-remaining">本波剩余 6</span></div>
     </aside>
     <aside class="wave-status" aria-label="波次与本局时长"><span id="wave-number">第 1 波</span><div class="wave-timer">下一波 <b id="wave-countdown">30s</b></div><div class="run-timer">本局时长 <time id="run-time">00:00</time></div></aside>
+    <aside id="boss-hud" class="boss-hud" aria-label="Boss 生命值" hidden>
+      <div class="boss-portrait" aria-hidden="true"><img id="boss-avatar" alt="" width="48" height="48" /></div>
+      <div class="boss-hud-body">
+        <div class="boss-hud-head">
+          <strong id="boss-name"></strong>
+          <span id="boss-badge" class="boss-badge" hidden></span>
+          <span id="boss-hp-value" class="boss-hp-value"></span>
+        </div>
+        <div id="boss-bar" class="boss-track" role="progressbar" aria-label="Boss 生命值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div id="boss-fill"></div>
+          <i class="boss-half-mark" aria-hidden="true"></i>
+        </div>
+      </div>
+    </aside>
     <div class="joystick-wrap"><div id="joystick" aria-label="虚拟摇杆：按住并拖动以移动角色"><span class="joystick-cross"></span><div id="joystick-knob"></div></div></div>
     <aside class="minimap" aria-label="竞技场小地图">
       <svg viewBox="0 0 ${ARENA.width} ${ARENA.height}" role="img" aria-label="亮点表示角色位置，红点表示怪物位置">
@@ -117,6 +131,8 @@ let ultimateRun = -1;
 let lastWave = ''; 
 let lastWaveSeconds = -1;
 let lastRunSeconds = -1;
+let lastBoss = '';
+let lastBossPortrait = '';
 const minimapPlayer = document.querySelector<SVGGElement>('#minimap-player')!;
 const minimapEnemies = document.querySelector<SVGGElement>('#minimap-enemies')!;
 const enemyMarkers = new Map<number, SVGElement>();
@@ -217,6 +233,39 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     element('shield-value').hidden = state.progression.effective.player.shield === 0;
     element('shield-value').textContent = `护盾 ${state.shield} / ${state.progression.effective.player.shield}`;
     lastHealth = healthKey;
+  }
+  const activeBoss = !selectingSchool && !state.dead && !state.won ? state.boss : null;
+  const bossKey = activeBoss
+    ? `${activeBoss.id}/${activeBoss.kind}/${Math.ceil(activeBoss.current)}/${activeBoss.maximum}/${activeBoss.enraged}/${activeBoss.count}`
+    : 'none';
+  if (bossKey !== lastBoss) {
+    const hud = element('boss-hud');
+    hud.hidden = !activeBoss;
+    if (activeBoss) {
+      hud.dataset.bossKind = activeBoss.kind;
+      hud.classList.toggle('enraged', activeBoss.enraged);
+      const currentInt = Math.ceil(activeBoss.current);
+      const maxInt = Math.round(activeBoss.maximum);
+      element('boss-name').textContent = activeBoss.name;
+      element('boss-hp-value').textContent = `${currentInt.toLocaleString('en-US')} / ${maxInt.toLocaleString('en-US')}`;
+      element('boss-fill').style.transform = `scaleX(${activeBoss.ratio})`;
+      const bar = element('boss-bar');
+      bar.setAttribute('aria-label', `${activeBoss.name}生命值`);
+      bar.setAttribute('aria-valuemax', String(maxInt));
+      bar.setAttribute('aria-valuenow', String(currentInt));
+      const badge = element('boss-badge');
+      const badgeText = activeBoss.count > 1 ? `+${activeBoss.count - 1}` : activeBoss.enraged ? '半血狂暴' : '';
+      badge.hidden = !badgeText;
+      badge.textContent = badgeText;
+      const portraitKey = `${activeBoss.kind}:${activeBoss.enraged ? 'enraged' : 'normal'}`;
+      if (portraitKey !== lastBossPortrait) {
+        const src = scene.bossArtwork()?.[activeBoss.kind]?.[activeBoss.enraged ? 'enraged' : 'normal'] ?? '';
+        const avatar = element<HTMLImageElement>('boss-avatar');
+        if (src && avatar.src !== src) avatar.src = src;
+        lastBossPortrait = portraitKey;
+      }
+    }
+    lastBoss = bossKey;
   }
   const previousChoice = latestBuild?.choice?.id;
   latestBuild = state.progression;
