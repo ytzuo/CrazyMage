@@ -136,9 +136,17 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 .pause-overlay { position: absolute; inset: 0; background: #0d1712c9; backdrop-filter: blur(6px); display: grid; place-items: center; z-index: 5; }
 .pause-overlay[hidden] { display: none; }
-.pause-card { text-align: center; padding: 24px; }
+.pause-card { text-align: center; padding: 24px; width: min(320px, calc(100vw - 32px)); }
 .pause-card h2 { font: 30px "Songti SC", serif; letter-spacing: 3px; margin: 18px 0 12px; }
-.pause-card button { display: block; width: 210px; margin: 28px auto 16px; background: #becf9e; color: #202c20; border: 1px solid #d0deb5; border-radius: 6px; padding: 12px 18px; font-size: 13px; }
+.pause-audio { display: grid; gap: 12px; margin: 18px 0 6px; padding: 14px 16px; border: 1px solid #8ea87e38; border-radius: 10px; background: #14221bcc; text-align: left; }
+.pause-audio.is-muted { opacity: 0.58; }
+.volume-row { display: grid; grid-template-columns: 60px minmax(0, 1fr) 40px; align-items: center; gap: 10px; font-size: 12px; color: #c7d6bc; }
+.volume-row output { text-align: right; font: 12px ui-monospace, monospace; font-variant-numeric: tabular-nums; color: #e2edd5; }
+.volume-row input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 0; border-radius: 999px; background: linear-gradient(90deg, #bfd49b var(--vol, 100%), #304237 var(--vol, 100%)); outline: none; cursor: pointer; }
+.volume-row input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #eef6dc; background: #cde0a9; box-shadow: 0 1px 4px #0006; }
+.volume-row input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #eef6dc; background: #cde0a9; box-shadow: 0 1px 4px #0006; }
+.volume-row input[type="range"]:focus-visible { outline: 2px solid #bcd292; outline-offset: 5px; }
+.pause-card button { display: block; width: 210px; margin: 22px auto 14px; background: #becf9e; color: #202c20; border: 1px solid #d0deb5; border-radius: 6px; padding: 12px 18px; font-size: 13px; }
 .pause-card button span { margin-left: 20px; }
 
 @media (max-width: 760px) {
@@ -167,8 +175,9 @@ button:disabled { opacity: 0.45; cursor: default; }
   #wave-countdown { font-size: 26px; }
   #joystick { width: 80px; height: 80px; }
   #joystick-knob { width: 32px; height: 32px; }
-  .pause-card h2 { margin: 12px 0; }
-  .pause-card button { margin: 18px auto 12px; }
+  .pause-card h2 { margin: 10px 0 8px; font-size: 24px; }
+  .pause-audio { margin: 10px 0 4px; padding: 10px 12px; gap: 8px; }
+  .pause-card button { margin: 14px auto 10px; padding: 10px 16px; }
 }
 
 .shield-value { color: #9ad4f5; font: 12px ui-monospace, monospace; margin-top: 5px; }

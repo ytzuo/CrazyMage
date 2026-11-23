@@ -66,7 +66,24 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <div id="build-overlay" class="build-overlay" role="dialog" aria-modal="true" aria-label="法术构筑与升级" hidden></div>
     <div id="summary-overlay" class="summary-overlay" role="dialog" aria-modal="true" aria-labelledby="summary-title" hidden></div>
     <div id="pause-overlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
-      <div class="pause-card"><h2 id="pause-title">已暂停</h2><p id="death-duration" hidden></p><button id="resume">继续 <span>→</span></button><button id="back-launch" class="back-launch">返回主菜单</button></div>
+      <div class="pause-card">
+        <h2 id="pause-title">已暂停</h2>
+        <p id="death-duration" hidden></p>
+        <div id="pause-audio" class="pause-audio" role="group" aria-label="音量设置">
+          <label class="volume-row" for="bgm-volume">
+            <span>背景音乐</span>
+            <input id="bgm-volume" type="range" min="0" max="100" step="1" value="100" aria-label="背景音乐音量" />
+            <output id="bgm-volume-value" for="bgm-volume">100%</output>
+          </label>
+          <label class="volume-row" for="sfx-volume">
+            <span>战斗音效</span>
+            <input id="sfx-volume" type="range" min="0" max="100" step="1" value="100" aria-label="战斗音效音量" />
+            <output id="sfx-volume-value" for="sfx-volume">100%</output>
+          </label>
+        </div>
+        <button id="resume">继续 <span>→</span></button>
+        <button id="back-launch" class="back-launch">返回主菜单</button>
+      </div>
     </div>
   </main>
 `;
@@ -347,11 +364,22 @@ game = new Phaser.Game({
 });
 if (import.meta.env.DEV) observePerformance(game, 'cached-textures');
 
+function syncVolumeControl(inputId: string, outputId: string, volume: number): void {
+  const percent = Math.round(volume * 100);
+  const input = element<HTMLInputElement>(inputId);
+  input.value = String(percent);
+  input.style.setProperty('--vol', `${percent}%`);
+  element(outputId).textContent = `${percent}%`;
+}
+
 function syncSoundButton(): void {
   const muted = scene.audio?.isMuted ?? false;
   element('sound').setAttribute('aria-pressed', String(muted));
   element('sound').setAttribute('aria-label', muted ? '开启声音' : '关闭声音');
   element('sound').title = muted ? '开启声音' : '关闭声音';
+  element('pause-audio').classList.toggle('is-muted', muted);
+  syncVolumeControl('bgm-volume', 'bgm-volume-value', scene.audio?.bgmVolume ?? 1);
+  syncVolumeControl('sfx-volume', 'sfx-volume-value', scene.audio?.sfxVolume ?? 1);
 }
 
 function syncViewportSize(): void {
@@ -417,6 +445,19 @@ function replaySame(): void {
 element('resume').addEventListener('click', () => dead ? restart() : setPaused(false), listenerOptions);
 element('reset').addEventListener('click', restart, listenerOptions);
 element('sound').addEventListener('click', () => { scene.audio?.toggleMute(); syncSoundButton(); }, listenerOptions);
+element<HTMLInputElement>('bgm-volume').addEventListener('input', event => {
+  const value = Number((event.currentTarget as HTMLInputElement).value) / 100;
+  const applied = scene.audio?.setBgmVolume(value) ?? value;
+  syncVolumeControl('bgm-volume', 'bgm-volume-value', applied);
+}, listenerOptions);
+element<HTMLInputElement>('sfx-volume').addEventListener('input', event => {
+  const value = Number((event.currentTarget as HTMLInputElement).value) / 100;
+  const applied = scene.audio?.setSfxVolume(value) ?? value;
+  syncVolumeControl('sfx-volume', 'sfx-volume-value', applied);
+}, listenerOptions);
+element<HTMLInputElement>('sfx-volume').addEventListener('change', () => {
+  scene.audio?.play('ui_select', { combat: false, volume: 0.35, priority: 2, gap: 0.08 });
+}, listenerOptions);
 document.addEventListener('click', event => {
   const target = event.target instanceof Element ? event.target.closest('button') : null;
   if (target && !target.disabled && target.id !== 'sound' && target.id !== 'skill' && target.id !== 'ultimate' && !target.closest('[data-upgrade]')) scene.audio?.play('ui_select', {combat:false, volume:0.3, priority:2, gap:0.1});
@@ -426,7 +467,9 @@ window.addEventListener('keydown', (event) => {
   if (selectingSchool) return;
   if (!['Escape', 'Space', 'KeyU'].includes(event.code) || event.repeat) return;
   if (event.target instanceof HTMLElement) {
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) || event.target.isContentEditable) return;
+    const isRange = event.target instanceof HTMLInputElement && event.target.type === 'range';
+    if ((!isRange && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) || event.target.isContentEditable) return;
+    if (isRange && event.code !== 'Escape') return;
     if (event.code === 'Space' && ['BUTTON', 'A'].includes(event.target.tagName)) return;
   }
   event.preventDefault();
