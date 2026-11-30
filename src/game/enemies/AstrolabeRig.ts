@@ -87,22 +87,27 @@ export class AstrolabeRig {
     }
 
     const cy = -8 + bob;
-    e.body.setPosition(0, cy).setScale(scale).setRotation(Math.sin(t * 1.5) * 0.025);
+    e.body.setVisible(true).setAlpha(1).setPosition(0, cy).setScale(scale).setRotation(Math.sin(t * 1.5) * 0.025);
 
     // Outer ring halves rotate around (0, cy) and separate radially along their local Y axis.
     const sinR = Math.sin(outerRot), cosR = Math.cos(outerRot);
     const gapPx = splitGap * scale;
     this.parts[0]
+      .setVisible(true)
+      .setAlpha(1)
       .setPosition(sinR * gapPx, cy - cosR * gapPx)
       .setScale(scale)
       .setRotation(outerRot);
     this.parts[1]
+      .setVisible(true)
+      .setAlpha(1)
       .setPosition(-sinR * gapPx, cy + cosR * gapPx)
       .setScale(scale)
       .setRotation(outerRot);
 
-    this.parts[2].setPosition(0, cy).setScale(scale).setRotation(innerRot);
+    this.parts[2].setVisible(true).setAlpha(1).setPosition(0, cy).setScale(scale).setRotation(innerRot);
     this.parts[3]
+      .setVisible(true)
       .setPosition(0, cy)
       .setScale(scale * coreScale)
       .setRotation(Math.sin(t * 2.1) * 0.08)
@@ -120,11 +125,68 @@ export class AstrolabeRig {
         : (i * Math.PI) / 2 + Math.PI / 4 + t * (state.enraged ? 0.52 : 0.34);
       needle
         .setVisible(true)
+        .setAlpha(1)
         .setPosition(Math.cos(a) * needleDist * scale, cy + Math.sin(a) * needleDist * scale)
         .setScale(scale * 0.88)
         .setRotation(a + Math.PI / 2 + needleRotOffset);
     }
 
+    this.syncTint();
+  }
+
+  /** Outer ring convergence, fast counter-rotating calibration spin, and crisp lock-in. */
+  entrance(progress: number): void {
+    const e = this.enemy;
+    const scale = e.spec.radius / 64;
+    if (!e.body.texture.key.startsWith('astro-torso')) {
+      e.body.setTexture('astro-torso');
+      this.parts[0].setTexture('astro-outer-top');
+      this.parts[1].setTexture('astro-outer-bottom');
+      this.parts[2].setTexture('astro-inner');
+      this.parts[3].setTexture('astro-core');
+      for (let i = 4; i < 8; i++) this.parts[i].setTexture('astro-needle');
+    }
+    let splitGap = 0, needleDist = 66, outerRot = 0, innerRot = 0, coreScale = 1, alpha = 1;
+    if (progress < 0) {
+      splitGap = 24;
+      needleDist = 115;
+      outerRot = -0.8;
+      innerRot = 1.2;
+      alpha = 0.45;
+    } else if (progress < 0.32) {
+      const p = 1 - (1 - progress / 0.32) ** 3;
+      splitGap = 24 * (1 - p);
+      needleDist = 115 - p * 49;
+      outerRot = -0.8 + p * 0.8;
+      innerRot = 1.2 - p * 1.2;
+    } else if (progress < 0.74) {
+      const p = (progress - 0.32) / 0.42;
+      const spin = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
+      outerRot = spin * Math.PI * 1.5;
+      innerRot = -spin * Math.PI * 2.5;
+      coreScale = 1 + Math.sin(p * Math.PI) * 0.26;
+      needleDist = 66 - Math.sin(p * Math.PI) * 10;
+    } else {
+      const p = Math.min(1, (progress - 0.74) / 0.26);
+      outerRot = Math.PI * 1.5 + p * 0.12;
+      innerRot = -Math.PI * 2.5 - p * 0.22;
+    }
+    const cy = -8;
+    e.body.setVisible(true).setAlpha(alpha).setPosition(0, cy).setScale(scale).setRotation(0);
+    const sinR = Math.sin(outerRot), cosR = Math.cos(outerRot), gapPx = splitGap * scale;
+    this.parts[0].setVisible(true).setAlpha(alpha).setPosition(sinR * gapPx, cy - cosR * gapPx).setScale(scale).setRotation(outerRot);
+    this.parts[1].setVisible(true).setAlpha(alpha).setPosition(-sinR * gapPx, cy + cosR * gapPx).setScale(scale).setRotation(outerRot);
+    this.parts[2].setVisible(true).setAlpha(alpha).setPosition(0, cy).setScale(scale).setRotation(innerRot);
+    this.parts[3].setVisible(true).setAlpha(alpha).setPosition(0, cy).setScale(scale * coreScale).setRotation(0);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4 + outerRot * 0.5;
+      this.parts[4 + i]
+        .setVisible(true)
+        .setAlpha(alpha)
+        .setPosition(Math.cos(a) * needleDist * scale, cy + Math.sin(a) * needleDist * scale)
+        .setScale(scale * 0.88)
+        .setRotation(a + Math.PI / 2);
+    }
     this.syncTint();
   }
 

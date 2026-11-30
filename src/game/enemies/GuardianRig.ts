@@ -30,8 +30,9 @@ export class GuardianRig {
     const torso=state.enraged?'guardian-torso-enraged':'guardian-torso';
     if(enemy.body.texture.key!==torso)enemy.body.setTexture(torso);
     for(let i=2;i<4;i++){const key=`guardian-arm-${i===2?'left':'right'}${state.enraged?'-enraged':''}`;if(this.parts[i].texture.key!==key)this.parts[i].setTexture(key);}
-    enemy.body.setFlipX(flip<0)
+    enemy.body.setVisible(true).setAlpha(1).setFlipX(flip<0)
       .setPosition(0,-3-bob+(state.exposed?4:0)).setScale(base*(1+strike*.05),base*(1-state.charge*.05)).setRotation(lean*flip);
+    for(const part of this.parts)part.setVisible(true);
     this.scale=base;this.flip=flip;this.bob=bob;
     const lifting=state.move==='stomp'?state.charge*15:0;
     this.place(0,-21,16-Math.max(0,stride)*5-lifting,stride*.13,.5,0);this.place(1,21,16-Math.max(0,-stride)*5,-stride*.13,.5,0);
@@ -44,6 +45,38 @@ export class GuardianRig {
   }
   private place(i:number,x:number,y:number,rotation:number,ox=.5,oy=.5):void {
     this.parts[i].setPosition(x*this.scale*this.flip,y*this.scale-this.bob).setOrigin(ox,oy).setScale(this.scale).setFlipX(this.flip<0).setRotation(rotation*this.flip);
+  }
+  /** Sky-drop slam, brief chest-plate core reveal, then snap shut into battle stance. */
+  entrance(progress:number):void {
+    const {enemy}=this,base=enemyArtScale('boss',enemy.spec.radius);
+    this.scale=base;this.flip=1;this.bob=0;
+    if(progress<0){
+      enemy.body.setVisible(false);
+      for(const part of this.parts)part.setVisible(false);
+      return;
+    }
+    enemy.body.setVisible(true);
+    for(const part of this.parts)part.setVisible(true);
+    let dropY=0,scaleX=1,scaleY=1,armLift=0,plateOpen=0,corePulse=0;
+    if(progress<0.25){
+      const p=progress/0.25;
+      dropY=-180*(1-p*p);armLift=-0.85*(1-p*0.3);
+    }else if(progress<0.48){
+      const p=(progress-0.25)/0.23,squash=Math.sin(p*Math.PI);
+      scaleX=1+squash*0.12;scaleY=1-squash*0.14;armLift=0.55*(1-p);
+    }else{
+      const p=Math.min(1,(progress-0.48)/0.52);
+      const openCurve=p<0.35?1-(1-p/0.35)**3:p<0.68?1:1-(p-0.68)/0.32;
+      plateOpen=openCurve*20;corePulse=openCurve;armLift=-openCurve*0.35;
+    }
+    enemy.body.setTexture('guardian-torso').setFlipX(false).setPosition(0,-3+dropY).setScale(base*scaleX,base*scaleY).setRotation(0);
+    this.bob=-dropY;
+    this.place(0,-21,16,0,.5,0);this.place(1,21,16,0,.5,0);
+    this.place(2,-42,-25,armLift,.5,.125);this.place(3,43,-23,-armLift,.5,.125);
+    this.parts[2].setScale(base*1.12);
+    this.parts[4].setPosition(0,1+dropY).setScale(base*(1+corePulse*0.24)).setAlpha(0.75+corePulse*0.25);
+    this.place(5,-9-plateOpen,2,-plateOpen*0.022);this.place(6,9+plateOpen,2,plateOpen*0.022);
+    this.syncTint();
   }
   syncTint():void {
     const body=this.enemy.body;

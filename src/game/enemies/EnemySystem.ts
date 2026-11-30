@@ -51,6 +51,8 @@ export interface Enemy {
   body: Phaser.GameObjects.Image;
   motion: EnemyLocomotion;
   bar: Phaser.GameObjects.Rectangle;
+  barBg: Phaser.GameObjects.Rectangle;
+  bossMark: Phaser.GameObjects.Image | null;
   warning: Phaser.GameObjects.Image;
   health: Health;
   slow: SlowStatus;
@@ -90,8 +92,9 @@ export class EnemySystem {
   private spawnIndex = 0;
   private nextId = 0;
   private clearedDuringUpdate = false;
+  private entranceTriggered = false;
 
-  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.special = new SpecialEnemyCombat(scene); this.bosses = new BossCombat(scene); this.areaAttacks = new AreaAttacks(scene); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.effects = new CombatEffects(scene); }
+  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.special = new SpecialEnemyCombat(scene); this.bosses = new BossCombat(scene); this.areaAttacks = new AreaAttacks(scene); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.effects = new CombatEffects(scene); }
 
   find(id: number): Enemy | undefined { return this.enemyById.get(id); }
   has(enemy: Enemy): boolean { return this.enemyById.get(enemy.id) === enemy; }
@@ -112,9 +115,9 @@ export class EnemySystem {
     return this.bosses.astrolabes.earliestAnchorSegment(x1, y1, x2, y2, radius);
   }
 
-  private spawn(player: Player, wave: number, kind: EnemyKind): boolean {
+  private spawn(player: Player, wave: number, kind: EnemyKind): Enemy | null {
     const reserve = isBoss(kind) ? 0 : Math.max(1, bossSlots(this.waveClock.wave + 1));
-    if (this.enemies.length >= this.capacity - reserve) return false;
+    if (this.enemies.length >= this.capacity - reserve) return null;
     // A capped special slot becomes a chaser, retaining the registered wave size.
     if ((kind === 'bomber' || kind === 'priest') && this.enemies.filter(enemy => enemy.spec.kind === kind).length >= SPECIAL_ENEMIES[kind].maximum) kind = 'chaser';
     const spec = enemySpec(kind, wave, this.mode);
@@ -127,13 +130,12 @@ export class EnemySystem {
       const x = edge === 0 ? ARENA.width - margin : edge === 2 ? margin : margin + this.random() * (ARENA.width - margin * 2);
       const y = edge === 1 ? ARENA.height - margin : edge === 3 ? margin : margin + this.random() * (ARENA.height - margin * 2);
       if (Phaser.Math.Distance.Squared(x, y, player.view.x, player.view.y) < 280 * 280) continue;
-      this.createEnemy(x, y, wave, spec, variant);
-      return true;
+      return this.createEnemy(x, y, wave, spec, variant);
     }
-    return false;
+    return null;
   }
 
-  private createEnemy(x: number, y: number, wave: number, spec: EnemySpec, variant: EnemyVariant, warningTime: number = ENEMY.spawnWarning): void {
+  private createEnemy(x: number, y: number, wave: number, spec: EnemySpec, variant: EnemyVariant, warningTime: number = ENEMY.spawnWarning): Enemy {
     const view = this.scene.add.container(x, y).setDepth(9);
     const shadow = this.scene.add.ellipse(0, 12, spec.radius * 2.2, spec.radius * 0.8, 0x000000, 0.3);
     const warning = this.scene.add.image(0, 0, 'enemy-range-melee').setDisplaySize((spec.radius + 8) * 2, (spec.radius + 8) * 2);
@@ -143,14 +145,17 @@ export class EnemySystem {
     const bar = this.scene.add.rectangle(-spec.radius, -spec.radius - 18, spec.radius * 2, 3, 0xe29a9c).setOrigin(0, 0.5);
     view.add([shadow, warning, aimLine, body, background, bar]).setAlpha(0.45);
     const motion = new EnemyLocomotion(this.scene, view, body, shadow, spec.kind, this.nextId);
+    let bossMark: Phaser.GameObjects.Image | null = null;
     if (isBoss(spec.kind)) {
       background.setY(-spec.radius - 42);bar.setY(-spec.radius - 42).setFillStyle(0xffb36f);
-      view.add(this.scene.add.image(0, -spec.radius - 68, 'boss-skull-mark').setDisplaySize(28, 28));
+      bossMark = this.scene.add.image(0, -spec.radius - 68, 'boss-skull-mark').setDisplaySize(28, 28);
+      view.add(bossMark);
     }
-    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, dashTime: 0, dashHit: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
+    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, dashTime: 0, dashHit: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, barBg: background, bossMark, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
     this.enemies.push(enemy);
     this.enemyById.set(enemy.id, enemy);
     if (isBoss(spec.kind)) this.bosses.attach(enemy);
+    return enemy;
   }
 
   private attackRange(enemy: Enemy): number { return enemy.variant === 'dasher' ? VARIANTS.dashRange : enemy.spec.range; }
@@ -182,23 +187,66 @@ export class EnemySystem {
     this.kills = this.spawnIndex = this.nextId = 0;
     this.pendingSpawns = null;
     this.clearedDuringUpdate = false;
+    this.entranceTriggered = false;
     this.waveClock.reset();
     this.waves.reset();
     if (player) this.spawnWave(player);
   }
 
+  poseBossEntrance(id: number, progress: number, waiting: boolean): void {
+    const enemy = this.find(id);
+    if (!enemy || !isBoss(enemy.spec.kind)) return;
+    const pending = waiting || progress < 0;
+    enemy.view.setAlpha(1);
+    enemy.bar.setVisible(!pending);
+    enemy.barBg.setVisible(!pending);
+    enemy.bossMark?.setVisible(!pending);
+    if (pending) {
+      const pulse = waiting ? 0.3 : 0.4 + 0.45 * Math.max(0, 1 + progress);
+      enemy.warning
+        .setTexture('enemy-range-boss')
+        .setDisplaySize(enemy.spec.radius * 2.4, enemy.spec.radius * 2.4)
+        .setAlpha(pulse)
+        .setVisible(true);
+    } else {
+      enemy.warning.setVisible(false);
+    }
+    this.bosses.poseEntrance(enemy, progress);
+  }
+
+  finishBossEntrance(id: number): void {
+    const enemy = this.find(id);
+    if (!enemy || !isBoss(enemy.spec.kind)) return;
+    enemy.spawning = 0;
+    enemy.view.setAlpha(1);
+    enemy.body.setVisible(true).setAlpha(1);
+    enemy.warning.setVisible(false);
+    enemy.bar.setVisible(true);
+    enemy.barBg.setVisible(true);
+    enemy.bossMark?.setVisible(true);
+    this.bosses.pose(enemy);
+  }
+
   private spawnWave(player: Player, wave = this.waveClock.wave): void {
     const kinds = bossKinds(wave, this.random);
-    let spawnedBosses = 0;
+    const spawnedBosses: Enemy[] = [];
     for (const kind of kinds) {
-      if (this.spawn(player, wave, kind)) spawnedBosses++;
+      const boss = this.spawn(player, wave, kind);
+      if (boss) spawnedBosses.push(boss);
     }
-    if (spawnedBosses > 0) { this.bossWaves.add(wave); audioFor(this.scene)?.play('boss_arrival',{priority:3,volume:0.6}); }
+    if (spawnedBosses.length > 0) this.bossWaves.add(wave);
     const count = waveDifficulty(wave,this.mode).count;
     // Register the whole wave before replenishing; its final reserved spawn must also die.
-    this.waves.register(wave, count + spawnedBosses);
+    this.waves.register(wave, count + spawnedBosses.length);
     this.pendingSpawns = {wave,index:0,remaining:count};
     this.replenish(player);
+    if (spawnedBosses.length > 0) {
+      if (this.onBossSpawn) {
+        if (this.onBossSpawn(spawnedBosses)) this.entranceTriggered = true;
+      } else {
+        audioFor(this.scene)?.play('boss_arrival',{priority:3,volume:0.6});
+      }
+    }
   }
 
   private replenish(player: Player): void {
@@ -217,6 +265,7 @@ export class EnemySystem {
     this.effects.update(delta);
     this.iceShards.update(delta);
     this.clearedDuringUpdate=false;
+    this.entranceTriggered=false;
     if(this.fireFields.update(delta,this))return;
     this.updateBurns(delta);
     if(this.clearedDuringUpdate) return;
@@ -228,6 +277,7 @@ export class EnemySystem {
     // One advance per update prevents a large delta from replacing a pending batch.
     const waves = this.waveClock.update(delta, canAdvance);
     for (let i = 0; i < waves; i++) this.spawnWave(player, this.waveClock.wave - waves + i + 1);
+    if (this.entranceTriggered) return;
     this.areaAttacks.update(delta, player);
     if (player.health.dead) return;
     for (let index = this.enemies.length - 1; index >= 0; index--) {

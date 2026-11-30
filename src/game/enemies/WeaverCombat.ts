@@ -165,6 +165,7 @@ export class WeaverCombat {
     else if(f.phase==='lines')charge=1-enemy.windup/WEAVER.lineWarning;
     f.rig.pose(Math.max(0,Math.min(1,charge)));
   }
+  poseEntrance(enemy:Enemy,progress:number):void {this.fights.get(enemy.id)?.rig.entrance(progress);}
   syncTint(enemy:Enemy):void {this.fights.get(enemy.id)?.rig.syncTint();}
   private clear(f:Fight):void {
     f.marker?.destroy();f.ghost?.destroy();f.marker=f.ghost=null;

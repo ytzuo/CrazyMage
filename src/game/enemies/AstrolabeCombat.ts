@@ -636,6 +636,10 @@ export class AstrolabeCombat {
     f.rig.pose(p);
   }
 
+  poseEntrance(enemy: Enemy, progress: number): void {
+    this.fights.get(enemy.id)?.rig.entrance(progress);
+  }
+
   syncTint(enemy: Enemy): void {
     this.fights.get(enemy.id)?.rig.syncTint();
   }

@@ -165,6 +165,11 @@ export class BossCombat {
     p.dashing=f.phase==='dash';p.exposed=f.exposure>0;p.enraged=enemy.health.current<enemy.health.maximum/2;
     f.rig.pose(p);
   }
+  poseEntrance(enemy:Enemy,progress:number):void {
+    if(enemy.spec.kind==='weaver'){this.weavers.poseEntrance(enemy,progress);return;}
+    if(enemy.spec.kind==='astrolabe'){this.astrolabes.poseEntrance(enemy,progress);return;}
+    this.fights.get(enemy.id)?.rig.entrance(progress);
+  }
   syncTint(enemy:Enemy):void {this.fights.get(enemy.id)?.rig.syncTint();this.weavers.syncTint(enemy);this.astrolabes.syncTint(enemy);}
   cancel(id:number):void {
     this.weavers.cancel(id);this.astrolabes.cancel(id);
