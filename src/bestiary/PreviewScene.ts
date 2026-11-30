@@ -5,6 +5,7 @@ import { enemySpec, isBoss } from '../game/enemies/roster';
 import type { EnemySpec } from '../game/enemies/roster';
 import type { EnemyVariant } from '../game/enemies/variants';
 import { enemyTexture } from '../game/art/CharacterTextures';
+import type { AstrolabeMove } from '../game/enemies/AstrolabeRules';
 import type { BossCombat } from '../game/enemies/BossCombat';
 import type { GuardianMove } from '../game/enemies/GuardianRules';
 import type { WeaverMove } from '../game/enemies/WeaverRules';
@@ -41,7 +42,7 @@ export class PreviewScene extends Phaser.Scene {
     this.system=new EnemySystem(this,undefined,undefined,()=>this.roll++%2===0?.1:.9);
     const portraits=new Map<string,string>();
     for(const entry of CATALOG)for(const form of entry.forms) {
-      const key=form.half?(entry.kind==='boss'?'enemy-boss-enraged-detail':'enemy-weaver-enraged-detail'):enemyTexture(entry.kind,form.variant);
+      const key=form.half?(entry.kind==='boss'?'enemy-boss-enraged-detail':entry.kind==='weaver'?'enemy-weaver-enraged-detail':'enemy-astrolabe-enraged-detail'):enemyTexture(entry.kind,form.variant);
       portraits.set(entry.kind+':'+form.name,(this.textures.get(key).getSourceImage() as HTMLCanvasElement).toDataURL());
     }
     this.ready=true;this.resetEncounter();this.onReady(portraits);
@@ -75,7 +76,7 @@ export class PreviewScene extends Phaser.Scene {
     this.primary=this.spawn(1100,930,spec,form.variant);
     if(form.half){this.primary.health.current=this.primary.health.maximum*.4;this.primary.bar.scaleX=.4;}
     const near=entry.kind==='boss'&&(move==='sweep'||move==='stomp');
-    const gap=entry.kind==='boss'?(near?190:410):entry.kind==='weaver'?300:entry.kind==='bomber'?100:
+    const gap=entry.kind==='boss'?(near?190:410):entry.kind==='weaver'?300:entry.kind==='astrolabe'?(move==='ring'?280:310):entry.kind==='bomber'?100:
       entry.kind==='priest'?300:entry.kind==='ranged'?250:entry.kind==='artillery'?340:form.variant==='dasher'?210:spec.range*.95;
     this.target={x:1100+gap,y:930};this.player.view.setPosition(this.target.x,this.target.y).setVisible(demo!=='movement');
     this.primary.cooldown=demo==='movement'||isBoss(entry.kind)?1e9:entry.kind==='bomber'?0:600;
@@ -86,6 +87,10 @@ export class PreviewScene extends Phaser.Scene {
     if(entry.kind==='weaver') {
       const fight=(this.access.bosses.weavers as unknown as {fights:Map<number,{last:WeaverMove|null}>}).fights.get(this.primary.id)!;
       fight.last=move==='teleport'?'orbs':move==='lines'?'teleport':'lines';
+    }
+    if(entry.kind==='astrolabe') {
+      const fight=(this.access.bosses.astrolabes as unknown as {fights:Map<number,{last:AstrolabeMove|null}>}).fights.get(this.primary.id)!;
+      fight.last=move==='ring'?'prism':move==='sweep'?'ring':'sweep';
     }
     if(demo!=='movement'&&(entry.kind==='priest'||entry.kind==='bomber')) {
       const count=entry.kind==='priest'||demo==='mechanic'?3:1;
@@ -116,7 +121,7 @@ export class PreviewScene extends Phaser.Scene {
     this.elapsed+=delta;this.publishWait+=delta;
     const e=this.primary,{demo,entry,form}=this.selection;
     if(e&&isBoss(entry.kind)&&demo!=='movement'&&this.bossStarted&&!e.frozen) {
-      const phase=e.spec.kind==='weaver'?this.access.bosses.weavers.inspect(e.id)?.phase:this.access.bosses.inspect(e.id)?.phase;
+      const phase=e.spec.kind==='weaver'?this.access.bosses.weavers.inspect(e.id)?.phase:e.spec.kind==='astrolabe'?this.access.bosses.astrolabes.inspect(e.id)?.phase:this.access.bosses.inspect(e.id)?.phase;
       // Finish the actual five-second rest, then replay the selected move before another can start.
       if(phase==='idle'&&e.cooldown<=delta){this.resetEncounter();return;}
     }
@@ -138,6 +143,9 @@ export class PreviewScene extends Phaser.Scene {
       if(e.spec.kind==='boss') {
         const boss=this.access.bosses as unknown as {fights:Map<number,unknown>;begin(f:unknown,move:GuardianMove,p:Player):void};
         boss.begin(boss.fights.get(e.id),this.selection.move as GuardianMove,this.player);
+      } else if(e.spec.kind==='astrolabe') {
+        const boss=this.access.bosses.astrolabes as unknown as {fights:Map<number,unknown>;begin(f:unknown,p:Player,move?:AstrolabeMove):void};
+        boss.begin(boss.fights.get(e.id),this.player,this.selection.move as AstrolabeMove);
       } else {
         const boss=this.access.bosses.weavers as unknown as {fights:Map<number,unknown>;begin(f:unknown,p:Player):void};
         boss.begin(boss.fights.get(e.id),this.player);
@@ -180,6 +188,15 @@ export class PreviewScene extends Phaser.Scene {
       const ally=this.allies.find(a=>!a.health.dead);if(!ally)return;
       if(form.variant==='ward'){ally.view.setPosition(e.view.x+230,e.view.y);this.say('同伴移出结界 · 减伤立即失效');}
       else {this.system.hit(ally,ally.health.maximum*.3,{x:0,y:0});this.say('同伴护盾破碎 · 超出部分扣除生命');}
+    } else if(entry.kind==='astrolabe') {
+      const state=this.access.bosses.astrolabes.inspect(e.id);
+      const anchor=state?.anchors[0];
+      if(anchor) {
+        this.system.hitAnchor(anchor.id,anchor.maxHp*2);
+        this.say(state.anchors.length<=1?'全部锚点击碎 · 提前进入散热停顿':'锚点击碎 · 对应折射射线已消除');
+      } else {
+        this.say('切至「棱镜折阵」待锚点落地后点击击碎');
+      }
     }
     this.redraw();
   }
@@ -197,6 +214,11 @@ export class PreviewScene extends Phaser.Scene {
         label=s?.phase==='teleport'?'落点预警':s?.phase==='landing'?(s.ghost?'残影切线 / 落地停顿':'落地停顿'):s?.phase==='lines'?
           (s.lines.some(l=>l.active)?'切线生效':'切线预警'):s?.phase==='orb-warning'?'魔核路径预警':s?.phase==='orbs'?
           (s.orbs[0]?.stage==='pause'?'魔核停顿':s.orbs[0]?.stage==='return'?'魔核返程':'魔核飞出'):e.cooldown>0?'休息 / 调整距离':'准备施法';
+      } else if(e.spec.kind==='astrolabe') {
+        const s=this.access.bosses.astrolabes.inspect(e.id);
+        label=s?.phase==='ring'?(s.stage===1?'内核爆发预警':'外环预警 · 内圈安全'):s?.phase==='sweep-warning'?'星轨射线静态预警':s?.phase==='sweep'?'旋转扫射中':
+          s?.phase==='prism-drop'?'棱镜锚点落点预警':s?.phase==='prism-aim'?`折射预警 · 剩余 ${s.anchors.length} 枚可击碎锚点`:s?.phase==='vent'?'散热停顿 · 安全输出':
+          e.cooldown>0?'休息 / 调整距离':'准备施法';
       } else {
         const s=this.access.bosses.inspect(e.id);
         label=s?.exposure?'露核 · 所受伤害 ×1.3':s?.phase==='dash'?'锁向冲撞':s?.phase==='attack'?'预警 / 连续招式':e.cooldown>0?'休息 / 接近目标':'准备攻击';
@@ -229,11 +251,13 @@ export class PreviewScene extends Phaser.Scene {
     const b=this.access.bosses;
     const boss=this.primary?.spec.kind==='boss'?b.inspect(this.primary.id):null;
     const weaver=this.primary?.spec.kind==='weaver'?b.weavers.inspect(this.primary.id):null;
+    const astrolabe=this.primary?.spec.kind==='astrolabe'?b.astrolabes.inspect(this.primary.id):null;
     return {actors:this.system.enemies.length,roots:this.children.list.length,textures:this.textures.getTextureKeys().length,
       shots:this.system.shots.count,guardianZones:b.zoneCount,lines:b.weavers.lineCount,orbs:b.weavers.orbCount,
-      ghosts:b.weavers.ghostCount,rigs:b.rigCount,bossStarted:this.bossStarted,bossMove:boss?.last??weaver?.last??null,
+      ghosts:b.weavers.ghostCount,anchors:b.astrolabes.anchorCount,astroBeams:b.astrolabes.beamCount,rigs:b.rigCount,
+      bossStarted:this.bossStarted,bossMove:boss?.last??weaver?.last??astrolabe?.last??null,
       protection:this.system.special.counts,allies:this.allies.filter(a=>!a.health.dead).map(a=>({x:a.view.x,y:a.view.y,health:a.health.current,maximum:a.health.maximum})),
-      bossPhase:boss?.phase??weaver?.phase??null,phase:this.primary?{x:this.primary.view.x,y:this.primary.view.y,windup:this.primary.windup,
+      bossPhase:boss?.phase??weaver?.phase??astrolabe?.phase??null,phase:this.primary?{x:this.primary.view.x,y:this.primary.view.y,windup:this.primary.windup,
         frozen:this.primary.frozen,health:this.primary.health.current,legs:this.primary.motion.legs.length}:null,elapsed:this.elapsed,loop:this.game.loop.running};
   }
   clearForCheck():void {this.system.reset();this.primary=null;this.allies=[];}

@@ -63,7 +63,7 @@ function renderEntry():void {
     button.setAttribute('aria-pressed',String(demo==='attack'&&move===attack.id));
     button.onclick=()=>{move=attack.id;demo='attack';renderEntry();};return button;
   }));
-  $('mechanic-action').hidden=!form.action||demo!=='mechanic';$('mechanic-action').textContent=form.action??'';
+  $('mechanic-action').hidden=!form.action||(demo!=='mechanic'&&!(entry.kind==='astrolabe'&&demo==='attack'&&move==='prism'));$('mechanic-action').textContent=form.action??'';
   $('hit').hidden=$('freeze').hidden=demo==='movement';
   document.querySelectorAll<HTMLButtonElement>('[data-demo]').forEach(button=>{button.hidden=!modes.includes(button.dataset.demo as DemoMode);button.setAttribute('aria-pressed',String(button.dataset.demo===demo));});
   scene.configure(selection());

@@ -16,7 +16,7 @@ export function installVerification(scene:PreviewScene,host:HTMLElement,restore:
   const write=(data:unknown)=>result.textContent=JSON.stringify(data,null,2);
   const begin=()=>{if(running||!scene.booted)return false;running=true;checkButton.disabled=sampleButton.disabled=stressButton.disabled=true;return true;};
   const end=(data:unknown)=>{running=false;scene.validating=false;write(data);checkButton.disabled=sampleButton.disabled=stressButton.disabled=false;scene.pause();restore();};
-  const bounded=()=>{const d=scene.diagnostics();return d.actors<=4&&d.shots<=32&&d.guardianZones<=24&&d.lines<=12&&d.orbs<=18&&d.ghosts<=6;};
+  const bounded=()=>{const d=scene.diagnostics();return d.actors<=4&&d.shots<=32&&d.guardianZones<=24&&d.lines<=12&&d.orbs<=18&&d.ghosts<=6&&d.anchors<=24&&d.astroBeams<=24;};
   checkButton.onclick=()=>{
     if(!begin())return;scene.pause();scene.validating=true;scene.clearForCheck();const baseline=scene.diagnostics(),reports:string[]=[];
     try {
@@ -30,7 +30,7 @@ export function installVerification(scene:PreviewScene,host:HTMLElement,restore:
           }
           reports.push(form.name+'/'+demo+(move?'/'+move:''));
           scene.clearForCheck();const after=scene.diagnostics();
-          if(after.roots!==baseline.roots||after.rigs!==0||after.shots!==0||after.lines!==0||after.orbs!==0||after.textures!==baseline.textures)throw Error('Replay leaked resources / textures');
+          if(after.roots!==baseline.roots||after.rigs!==0||after.shots!==0||after.lines!==0||after.orbs!==0||after.anchors!==0||after.astroBeams!==0||after.textures!==baseline.textures)throw Error('Replay leaked resources / textures');
         }
       }
       for(let i=0;i<10;i++){
@@ -72,7 +72,7 @@ export function installVerification(scene:PreviewScene,host:HTMLElement,restore:
     const cases=CATALOG.flatMap(entry=>entry.forms.map(form=>({entry,form})));
     let index=0,total=0,part=0,frames=0,last=0,maxActors=0,maxRoots=0,maxShots=0,maxLines=0,maxOrbs=0;const intervals:number[]=[];
     const setup=()=>{const c=cases[index%cases.length],demo=modes[(index+Math.floor(index/cases.length))%3];
-      scene.configure({...c,demo,move:c.entry.kind==='weaver'?'orbs':c.entry.kind==='boss'?'charge':'',wave:c.entry.firstWave,growth:'race'});};
+      scene.configure({...c,demo,move:c.entry.kind==='weaver'?'orbs':c.entry.kind==='boss'?'charge':c.entry.kind==='astrolabe'?'prism':'',wave:c.entry.firstWave,growth:'race'});};
     const record=(_time:number,delta:number)=>{
       const step=Math.min(delta,50);total+=step;part+=step;frames++;const d=scene.diagnostics();
       maxActors=Math.max(maxActors,d.actors);maxRoots=Math.max(maxRoots,d.roots);maxShots=Math.max(maxShots,d.shots);maxLines=Math.max(maxLines,d.lines);maxOrbs=Math.max(maxOrbs,d.orbs);
