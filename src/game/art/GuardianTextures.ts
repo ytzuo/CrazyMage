@@ -1,72 +1,396 @@
 import type Phaser from 'phaser';
-type Context=CanvasRenderingContext2D;
-function plate(c:Context,points:number[],color:string):void {
-  c.fillStyle=color;c.strokeStyle='#201f2d';c.lineWidth=2;c.beginPath();c.moveTo(points[0],points[1]);
-  for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);c.closePath();c.fill();c.stroke();
+type Context = CanvasRenderingContext2D;
+
+function plate(c: Context, points: number[], fill: string, stroke = '#1b1926', lw = 2): void {
+  c.fillStyle = fill;
+  c.strokeStyle = stroke;
+  c.lineWidth = lw;
+  c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(points[0], points[1]);
+  for (let i = 2; i < points.length; i += 2) c.lineTo(points[i], points[i + 1]);
+  c.closePath();
+  c.fill();
+  if (lw > 0) c.stroke();
 }
-function rune(c:Context,x:number,y:number,color='#ffc27d'):void {
-  c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.moveTo(x-5,y-6);c.lineTo(x+5,y-2);c.lineTo(x-3,y+3);c.lineTo(x+3,y+7);c.stroke();
+
+function rune(c: Context, x: number, y: number, color = '#ffc87a', glow = '#ff7d4066'): void {
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.strokeStyle = glow;
+  c.lineWidth = 4.5;
+  c.beginPath();
+  c.moveTo(x - 4.5, y - 6);
+  c.lineTo(x + 4.5, y - 1.5);
+  c.lineTo(x - 3, y + 2.5);
+  c.lineTo(x + 3.5, y + 6.5);
+  c.stroke();
+  c.strokeStyle = color;
+  c.lineWidth = 1.8;
+  c.stroke();
+  c.restore();
 }
-/** Layered armour is drawn only once. Full artwork and live rig share the same parts. */
-export function prepareGuardianTextures(scene:Phaser.Scene):void {
-  const make=(key:string,w:number,h:number,draw:(c:Context)=>void):void=>{
-    if(scene.textures.exists(key))return;const t=scene.textures.createCanvas(key,w,h)!;draw(t.context);t.refresh();
+
+function rivet(c: Context, x: number, y: number, r = 2): void {
+  c.fillStyle = '#332528';
+  c.beginPath();
+  c.arc(x, y + 0.6, r + 0.5, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#ecc88d';
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#fff5da';
+  c.beginPath();
+  c.arc(x - r * 0.35, y - r * 0.35, r * 0.4, 0, Math.PI * 2);
+  c.fill();
+}
+
+function magmaCrack(c: Context, pts: number[]): void {
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+  c.strokeStyle = '#ff543688';
+  c.lineWidth = 5.5;
+  c.stroke();
+  c.strokeStyle = '#ff8a47';
+  c.lineWidth = 2.6;
+  c.stroke();
+  c.strokeStyle = '#fff0ba';
+  c.lineWidth = 1.1;
+  c.stroke();
+  c.restore();
+}
+
+/** Layered war-golem armour is rasterized once. Full artwork and live rig share the same parts. */
+export function prepareGuardianTextures(scene: Phaser.Scene): void {
+  const make = (key: string, w: number, h: number, draw: (c: Context) => void): void => {
+    if (scene.textures.exists(key)) return;
+    const t = scene.textures.createCanvas(key, w, h)!;
+    draw(t.context);
+    t.refresh();
   };
-  for(const enraged of [false,true])make(enraged?'guardian-torso-enraged':'guardian-torso',128,128,c=>{
-    plate(c,[27,41,43,29,87,29,103,43,93,80,80,96,48,96,34,79],enraged?'#49343b':'#3e394b');
-    plate(c,[29,41,43,33,50,54,34,69],'#817080');plate(c,[79,34,96,43,88,69,75,54],'#5e5167');
-    plate(c,[45,75,84,75,88,94,72,106,53,103,39,92],'#5a505e');
-    c.fillStyle='#211f2b';c.beginPath();c.ellipse(64,67,23,27,0,0,Math.PI*2);c.fill();
-    plate(c,[44,19,58,12,77,16,86,29,77,45,64,50,49,43,39,28],'#8b7480');
-    plate(c,[48,24,62,20,79,27,73,38,62,42,49,35],'#292533');
-    c.strokeStyle=enraged?'#ff8463':'#ffdaa1';c.lineWidth=3;c.beginPath();c.moveTo(48,29);c.lineTo(58,32);c.moveTo(68,32);c.lineTo(78,28);c.stroke();
-    plate(c,[40,22,35,7,53,17,63,2,74,17,94,8,86,26,65,20],'#ac8760');
-    rune(c,64,17);for(const x of [39,89])rune(c,x,48,enraged?'#ff815e':'#d99d77');
-    if(enraged){c.strokeStyle='#ff9766';c.lineWidth=3;c.beginPath();c.moveTo(47,37);c.lineTo(52,55);c.lineTo(43,73);c.moveTo(82,39);c.lineTo(77,52);c.lineTo(85,75);c.moveTo(56,87);c.lineTo(66,94);c.lineTo(72,83);c.stroke();}
-  });
-  for(const side of ['left','right']) {
-    for(const enraged of [false,true])make(`guardian-arm-${side}${enraged?'-enraged':''}`,64,64,c=>{
-      plate(c,enraged?[18,13,28,8,33,17,44,12,49,26,40,32,16,29,10,21]:[14,5,38,3,53,17,47,33,17,33,7,20],side==='left'?'#746176':'#a18b6d');
-      plate(c,[19,26,43,26,47,48,37,59,12,53,9,37],side==='left'?'#665463':'#5c4d60');
-      plate(c,[13,34,34,32,38,51,15,49],'#95808a');
-      c.strokeStyle='#c9aa8b';c.lineWidth=2;for(const x of [17,25,33]){c.beginPath();c.moveTo(x,41);c.lineTo(x,51);c.stroke();}
-      rune(c,31,17,enraged?'#ff8161':'#ffc27d');c.fillStyle='#e4bc88';for(const [x,y] of [[15,15],[44,15]]){c.beginPath();c.arc(x,y,2,0,Math.PI*2);c.fill();}
-    });
-    make(`guardian-leg-${side}`,48,48,c=>{
-      plate(c,[12,1,34,1,36,17,29,24,12,21,8,12],'#75606b');
-      plate(c,[13,18,31,18,33,36,39,41,35,47,6,46,6,39,12,33],'#534855');
-      plate(c,[14,23,27,22,27,35,12,38],'#97818a');
-      c.strokeStyle='#d1af88';c.lineWidth=2;c.beginPath();c.moveTo(10,42);c.lineTo(31,42);c.stroke();rune(c,22,12,'#e0a77c');
-    });
-    make(`guardian-plate-${side}`,48,64,c=>{
-      const mirror=side==='left'?1:-1;c.translate(24,32);c.scale(mirror,1);
-      plate(c,[-18,-24,3,-26,12,-8,10,20,-2,29,-16,17],'#8e7480');
-      plate(c,[-14,-21,-3,-20,4,-7,-1,16,-12,13],'#bf9b8b');
-      c.strokeStyle='#f0c38e';c.lineWidth=2;c.beginPath();c.moveTo(-12,-15);c.lineTo(-5,-5);c.lineTo(-9,7);c.stroke();
+
+  for (const enraged of [false, true]) {
+    const stoneDark = enraged ? '#332229' : '#2d2b3b';
+    const stoneMid = enraged ? '#523842' : '#4a465c';
+    const stoneLight = enraged ? '#7e5a63' : '#766f8a';
+    const stoneHi = enraged ? '#a87d7d' : '#9c93ad';
+    const bronzeDark = '#6b4933';
+    const bronzeMid = '#b38352';
+    const bronzeLight = '#e8c284';
+    const runeCol = enraged ? '#ff8b59' : '#ffd58f';
+    const runeGlow = enraged ? '#ff462688' : '#ff8c3a66';
+
+    // Torso (128x128): fortress collar, sculpted war-helm, glowing reactor cavity, bronze fauld belt
+    make(enraged ? 'guardian-torso-enraged' : 'guardian-torso', 128, 128, (c) => {
+      // Main armored chassis silhouette
+      plate(c, [24, 42, 41, 27, 87, 27, 104, 42, 95, 82, 81, 98, 47, 98, 33, 82], stoneDark, '#191724', 2.4);
+
+      // Left & right beveled shoulder deck plates
+      plate(c, [26, 42, 42, 30, 52, 44, 45, 72, 31, 66], stoneMid, '#191724', 1.8);
+      plate(c, [29, 41, 42, 33, 49, 43, 35, 55], stoneLight, '#191724', 1.2);
+      plate(c, [102, 42, 86, 30, 76, 44, 83, 72, 97, 66], stoneMid, '#191724', 1.8);
+      plate(c, [99, 41, 86, 33, 79, 43, 93, 55], stoneLight, '#191724', 1.2);
+
+      // Bronze collar trim framing shoulder yoke
+      plate(c, [34, 34, 45, 25, 83, 25, 94, 34, 85, 42, 43, 42], bronzeDark, '#191724', 1.8);
+      plate(c, [38, 33, 46, 28, 82, 28, 90, 33, 82, 38, 46, 38], bronzeMid, '#191724', 1.2);
+
+      // Armored waist belt & tasset skirt
+      plate(c, [41, 77, 87, 77, 91, 94, 74, 108, 54, 108, 37, 94], stoneMid, '#191724', 2);
+      plate(c, [47, 82, 81, 82, 75, 103, 53, 103], bronzeDark, '#191724', 1.5);
+      plate(c, [55, 84, 73, 84, 68, 101, 60, 101], bronzeMid, '#191724', 1.4);
+      plate(c, [60, 86, 68, 86, 64, 96], bronzeLight, '#191724', 1);
+      rivet(c, 45, 88, 2);
+      rivet(c, 83, 88, 2);
+
+      // Deep reactor cavity behind the core & split chest plates
+      c.fillStyle = '#15131f';
+      c.beginPath();
+      c.ellipse(64, 67, 24, 27, 0, 0, Math.PI * 2);
+      c.fill();
+      const cavGlow = c.createRadialGradient(64, 67, 5, 64, 67, 25);
+      cavGlow.addColorStop(0, enraged ? '#ff593066' : '#ff9f4544');
+      cavGlow.addColorStop(1, '#15131f00');
+      c.fillStyle = cavGlow;
+      c.beginPath();
+      c.ellipse(64, 67, 24, 27, 0, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = enraged ? '#ff7c52' : '#c9975e';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(64, 67, 24, 27, 0, 0, Math.PI * 2);
+      c.stroke();
+
+      // Sculpted war-helm & crest horns
+      plate(c, [42, 20, 56, 10, 72, 10, 86, 20, 84, 38, 72, 49, 56, 49, 44, 38], stoneMid, '#191724', 2.2);
+      plate(c, [45, 20, 57, 13, 71, 13, 83, 20, 77, 28, 51, 28], stoneLight, '#191724', 1.3);
+      plate(c, [51, 38, 64, 47, 77, 38, 72, 48, 56, 48], stoneHi, '#191724', 1.1);
+
+      // Forged bronze twin horns & central brow crest
+      plate(c, [41, 24, 31, 6, 48, 16, 56, 13, 64, 2, 72, 13, 80, 16, 97, 6, 87, 24, 72, 19, 64, 23, 56, 19], bronzeMid, '#191724', 2);
+      plate(c, [36, 10, 48, 18, 64, 6, 80, 18, 92, 10, 83, 21, 64, 15, 45, 21], bronzeLight, '#191724', 1.1);
+
+      // Recessed dark steel visor & blazing eyes
+      plate(c, [46, 25, 64, 22, 82, 25, 76, 39, 64, 42, 52, 39], '#171522', '#191724', 1.8);
+      c.save();
+      c.lineCap = 'round';
+      c.strokeStyle = enraged ? '#ff4a2e99' : '#ffaa4a88';
+      c.lineWidth = 6;
+      c.beginPath();
+      c.moveTo(49, 29);
+      c.lineTo(59, 33);
+      c.moveTo(79, 29);
+      c.lineTo(69, 33);
+      c.stroke();
+      c.strokeStyle = enraged ? '#ff7d54' : '#ffdf9e';
+      c.lineWidth = 3;
+      c.stroke();
+      c.strokeStyle = '#fff9e0';
+      c.lineWidth = 1.3;
+      c.stroke();
+      c.restore();
+
+      // Glowing shoulder & crest runes
+      rune(c, 64, 15, runeCol, runeGlow);
+      rune(c, 37, 50, runeCol, runeGlow);
+      rune(c, 91, 50, runeCol, runeGlow);
+      rivet(c, 32, 39, 1.8);
+      rivet(c, 96, 39, 1.8);
+
+      // Enraged molten fractures across armor
+      if (enraged) {
+        magmaCrack(c, [45, 36, 51, 52, 41, 68, 46, 79]);
+        magmaCrack(c, [83, 37, 77, 51, 86, 69, 80, 81]);
+        magmaCrack(c, [55, 86, 64, 95, 74, 86]);
+        magmaCrack(c, [57, 14, 61, 22]);
+      }
     });
   }
-  make('guardian-core',64,64,c=>{
-    const glow=c.createRadialGradient(32,32,2,32,32,31);glow.addColorStop(0,'#fff1b8');glow.addColorStop(.45,'#ffaf6588');glow.addColorStop(1,'#ff784000');c.fillStyle=glow;c.fillRect(0,0,64,64);
-    plate(c,[32,10,43,24,45,38,32,55,19,38,21,24],'#ff9b55');
-    plate(c,[31,15,35,28,33,47,27,35,27,24],'#ffe5a4');
-    c.strokeStyle='#fff5d1';c.lineWidth=2;c.beginPath();c.moveTo(23,25);c.lineTo(28,20);c.stroke();
-  });
-  for(const enraged of [false,true])make(enraged?'enemy-boss-enraged-detail':'enemy-boss-detail',128,128,c=>{
-    const draw=(key:string,x:number,y:number,ox=.5,oy=.5)=>{const s=scene.textures.get(key).getSourceImage() as HTMLCanvasElement;c.drawImage(s,x-s.width*ox,y-s.height*oy);};
-    for(const [side,x] of [['left',43],['right',85]] as const){draw(`guardian-leg-${side}`,x,80,.5,0);draw(`guardian-arm-${side}${enraged?'-enraged':''}`,side==='left'?22:108,40,.5,.125);}
-    draw(enraged?'guardian-torso-enraged':'guardian-torso',64,64);draw('guardian-core',64,68);draw('guardian-plate-left',55,69);draw('guardian-plate-right',73,69);
-  });
-  for(const impact of [false,true]) {
-    make(impact?'guardian-sweep-impact':'guardian-sweep-warning',256,256,c=>{
-      c.fillStyle=impact?'#ffb96766':'#ffae6c20';c.strokeStyle=impact?'#ffedb8':'#ffbd85';c.lineWidth=2;
-      c.beginPath();c.moveTo(128,128);c.arc(128,128,125,-Math.PI/3,Math.PI/3);c.closePath();c.fill();c.stroke();
-      c.setLineDash([7,9]);c.beginPath();c.arc(128,128,105,-Math.PI/3,Math.PI/3);c.stroke();
+
+  // Asymmetric War-Arms (64x64): left = siege gauntlet, right = bronze-plated pillar fist
+  for (const side of ['left', 'right'] as const) {
+    for (const enraged of [false, true]) {
+      const isLeft = side === 'left';
+      const stoneDark = enraged ? '#332229' : '#2d2b3b';
+      const stoneMid = enraged ? '#543944' : isLeft ? '#4e4860' : '#4a455a';
+      const stoneLight = enraged ? '#825c66' : '#7b738f';
+      const bronzeDark = '#6b4933';
+      const bronzeMid = isLeft ? '#a97b4c' : '#be8e58';
+      const bronzeLight = '#ecc688';
+      const runeCol = enraged ? '#ff8b59' : '#ffd58f';
+      const runeGlow = enraged ? '#ff462688' : '#ff8c3a66';
+
+      make(`guardian-arm-${side}${enraged ? '-enraged' : ''}`, 64, 64, (c) => {
+        // Heavy pauldron (cracked & jagged when enraged)
+        if (enraged) {
+          plate(c, [14, 14, 25, 7, 32, 16, 43, 9, 53, 21, 46, 33, 16, 33, 8, 22], isLeft ? stoneMid : bronzeMid, '#191724', 2.2);
+          plate(c, [17, 15, 25, 11, 31, 19, 42, 14, 48, 22, 41, 26, 15, 25], isLeft ? stoneLight : bronzeLight, '#191724', 1.2);
+          magmaCrack(c, [24, 11, 30, 22, 41, 19]);
+        } else {
+          plate(c, [12, 6, 39, 3, 55, 17, 48, 34, 15, 34, 6, 20], isLeft ? stoneMid : bronzeMid, '#191724', 2.2);
+          plate(c, [15, 9, 38, 7, 50, 17, 43, 24, 16, 23, 11, 17], isLeft ? stoneLight : bronzeLight, '#191724', 1.3);
+          plate(c, [14, 27, 48, 27, 46, 33, 16, 33], bronzeDark, '#191724', 1.3);
+        }
+
+        // Massive segmented forearm gauntlet
+        plate(c, [15, 28, 46, 28, 50, 49, 39, 60, 12, 55, 8, 39], stoneDark, '#191724', 2.2);
+        plate(c, [17, 31, 43, 31, 45, 48, 37, 56, 15, 52, 12, 40], stoneMid, '#191724', 1.6);
+        // Beveled upper bracer shield
+        plate(c, [14, 34, 37, 33, 40, 48, 16, 47], stoneLight, '#191724', 1.3);
+        // Bronze knuckle guard & forged fingers
+        plate(c, [13, 47, 44, 49, 40, 58, 14, 54], bronzeMid, '#191724', 1.6);
+        plate(c, [16, 49, 41, 50, 38, 54, 17, 52], bronzeLight, '#191724', 0);
+
+        c.strokeStyle = '#191724';
+        c.lineWidth = 2;
+        for (const x of [21, 29, 37]) {
+          c.beginPath();
+          c.moveTo(x, 47);
+          c.lineTo(x - 1, 57);
+          c.stroke();
+        }
+        // glowing rune & rivets
+        rune(c, 31, 18, runeCol, runeGlow);
+        rivet(c, 15, 18, 2);
+        rivet(c, 46, 18, 2);
+        rivet(c, 26, 40, 1.8);
+        if (enraged) magmaCrack(c, [22, 34, 28, 43, 35, 48]);
+      });
+    }
+
+    // Pillar Legs (48x48): thigh plate, bronze knee-guard, armored greave & war-boot
+    make(`guardian-leg-${side}`, 48, 48, (c) => {
+      // Upper thigh armor
+      plate(c, [10, 2, 36, 2, 38, 18, 30, 25, 11, 23, 7, 13], '#4a465c', '#191724', 2);
+      plate(c, [13, 5, 33, 5, 33, 14, 12, 14], '#766f8a', '#191724', 1.2);
+      // Lower greave & heavy boot
+      plate(c, [12, 19, 33, 19, 35, 36, 42, 42, 38, 47, 5, 47, 5, 39, 11, 33], '#2f2c3d', '#191724', 2);
+      plate(c, [13, 22, 29, 22, 29, 36, 12, 38], '#6f6882', '#191724', 1.4);
+      // Bronze knee-cap & toe cap
+      plate(c, [13, 15, 31, 15, 29, 24, 15, 24], '#b88854', '#191724', 1.6);
+      plate(c, [16, 17, 28, 17, 26, 21, 18, 21], '#ecc688', '#191724', 0);
+      plate(c, [7, 40, 39, 41, 37, 46, 7, 46], '#a87c4e', '#191724', 1.5);
+      c.strokeStyle = '#f2d298';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(9, 42.5);
+      c.lineTo(35, 42.5);
+      c.stroke();
+      rune(c, 22, 10, '#ffd48c', '#ff8c3a66');
+      rivet(c, 15, 31, 1.5);
     });
-    make(impact?'guardian-lane-impact':'guardian-lane-warning',256,64,c=>{
-      c.fillStyle=impact?'#ffc07777':'#ffbd7a22';c.strokeStyle=impact?'#fff0b5':'#ffb97e';c.lineWidth=2;
-      c.beginPath();c.roundRect(1,1,254,62,30);c.fill();c.stroke();
-      c.setLineDash(impact?[]:[8,7]);c.lineWidth=impact?4:2;c.beginPath();c.moveTo(28,32);c.lineTo(226,32);c.stroke();
-      if(impact){for(let x=42;x<222;x+=29){c.beginPath();c.moveTo(x,32);c.lineTo(x+8,14);c.moveTo(x,32);c.lineTo(x-7,49);c.stroke();}}
+
+    // Split Chest Blast-Door Plates (48x64)
+    make(`guardian-plate-${side}`, 48, 64, (c) => {
+      const mirror = side === 'left' ? 1 : -1;
+      c.translate(24, 32);
+      c.scale(mirror, 1);
+      // Heavy outer stone-bronze armor door
+      plate(c, [-19, -25, 4, -27, 13, -8, 11, 21, -2, 30, -17, 18], '#4c465e', '#191724', 2.2);
+      // Raised beveled front shield facet
+      plate(c, [-15, -21, 0, -22, 8, -7, 6, 16, -3, 23, -13, 14], '#7c738f', '#191724', 1.4);
+      // Forged bronze inner latch rim
+      plate(c, [-2, -23, 4, -24, 11, -8, 9, 19, 1, 26, 4, 14, 5, -7], '#c7965d', '#191724', 1.4);
+      plate(c, [0, -21, 3, -21, 8, -8, 7, 14, 4, 14, 5, -7], '#f0cb8d', '#191724', 0);
+      // Glowing carved furnace rune
+      rune(c, -6, -2, '#ffe0a3', '#ff8e4277');
+      rivet(c, -11, -15, 1.8);
+      rivet(c, -10, 12, 1.8);
+    });
+  }
+
+  // Radiant Molten Furnace Core (64x64)
+  make('guardian-core', 64, 64, (c) => {
+    const glow = c.createRadialGradient(32, 32, 2, 32, 32, 31);
+    glow.addColorStop(0, '#fff7cc');
+    glow.addColorStop(0.35, '#ffbe66bb');
+    glow.addColorStop(0.68, '#ff683666');
+    glow.addColorStop(1, '#ff482000');
+    c.fillStyle = glow;
+    c.fillRect(0, 0, 64, 64);
+
+    // Inner bronze containment ring
+    c.strokeStyle = '#c48f56';
+    c.lineWidth = 2.2;
+    c.beginPath();
+    c.arc(32, 32, 20, 0, Math.PI * 2);
+    c.stroke();
+
+    // Multi-faceted reactor crystal
+    plate(c, [32, 8, 45, 23, 46, 39, 32, 56, 18, 39, 19, 23], '#ff7a3b', '#26181f', 2);
+    plate(c, [32, 12, 41, 25, 40, 38, 32, 51, 24, 38, 23, 25], '#ffb95e', '#26181f', 1.2);
+    plate(c, [32, 15, 37, 27, 32, 44, 26, 27], '#fff2bd', '#26181f', 0);
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 2;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(25, 22);
+    c.lineTo(31, 16);
+    c.stroke();
+  });
+
+  // Composite full artwork & portrait (128x128, neatly framed so massive gauntlets never clip!)
+  for (const enraged of [false, true]) {
+    make(enraged ? 'enemy-boss-enraged-detail' : 'enemy-boss-detail', 128, 128, (c) => {
+      c.save();
+      c.translate(64, 66);
+      c.scale(0.84, 0.84);
+      const draw = (key: string, x: number, y: number, ox = 0.5, oy = 0.5, s = 1) => {
+        const img = scene.textures.get(key).getSourceImage() as HTMLCanvasElement;
+        c.save();
+        c.translate(x, y);
+        c.scale(s, s);
+        c.drawImage(img, -img.width * ox, -img.height * oy);
+        c.restore();
+      };
+      for (const [side, x] of [['left', -21], ['right', 21]] as const) {
+        draw(`guardian-leg-${side}`, x, 16, 0.5, 0);
+      }
+      draw(`guardian-arm-left${enraged ? '-enraged' : ''}`, -42, -25, 0.5, 0.125, 1.12);
+      draw(`guardian-arm-right${enraged ? '-enraged' : ''}`, 43, -23, 0.5, 0.125, 1);
+      draw(enraged ? 'guardian-torso-enraged' : 'guardian-torso', 0, -3);
+      draw('guardian-core', 0, 1);
+      draw('guardian-plate-left', -9, 2);
+      draw('guardian-plate-right', 9, 2);
+      c.restore();
+    });
+  }
+
+  // Enhanced Sweep & Lane telegraphs/impacts (identical geometry and dimensions)
+  for (const impact of [false, true]) {
+    make(impact ? 'guardian-sweep-impact' : 'guardian-sweep-warning', 256, 256, (c) => {
+      const grad = c.createRadialGradient(128, 128, 16, 128, 128, 125);
+      if (impact) {
+        grad.addColorStop(0, '#ff8844aa');
+        grad.addColorStop(0.65, '#ffb86688');
+        grad.addColorStop(1, '#fff0b8cc');
+      } else {
+        grad.addColorStop(0, '#ff8e5414');
+        grad.addColorStop(0.75, '#ff9c5e28');
+        grad.addColorStop(1, '#ffbe7d44');
+      }
+      c.fillStyle = grad;
+      c.strokeStyle = impact ? '#fff0c2' : '#ffbd85';
+      c.lineWidth = impact ? 3 : 2;
+      c.beginPath();
+      c.moveTo(128, 128);
+      c.arc(128, 128, 125, -Math.PI / 3, Math.PI / 3);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.setLineDash(impact ? [] : [8, 8]);
+      c.strokeStyle = impact ? '#ffe29e' : '#ffcf96aa';
+      c.lineWidth = impact ? 2.5 : 1.8;
+      c.beginPath();
+      c.arc(128, 128, 104, -Math.PI / 3, Math.PI / 3);
+      c.stroke();
+      c.setLineDash([]);
+    });
+
+    make(impact ? 'guardian-lane-impact' : 'guardian-lane-warning', 256, 64, (c) => {
+      const grad = c.createLinearGradient(0, 0, 0, 64);
+      if (impact) {
+        grad.addColorStop(0, '#ff774455');
+        grad.addColorStop(0.5, '#ffdf9ecc');
+        grad.addColorStop(1, '#ff774455');
+      } else {
+        grad.addColorStop(0, '#ff945922');
+        grad.addColorStop(0.5, '#ffbd7a33');
+        grad.addColorStop(1, '#ff945922');
+      }
+      c.fillStyle = grad;
+      c.strokeStyle = impact ? '#fff2c2' : '#ffb97e';
+      c.lineWidth = impact ? 2.5 : 2;
+      c.beginPath();
+      c.roundRect(1, 1, 254, 62, 30);
+      c.fill();
+      c.stroke();
+      c.setLineDash(impact ? [] : [9, 7]);
+      c.lineWidth = impact ? 4 : 2;
+      c.strokeStyle = impact ? '#fff6d1' : '#ffd29a';
+      c.beginPath();
+      c.moveTo(28, 32);
+      c.lineTo(226, 32);
+      c.stroke();
+      c.setLineDash([]);
+      if (impact) {
+        c.strokeStyle = '#ff9854';
+        c.lineWidth = 2.4;
+        for (let x = 42; x < 222; x += 29) {
+          c.beginPath();
+          c.moveTo(x, 32);
+          c.lineTo(x + 9, 13);
+          c.moveTo(x, 32);
+          c.lineTo(x - 8, 50);
+          c.stroke();
+        }
+      }
     });
   }
 }
