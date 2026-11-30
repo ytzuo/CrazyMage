@@ -59,6 +59,7 @@ export interface Enemy {
   cooldown: number;
   attackTime: number;
   frozen: number;
+  enragedBurst: boolean;
   icePrison: Phaser.GameObjects.Image | null;
   flash: number;
   knockback: Direction;
@@ -146,7 +147,7 @@ export class EnemySystem {
       background.setY(-spec.radius - 42);bar.setY(-spec.radius - 42).setFillStyle(0xffb36f);
       view.add(this.scene.add.image(0, -spec.radius - 68, 'boss-skull-mark').setDisplaySize(28, 28));
     }
-    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, dashTime: 0, dashHit: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
+    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, dashTime: 0, dashHit: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
     this.enemies.push(enemy);
     this.enemyById.set(enemy.id, enemy);
     if (isBoss(spec.kind)) this.bosses.attach(enemy);
@@ -515,6 +516,13 @@ export class EnemySystem {
     enemy.aimLine.setVisible(false);
     }
     if (enemy.health.dead) this.defeat(enemy, source, ice, shard, deriveEffects);
+    else if (isBoss(enemy.spec.kind) && !enemy.enragedBurst && enemy.health.current <= enemy.health.maximum / 2) {
+      enemy.enragedBurst = true;
+      const burstColor = enemy.spec.kind === 'weaver' ? 0xeb7aff : enemy.spec.kind === 'astrolabe' ? 0xff7c57 : 0xff6b45;
+      this.effects.bossEnrage(enemy.view.x, enemy.view.y, burstColor, enemy.spec.radius);
+      this.effects.shake(140, 0.0038);
+      audioFor(this.scene)?.play('boss_arrival', { priority: 2, volume: 0.35, gap: 0.5 });
+    }
     return true;
   }
 
@@ -533,6 +541,7 @@ export class EnemySystem {
     this.bosses.remove(enemy.id); this.areaAttacks.cancel(enemy.id);
     const color = enemy.variant === 'splitter' ? 0x76dac6 : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79 }[enemy.spec.kind];
     this.effects.death(enemy.view.x, enemy.view.y, color, enemy.spec.radius);
+    if (isBoss(enemy.spec.kind)) this.effects.shake(160, 0.0045);
     const x = enemy.view.x, y = enemy.view.y;
     enemy.view.destroy();
     this.enemyById.delete(enemy.id);

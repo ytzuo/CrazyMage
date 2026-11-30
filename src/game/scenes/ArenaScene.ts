@@ -61,7 +61,10 @@ export class ArenaScene extends Phaser.Scene {
     this.won = false;
     this.builds.reset();
     this.stats.reset();
-    this.player = new Player(this, (healthLost, shieldLost) => this.stats.recordTaken(healthLost, shieldLost));
+    this.player = new Player(this, (healthLost, shieldLost) => {
+      this.stats.recordTaken(healthLost, shieldLost);
+      if (healthLost > 0) this.enemies?.effects.shake(110, 0.0032);
+    });
     this.spell = new SpellRunner(this, this.builds.effectiveBuild);
     this.spell.reset(this.builds.snapshot.build.runId);
     this.ultimate = new UltimateSpell(this,this.spell.accumulateLightning);

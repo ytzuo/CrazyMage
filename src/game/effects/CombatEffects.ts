@@ -78,6 +78,16 @@ export class CombatEffects {
     this.add(x,y,SCHOOL_COLOR[school],60,650,0,0,1.3,true);
   }
   clear(x:number,y:number):void{this.burst(x,y,0xc0e6aa,12,10,130);this.add(x,y,0xc0e6aa,72,600,0,0,2,true);}
+  bossEnrage(x:number,y:number,color:number,radius:number):void {
+    this.burst(x,y,color,12,14,155);
+    this.add(x,y,color,radius*2.2,480,0,0,1.45,true);
+    this.add(x,y,0xfff0c8,radius*1.4,340,0,0,1.15,true);
+  }
+  /** Ultra-brief camera micro-shake; respects system reduced-motion preference and scene pause clock. */
+  shake(duration:number,intensity:number):void {
+    if(typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    this.scene.cameras?.main?.shake(duration,intensity,false);
+  }
   update(delta:number):void{
     for(let i=this.motes.length-1;i>=0;i--){
       const mote=this.motes[i];mote.age+=delta;
