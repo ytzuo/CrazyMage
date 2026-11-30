@@ -40,16 +40,26 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
     for(let i=0;i<12;i++){const a=i*Math.PI/6;ctx.beginPath();ctx.moveTo(128+Math.cos(a)*(inner+12),128+Math.sin(a)*(inner+12));ctx.lineTo(128+Math.cos(a)*111,128+Math.sin(a)*111);ctx.stroke();}
   });
   paint('enemy-priest-shield',128,128,ctx=>{
+    const shell=ctx.createRadialGradient(64,64,18,64,64,60);
+    shell.addColorStop(0,'#7ff5cf0a');shell.addColorStop(0.72,'#82f0cf26');shell.addColorStop(1,'#c4ffe966');
+    ctx.fillStyle=shell;ctx.beginPath();
+    for(let i=0;i<=6;i++){const a=i*Math.PI/3;const x=64+Math.cos(a)*58,y=64+Math.sin(a)*58;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+    ctx.closePath();ctx.fill();
     ctx.strokeStyle='#b7f9dc';ctx.lineWidth=3;
-    for(const radius of [48,58]){ctx.beginPath();for(let i=0;i<=6;i++){const a=i*Math.PI/3;const x=64+Math.cos(a)*radius,y=64+Math.sin(a)*radius;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();}
-    ctx.strokeStyle='#e6d9a3';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(103,25);ctx.lineTo(98,40);ctx.lineTo(105,46);ctx.lineTo(99,59);ctx.stroke();
+    for(const [radius,alpha] of [[58,0.95],[48,0.5]] as const){ctx.globalAlpha=alpha;ctx.beginPath();for(let i=0;i<=6;i++){const a=i*Math.PI/3;const x=64+Math.cos(a)*radius,y=64+Math.sin(a)*radius;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();}
+    ctx.globalAlpha=1;
+    ctx.strokeStyle='#f2e2a6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(103,25);ctx.lineTo(98,40);ctx.lineTo(105,46);ctx.lineTo(99,59);ctx.stroke();
   });
   paint('enemy-priest-ward',256,256,ctx=>{
-    const fog=ctx.createRadialGradient(128,128,10,128,128,128);fog.addColorStop(0,'#87dfc512');fog.addColorStop(0.9,'#87dfc530');fog.addColorStop(1,'#87dfc580');ctx.fillStyle=fog;ctx.beginPath();ctx.arc(128,128,128,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#a8eed2';ctx.lineWidth=3;ctx.beginPath();ctx.arc(128,128,126,0,Math.PI*2);ctx.stroke();
-    ctx.strokeStyle='#ecdc9b';ctx.lineWidth=2;ctx.beginPath();
-    for(let i=0;i<=3;i++){const a=-Math.PI/2+i*Math.PI*2/3;const x=128+Math.cos(a)*113,y=128+Math.sin(a)*113;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
-    for(let i=0;i<3;i++){const a=-Math.PI/2+i*Math.PI*2/3;const x=128+Math.cos(a)*113,y=128+Math.sin(a)*113;ctx.fillStyle='#d3ffe7';ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill();}
+    const fog=ctx.createRadialGradient(128,128,12,128,128,128);fog.addColorStop(0,'#7ce8c810');fog.addColorStop(0.84,'#7ce8c82c');fog.addColorStop(1,'#b5ffea80');ctx.fillStyle=fog;ctx.beginPath();ctx.arc(128,128,128,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#b4f7de';ctx.lineWidth=3;ctx.beginPath();ctx.arc(128,128,125,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#f2e0a2cc';ctx.lineWidth=2;ctx.beginPath();
+    for(let i=0;i<=3;i++){const a=-Math.PI/2+i*Math.PI*2/3;const x=128+Math.cos(a)*112,y=128+Math.sin(a)*112;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
+    for(let i=0;i<3;i++){
+      const a=-Math.PI/2+i*Math.PI*2/3,x=128+Math.cos(a)*112,y=128+Math.sin(a)*112;
+      const g=ctx.createRadialGradient(x,y,2,x,y,14);g.addColorStop(0,'#ffffff');g.addColorStop(0.45,'#a6ffe4cc');g.addColorStop(1,'#62e0b800');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,14,0,Math.PI*2);ctx.fill();
+    }
   });
   paint('enemy-aim-detail',256,32,ctx=>{
     const glow=ctx.createLinearGradient(0,0,0,32);
@@ -66,14 +76,15 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
     for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(83+i*3,42+i*12);ctx.lineTo(103+i*4,37+i*13);ctx.stroke();}
   });
   paint('enemy-shot-detail',64,32,ctx=>{
-    const trail=ctx.createLinearGradient(0,0,34,0);
-    trail.addColorStop(0,'#b38eff00');trail.addColorStop(1,'#d5b9ff88');
-    ctx.fillStyle=trail;ctx.beginPath();ctx.moveTo(0,16);ctx.lineTo(31,9);ctx.lineTo(36,16);ctx.lineTo(31,23);ctx.fill();
-    const glow=ctx.createRadialGradient(32,16,1,32,16,15);
-    glow.addColorStop(0,'#f4deffbb');glow.addColorStop(0.5,'#b58aff55');glow.addColorStop(1,'#a16fff00');
-    ctx.fillStyle=glow;ctx.fillRect(16,0,32,32);
-    ctx.fillStyle='#bd9af4';ctx.beginPath();ctx.moveTo(32,9);ctx.lineTo(39,16);ctx.lineTo(32,23);ctx.lineTo(25,16);ctx.fill();
-    ctx.fillStyle='#fff3ff';ctx.beginPath();ctx.moveTo(32,12);ctx.lineTo(36,16);ctx.lineTo(32,20);ctx.lineTo(29,16);ctx.fill();
+    const trail=ctx.createLinearGradient(2,16,38,16);
+    trail.addColorStop(0,'#a675ff00');trail.addColorStop(0.55,'#c69eff66');trail.addColorStop(1,'#f2deffcc');
+    ctx.fillStyle=trail;ctx.beginPath();ctx.moveTo(2,16);ctx.lineTo(33,8);ctx.lineTo(42,16);ctx.lineTo(33,24);ctx.closePath();ctx.fill();
+    const glow=ctx.createRadialGradient(36,16,2,36,16,15);
+    glow.addColorStop(0,'#ffffffdd');glow.addColorStop(0.45,'#c996ff88');glow.addColorStop(1,'#8f54ff00');
+    ctx.fillStyle=glow;ctx.fillRect(18,0,36,32);
+    ctx.fillStyle='#c998ff';ctx.strokeStyle='#26183b';ctx.lineWidth=1.6;ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(36,7);ctx.lineTo(46,16);ctx.lineTo(36,25);ctx.lineTo(27,16);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#ffffff';ctx.beginPath();ctx.moveTo(36,11);ctx.lineTo(41,16);ctx.lineTo(36,21);ctx.lineTo(32,16);ctx.closePath();ctx.fill();
   });
   paint('enemy-impact-detail',256,256,ctx=>{
     const glow=ctx.createRadialGradient(128,128,6,128,128,126);
@@ -88,10 +99,27 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
     ctx.strokeStyle='#ffcf97bb';ctx.lineWidth=3;ctx.beginPath();ctx.arc(128,128,122,0,Math.PI*2);ctx.stroke();
   });
   paint('boss-skull-mark',48,48,ctx=>{
-    ctx.fillStyle='#261c2e';ctx.beginPath();ctx.arc(24,22,21,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#ffd8aa';ctx.beginPath();ctx.ellipse(24,20,14,13,0,0,Math.PI*2);ctx.fill();ctx.fillRect(16,27,16,11);
-    ctx.fillStyle='#493443';for(const x of [18,30]){ctx.beginPath();ctx.ellipse(x,21,4,5,0,0,Math.PI*2);ctx.fill();}
-    ctx.beginPath();ctx.moveTo(24,25);ctx.lineTo(21,30);ctx.lineTo(27,30);ctx.fill();
-    for(const x of [20,24,28])ctx.fillRect(x,33,1.5,5);
+    ctx.lineJoin='round';
+    // Dark gilded medallion backing
+    const bg=ctx.createRadialGradient(24,22,4,24,24,22);
+    bg.addColorStop(0,'#3b2234');bg.addColorStop(1,'#18121f');
+    ctx.fillStyle=bg;ctx.strokeStyle='#e8be7d';ctx.lineWidth=2.2;
+    ctx.beginPath();ctx.arc(24,24,21,0,Math.PI*2);ctx.fill();ctx.stroke();
+    // Sculpted ivory-gold cranium & jaw
+    const bone=ctx.createLinearGradient(12,8,36,38);
+    bone.addColorStop(0,'#fff3d4');bone.addColorStop(0.6,'#ebd09e');bone.addColorStop(1,'#b58e62');
+    ctx.fillStyle=bone;ctx.strokeStyle='#1d1522';ctx.lineWidth=1.8;
+    ctx.beginPath();
+    ctx.moveTo(11,21);ctx.quadraticCurveTo(11,8,24,8);ctx.quadraticCurveTo(37,8,37,21);
+    ctx.quadraticCurveTo(37,28,31,30);ctx.lineTo(31,38);ctx.lineTo(17,38);ctx.lineTo(17,30);
+    ctx.quadraticCurveTo(11,28,11,21);ctx.closePath();ctx.fill();ctx.stroke();
+    // Deep sockets with fiery crimson pinpoint eyes
+    for(const x of [18,30]){
+      ctx.fillStyle='#2a1524';ctx.beginPath();ctx.ellipse(x,21,4.2,4.8,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#ff6b4d';ctx.beginPath();ctx.arc(x,21.5,1.8,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle='#2a1524';ctx.beginPath();ctx.moveTo(24,24.5);ctx.lineTo(21.5,29.5);ctx.lineTo(26.5,29.5);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#382230';ctx.lineWidth=1.5;
+    for(const x of [20.5,24,27.5]){ctx.beginPath();ctx.moveTo(x,32.5);ctx.lineTo(x,37.5);ctx.stroke();}
   });
 }

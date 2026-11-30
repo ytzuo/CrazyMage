@@ -97,13 +97,24 @@ export function prepareIceTextures(scene:Phaser.Scene):void {
     g.fillStyle(0xffffff,.95).fillCircle(32,32,5);
   });
   material(scene,'ice-domain-detail',ctx=>frozenGround(ctx,false));
-  cached(scene,'ice-lance-detail',96,24,g=>{
-    polygon(g,[0,12,35,5,66,8,94,12,66,16,35,19],0x78cee9,.35);
-    polygon(g,[18,12,61,3,94,12,61,21],0x64aeca,.95);
-    polygon(g,[18,12,61,3,94,12],0xd9fcff,.95);
-    polygon(g,[37,12,65,8,94,12,65,16],0xf3ffff,.9);
-    g.lineStyle(1,0xc6faff,.8).lineBetween(4,12,36,12);
-  });
+  if(!scene.textures.exists('ice-lance-detail')){
+    const tex=scene.textures.createCanvas('ice-lance-detail',96,24)!;
+    const ctx=tex.context;
+    const wake=ctx.createLinearGradient(0,12,72,12);
+    wake.addColorStop(0,'#7ce8ff00');wake.addColorStop(0.55,'#7ce8ff55');wake.addColorStop(1,'#e6ffffaa');
+    ctx.fillStyle=wake;
+    ctx.beginPath();ctx.moveTo(0,12);ctx.lineTo(36,4);ctx.lineTo(72,8);ctx.lineTo(94,12);ctx.lineTo(72,16);ctx.lineTo(36,20);ctx.closePath();ctx.fill();
+    const body=ctx.createLinearGradient(18,3,94,21);
+    body.addColorStop(0,'#4ba3cc');body.addColorStop(0.55,'#8ce6ff');body.addColorStop(1,'#f2ffff');
+    ctx.fillStyle=body;ctx.strokeStyle='#1d4d70';ctx.lineWidth=1.4;ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(18,12);ctx.lineTo(61,3);ctx.lineTo(94,12);ctx.lineTo(61,21);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#e6ffffdd';
+    ctx.beginPath();ctx.moveTo(22,12);ctx.lineTo(61,4);ctx.lineTo(93,12);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ffffff';
+    ctx.beginPath();ctx.moveTo(42,12);ctx.lineTo(66,8);ctx.lineTo(92,12);ctx.lineTo(66,15);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#d6ffffcc';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(6,12);ctx.lineTo(38,12);ctx.stroke();
+    tex.refresh();
+  }
   material(scene,'ice-fan-ground',ctx=>frozenGround(ctx,true));
   cached(scene,'ice-ground-spike',64,96,g=>{
     g.fillStyle(0x81d8ef,.18).fillEllipse(32,85,58,18);
@@ -151,17 +162,27 @@ export function prepareIcePrisonTexture(scene:Phaser.Scene):void {
 }
 
 export function prepareFireTextures(scene: Phaser.Scene): void {
-  cached(scene,'fireball-detail',96,64,g=>{
-    g.fillStyle(0xeb582b,.08).fillEllipse(54,32,76,54);
-    g.fillStyle(0xff932f,.13).fillEllipse(63,32,49,40);
-    polygon(g,[5,22,36,25,21,8,56,20,62,15,82,26,85,35,67,49,36,52,44,42,8,46,28,32],0xcc4327,.6);
-    polygon(g,[13,29,40,28,32,18,60,23,67,19,81,29,80,38,66,45,37,44,47,36],0xff8b32);
-    polygon(g,[31,30,54,27,47,20,71,25,80,32,70,41,49,39,54,34],0xffcc65);
-    g.fillStyle(0xffedaf).fillEllipse(67,32,19,17);
-    g.fillStyle(0xfffbe6).fillEllipse(71,30,8,10);
-    g.lineStyle(1,0xffe6a4,.75).lineBetween(25,25,37,27).lineBetween(24,41,35,38);
-    g.fillStyle(0xffc45b,.85).fillCircle(12,17,2).fillCircle(22,50,1.5).fillCircle(5,36,1);
-  });
+  if(!scene.textures.exists('fireball-detail')){
+    const tex=scene.textures.createCanvas('fireball-detail',96,64)!;
+    const ctx=tex.context;
+    // Soft molten aura + tapered flame comet tail
+    cloud(ctx,58,32,37,28,[[0,'#ffaa4455'],[0.55,'#eb542428'],[1,'#7a1c1200']]);
+    const outer=ctx.createLinearGradient(6,32,86,32);
+    outer.addColorStop(0,'#b82b1c00');outer.addColorStop(0.28,'#d94624cc');outer.addColorStop(0.75,'#ff7f2eee');outer.addColorStop(1,'#ffd066ff');
+    ctx.fillStyle=outer;
+    ctx.beginPath();ctx.moveTo(4,24);ctx.quadraticCurveTo(32,12,56,16);ctx.quadraticCurveTo(78,16,86,32);
+    ctx.quadraticCurveTo(78,48,56,48);ctx.quadraticCurveTo(32,52,6,42);ctx.quadraticCurveTo(22,33,4,24);ctx.closePath();ctx.fill();
+    const mid=ctx.createLinearGradient(20,32,82,32);
+    mid.addColorStop(0,'#ff6b2622');mid.addColorStop(0.4,'#ff9b38dd');mid.addColorStop(1,'#ffe894ff');
+    ctx.fillStyle=mid;
+    ctx.beginPath();ctx.moveTo(18,28);ctx.quadraticCurveTo(44,18,66,20);ctx.quadraticCurveTo(80,23,82,32);
+    ctx.quadraticCurveTo(80,41,66,44);ctx.quadraticCurveTo(44,46,20,38);ctx.quadraticCurveTo(34,33,18,28);ctx.closePath();ctx.fill();
+    cloud(ctx,67,32,15,13,[[0,'#ffffff'],[0.4,'#fff4be'],[0.8,'#ffbe5588'],[1,'#ff8c2e00']]);
+    for(const [x,y,r] of [[13,18,2.2],[23,49,1.8],[9,36,1.4],[31,15,1.5],[38,48,1.6]]){
+      ctx.fillStyle='#ffd478cc';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    }
+    tex.refresh();
+  }
   material(scene,'fire-impact-detail',ctx=>fireBurst(ctx,false));
   material(scene,'fire-nova-detail',ctx=>fireBurst(ctx,true));
 }
