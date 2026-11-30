@@ -14,6 +14,8 @@ import type { Player } from '../entities/Player';
 import { prepareEnemyAttackTextures } from '../art/EnemyAttackTextures';
 import { AreaAttacks } from './AreaAttacks';
 import { BossCombat } from './BossCombat';
+import { BossDefeatEffects } from './BossDefeatEffects';
+import type { BossKind } from './bossHud';
 import { WaveClock } from './WaveClock';
 import { WaveTracker } from './WaveTracker';
 import { enemyCapacity, waveDifficulty } from './difficulty';
@@ -78,8 +80,11 @@ export class EnemySystem {
   readonly waves = new WaveTracker();
   readonly shots: EnemyShots;
   readonly effects: CombatEffects;
+  readonly defeats: BossDefeatEffects;
   readonly special: SpecialEnemyCombat;
   get combatStopped(): boolean { return this.clearedDuringUpdate; }
+  get bossDefeatActive(): boolean { return this.defeats.active; }
+  get lastBossDefeat(): { kind: BossKind; x: number; y: number } | null { return this.defeats.latest; }
   private bosses: BossCombat;
   private areaAttacks: AreaAttacks;
   private fireFields: FireFields;
@@ -94,7 +99,7 @@ export class EnemySystem {
   private clearedDuringUpdate = false;
   private entranceTriggered = false;
 
-  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.special = new SpecialEnemyCombat(scene); this.bosses = new BossCombat(scene); this.areaAttacks = new AreaAttacks(scene); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.effects = new CombatEffects(scene); }
+  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.special = new SpecialEnemyCombat(scene); this.bosses = new BossCombat(scene); this.areaAttacks = new AreaAttacks(scene); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.effects = new CombatEffects(scene); this.defeats = new BossDefeatEffects(scene, this.effects); }
 
   find(id: number): Enemy | undefined { return this.enemyById.get(id); }
   has(enemy: Enemy): boolean { return this.enemyById.get(enemy.id) === enemy; }
@@ -183,6 +188,7 @@ export class EnemySystem {
     this.fireFields.reset();
     this.iceShards.reset();
     this.bosses.reset(); this.areaAttacks.reset(); this.bossWaves.clear();
+    this.defeats.reset();
     this.effects.reset();
     this.kills = this.spawnIndex = this.nextId = 0;
     this.pendingSpawns = null;
@@ -263,6 +269,7 @@ export class EnemySystem {
 
   update(delta: number, player: Player): void {
     this.effects.update(delta);
+    this.defeats.update(delta);
     this.iceShards.update(delta);
     this.clearedDuringUpdate=false;
     this.entranceTriggered=false;
@@ -589,10 +596,13 @@ export class EnemySystem {
     if (source) { this.kills++; this.onKill(source, isBoss(enemy.spec.kind)); }
     this.special.onDeath(enemy, source);
     this.bosses.remove(enemy.id); this.areaAttacks.cancel(enemy.id);
-    const color = enemy.variant === 'splitter' ? 0x76dac6 : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79 }[enemy.spec.kind];
-    this.effects.death(enemy.view.x, enemy.view.y, color, enemy.spec.radius);
-    if (isBoss(enemy.spec.kind)) this.effects.shake(160, 0.0045);
     const x = enemy.view.x, y = enemy.view.y;
+    if (isBoss(enemy.spec.kind)) {
+      this.defeats.spawn(enemy.spec.kind as BossKind, x, y, enemy.spec.radius);
+    } else {
+      const color = enemy.variant === 'splitter' ? 0x76dac6 : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79 }[enemy.spec.kind];
+      this.effects.death(x, y, color, enemy.spec.radius);
+    }
     enemy.view.destroy();
     this.enemyById.delete(enemy.id);
     if (enemy.burn) this.removeBurning(enemy);

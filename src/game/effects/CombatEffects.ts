@@ -83,6 +83,19 @@ export class CombatEffects {
     this.add(x,y,color,radius*2.2,480,0,0,1.45,true);
     this.add(x,y,0xfff0c8,radius*1.4,340,0,0,1.15,true);
   }
+  bossDefeatSpark(x:number,y:number,color:number,radius:number):void {
+    this.burst(x,y,color,6,11,125);
+    this.add(x,y,0xfff2cc,radius*1.3,260,0,0,0.9,true);
+  }
+  bossDefeatBlast(x:number,y:number,color:number,radius:number):void {
+    for(let i=0;i<16;i++){
+      const angle=i*Math.PI*2/16+(i%2)*0.11;
+      const speed=i%2===0?195:135;
+      this.add(x,y,i%2===0?color:0xfff2cc,i%2===0?15:11,460+(i%3)*70,Math.cos(angle)*speed,Math.sin(angle)*speed,0.25);
+    }
+    this.add(x,y,color,radius*2.5,520,0,0,1.65,true);
+    this.add(x,y,0xfff2cc,radius*1.5,360,0,0,1.3,true);
+  }
   /** Ultra-brief camera micro-shake; respects system reduced-motion preference and scene pause clock. */
   shake(duration:number,intensity:number):void {
     if(typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
