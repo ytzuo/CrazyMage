@@ -29,13 +29,14 @@ export class IceZone {
   update(delta:number,origin?:Direction):boolean {
     this.elapsed+=delta;
     if(this.elapsed>=this.spec.duration || this.enemies.waves.cleared!==this.cleared){this.reset();return false;}
-    if(origin&&!this.spec.fan){this.x=origin.x;this.y=origin.y;this.views[0].setPosition(this.x,this.y);}
+    if(origin&&!this.spec.fan){this.x=origin.x;this.y=origin.y;this.views[0].setPosition(this.x,this.y).setRotation(this.elapsed*0.00045);}
     const alpha=Math.min(1,this.elapsed/180, (this.spec.duration-this.elapsed)/300);
     for(let i=0;i<this.views.length;i++){
-      const view=this.views[i];view.setAlpha(alpha*(this.spec.fan?0.9:0.75+0.12*Math.sin(this.elapsed/180)));
+      const view=this.views[i];view.setAlpha(alpha*(this.spec.fan?0.92:0.78+0.14*Math.sin(this.elapsed/170)));
       if(this.spec.fan&&i>0){
-        const row=Math.floor((i-1)/5),rise=Math.min(1,this.elapsed/220);
-        view.setDisplaySize(28+row*8,(52+row*18)*(0.2+0.8*rise));
+        // Cascade rows outward from caster so ice spikes erupt in a crisp forward wave.
+        const row=Math.floor((i-1)/5),rowAge=Math.max(0,this.elapsed-row*55),rise=1-(1-Math.min(1,rowAge/180))**3;
+        view.setDisplaySize(28+row*8,(52+row*18)*(0.12+0.88*rise));
       }
     }
     this.wait-=delta;

@@ -12,28 +12,67 @@ export class CombatEffects {
   get count():number{return this.motes.length;}
   constructor(private scene:Phaser.Scene){
     prepareEnemyAttackTextures(scene);
-    if(scene.textures.exists('feedback-spark'))return;
-    const g=scene.make.graphics({},false);
-    g.fillStyle(0xffffff).fillTriangle(16,1,21,16,16,31).fillTriangle(16,1,11,16,16,31);
-    g.generateTexture('feedback-spark',32,32);g.clear();
-    g.lineStyle(2,0xffffff,0.8).strokeCircle(32,32,28);
-    g.generateTexture('feedback-ring',64,64);g.clear();
-    g.fillStyle(0xffffff).beginPath().moveTo(16,1).lineTo(22,12).lineTo(25,22).lineTo(20,29).lineTo(10,29).lineTo(6,21).lineTo(12,14).lineTo(10,8).closePath().fillPath();
-    g.generateTexture('feedback-ember',32,32);g.clear();
-    g.lineStyle(2,0xffffff).beginPath().moveTo(22,1).lineTo(9,16).lineTo(19,13).lineTo(8,31).strokePath();
-    g.generateTexture('feedback-zap',32,32);g.destroy();
+    if(scene.textures.exists('feedback-spark')&&scene.textures.exists('feedback-frost'))return;
+    const make=(key:string,w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void)=>{
+      if(scene.textures.exists(key))return;
+      const tex=scene.textures.createCanvas(key,w,h)!;
+      paint(tex.context);tex.refresh();
+    };
+    make('feedback-spark',32,32,c=>{
+      const g=c.createRadialGradient(16,16,1,16,16,15);
+      g.addColorStop(0,'#ffffff');g.addColorStop(0.35,'#ffffffaa');g.addColorStop(1,'#ffffff00');
+      c.fillStyle=g;c.fillRect(0,0,32,32);
+      c.fillStyle='#ffffff';c.beginPath();
+      c.moveTo(16,1);c.lineTo(20,13);c.lineTo(29,16);c.lineTo(20,19);c.lineTo(16,31);c.lineTo(12,19);c.lineTo(3,16);c.lineTo(12,13);
+      c.closePath();c.fill();
+    });
+    make('feedback-ring',64,64,c=>{
+      const g=c.createRadialGradient(32,32,19,32,32,31);
+      g.addColorStop(0,'#ffffff00');g.addColorStop(0.62,'#ffffff38');g.addColorStop(0.84,'#ffffffdd');g.addColorStop(0.95,'#ffffff66');g.addColorStop(1,'#ffffff00');
+      c.fillStyle=g;c.fillRect(0,0,64,64);
+      c.strokeStyle='#ffffff';c.lineWidth=2;c.beginPath();c.arc(32,32,26,0,Math.PI*2);c.stroke();
+      c.strokeStyle='#ffffffaa';c.lineWidth=1.2;
+      for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.moveTo(32+Math.cos(a)*21,32+Math.sin(a)*21);c.lineTo(32+Math.cos(a)*26,32+Math.sin(a)*26);c.stroke();}
+    });
+    make('feedback-ember',32,32,c=>{
+      const g=c.createRadialGradient(16,18,1,16,18,14);
+      g.addColorStop(0,'#ffffff');g.addColorStop(0.42,'#ffffffbb');g.addColorStop(1,'#ffffff00');
+      c.fillStyle=g;c.fillRect(0,0,32,32);
+      c.fillStyle='#ffffff';c.beginPath();
+      c.moveTo(16,2);c.quadraticCurveTo(25,14,22,24);c.quadraticCurveTo(16,30,10,24);c.quadraticCurveTo(7,14,16,2);
+      c.closePath();c.fill();
+    });
+    make('feedback-frost',32,32,c=>{
+      const g=c.createRadialGradient(16,16,1,16,16,15);
+      g.addColorStop(0,'#ffffff');g.addColorStop(0.35,'#ffffff88');g.addColorStop(1,'#ffffff00');
+      c.fillStyle=g;c.fillRect(0,0,32,32);
+      c.strokeStyle='#ffffff';c.lineWidth=2;c.lineCap='round';
+      for(let i=0;i<3;i++){
+        const a=i*Math.PI/3;
+        c.beginPath();c.moveTo(16-Math.cos(a)*13,16-Math.sin(a)*13);c.lineTo(16+Math.cos(a)*13,16+Math.sin(a)*13);c.stroke();
+      }
+      c.fillStyle='#ffffff';c.beginPath();
+      c.moveTo(16,8);c.lineTo(23,16);c.lineTo(16,24);c.lineTo(9,16);c.closePath();c.fill();
+    });
+    make('feedback-zap',32,32,c=>{
+      c.strokeStyle='#ffffff66';c.lineWidth=6;c.lineCap='round';c.lineJoin='round';
+      c.beginPath();c.moveTo(22,2);c.lineTo(9,15);c.lineTo(19,14);c.lineTo(8,30);c.stroke();
+      c.strokeStyle='#ffffff';c.lineWidth=2.2;c.stroke();
+    });
   }
-  private add(x:number,y:number,color:number,size:number,life:number,vx=0,vy=0,grow=0,ring=false,texture?:string,rotation?:number):void{
+  private schoolMote(school:School):string { return school==='fire'?'feedback-ember':school==='ice'?'feedback-frost':'feedback-zap'; }
+  private add(x:number,y:number,color:number,size:number,life:number,vx=0,vy=0,grow=0,ring=false,texture?:string,rotation?:number,additive=true):void{
     if(this.motes.length>=CombatEffects.limit)this.motes.shift()!.view.destroy();
     const view=this.scene.add.image(x,y,texture ?? (ring?'feedback-ring':'feedback-spark')).setTint(color).setDepth(13).setDisplaySize(size,size);
+    if(additive)view.setBlendMode(Phaser.BlendModes.ADD);
     if(rotation!==undefined)view.setRotation(rotation);
     else if(!ring)view.setRotation(Math.atan2(vy,vx)+Math.PI/2);
     this.motes.push({view,age:0,life,vx,vy,size,grow,spin:ring||rotation!==undefined?0:2});
   }
-  private burst(x:number,y:number,color:number,count:number,size:number,speed:number):void{
+  private burst(x:number,y:number,color:number,count:number,size:number,speed:number,texture?:string):void{
     for(let i=0;i<count;i++){
       const angle=i*Math.PI*2/count+Math.PI/8;
-      this.add(x,y,color,size,380+(i%3)*80,Math.cos(angle)*speed,Math.sin(angle)*speed,0.2);
+      this.add(x,y,color,size,380+(i%3)*80,Math.cos(angle)*speed,Math.sin(angle)*speed,0.2,false,texture);
     }
   }
   hit(x:number,y:number,direction:Direction):void{
@@ -42,18 +81,27 @@ export class CombatEffects {
       this.add(x,y,0xffe2ba,9,240,Math.cos(angle)*110,Math.sin(angle)*110,-0.6);
     }
   }
+  muzzle(x:number,y:number,school:School,aim:Direction):void{
+    const color=SCHOOL_COLOR[school], mx=x+aim.x*26, my=y-10+aim.y*26, tex=this.schoolMote(school);
+    this.add(mx,my,color,28,170,0,0,0.75,true);
+    for(const side of [-1,1]){
+      const vx=aim.x*125-aim.y*side*42, vy=aim.y*125+aim.x*side*42;
+      this.add(mx,my,side>0?0xfff6dc:color,school==='fire'?11:12,185,vx,vy,-0.55,false,tex);
+    }
+  }
   spellHit(x:number,y:number,school:School,direction:Direction):void{
     audioFor(this.scene)?.impact(school);
-    const fire=school==='fire', color=fire?0xffb557:school==='lightning'?0xb8caff:SCHOOL_COLOR.ice;
-    this.add(x,y,color,fire?28:36,260,0,0,0.8,true);
+    const fire=school==='fire', ice=school==='ice', color=fire?0xffb557:ice?SCHOOL_COLOR.ice:0xc4d4ff;
+    const tex=this.schoolMote(school);
+    this.add(x,y,color,fire?32:ice?36:40,260,0,0,0.9,true);
     for(let i=0;i<4;i++){
       const angle=Math.atan2(direction.y,direction.x)+Math.PI/4+i*Math.PI/2;
-      this.add(x,y,i%2?color:0xfff1c6,fire?10:15,280+(i%2)*80,Math.cos(angle)*105,Math.sin(angle)*105,-0.65,false,fire?'feedback-ember':'feedback-zap');
+      this.add(x,y,i%2?color:0xfff4d6,fire?12:ice?13:16,270+(i%2)*80,Math.cos(angle)*115,Math.sin(angle)*115,-0.55,false,tex);
     }
   }
   shatter(x:number,y:number,radius:number):void {
     audioFor(this.scene)?.play('ice_shatter', { volume: 0.35, gap: 0.2 });
-    this.burst(x,y,0xd2f7ff,12,12,140);
+    this.burst(x,y,0xd2f7ff,12,14,145,'feedback-frost');
     this.add(x,y,0x9de6ff,radius*2.8,350,0,0,0.6,true);
   }
   block(x:number,y:number,radius:number):void{
@@ -65,17 +113,31 @@ export class CombatEffects {
   }
   attack(x:number,y:number,direction:Direction,ranged:boolean):void{
     const color=ranged?0xd9a8ff:0xff966b;
-    this.add(x+direction.x*22,y+direction.y*22,color,ranged?46:72,240,0,0,0.45,true,ranged?'enemy-range-ranged':'enemy-slash-detail',Math.atan2(direction.y,direction.x));
+    this.add(x+direction.x*22,y+direction.y*22,color,ranged?46:72,240,0,0,0.45,true,ranged?'enemy-range-ranged':'enemy-slash-detail',Math.atan2(direction.y,direction.x),false);
     for(let i=-1;i<=1;i++)this.add(x,y,color,10,260,direction.x*100-direction.y*i*45,direction.y*100+direction.x*i*45,-0.6);
   }
   cast(x:number,y:number,school:School,aim:Direction):void{
-    const color=SCHOOL_COLOR[school];
-    this.add(x,y-8,color,34,220,0,0,0.65,true);
-    for(let i=-1;i<=1;i++)this.add(x+aim.x*24,y-8+aim.y*24,color,school==='lightning'?13:9,200,aim.x*100-aim.y*i*50,aim.y*100+aim.x*i*50,-0.6,false,school==='fire'?'feedback-ember':school==='lightning'?'feedback-zap':undefined);
+    const color=SCHOOL_COLOR[school], tex=this.schoolMote(school);
+    this.add(x,y-8,color,42,240,0,0,0.8,true);
+    for(let i=-1;i<=1;i++)this.add(x+aim.x*24,y-8+aim.y*24,i===0?0xfff5d6:color,school==='lightning'?15:12,220,aim.x*120-aim.y*i*55,aim.y*120+aim.x*i*55,-0.55,false,tex);
+  }
+  skillBurst(x:number,y:number,school:School,radius:number,aim?:Direction):void{
+    const color=SCHOOL_COLOR[school], tex=this.schoolMote(school);
+    this.add(x,y,color,Math.max(48,radius*1.45),340,0,0,0.9,true);
+    this.add(x,y,0xfff6dc,Math.max(28,radius*0.85),230,0,0,0.75,true);
+    const baseAngle=aim?Math.atan2(aim.y,aim.x):0;
+    const spread=aim?Math.PI*0.75:Math.PI*2;
+    for(let i=0;i<8;i++){
+      const angle=aim?baseAngle-spread/2+(spread*i)/7:i*Math.PI/4+0.2;
+      const speed=i%2===0?165:115;
+      this.add(x,y,i%2===0?color:0xfff4d6,i%2===0?14:11,320+(i%3)*60,Math.cos(angle)*speed,Math.sin(angle)*speed,-0.3,false,tex);
+    }
   }
   empower(x:number,y:number,school:School):void{
-    this.burst(x,y-8,SCHOOL_COLOR[school],12,12,100);
-    this.add(x,y,SCHOOL_COLOR[school],60,650,0,0,1.3,true);
+    const color=SCHOOL_COLOR[school];
+    this.burst(x,y-8,color,12,14,120,this.schoolMote(school));
+    this.add(x,y,color,76,620,0,0,1.45,true);
+    this.add(x,y,0xfff6dc,44,420,0,0,1.15,true);
   }
   clear(x:number,y:number):void{this.burst(x,y,0xc0e6aa,12,10,130);this.add(x,y,0xc0e6aa,72,600,0,0,2,true);}
   bossEnrage(x:number,y:number,color:number,radius:number):void {

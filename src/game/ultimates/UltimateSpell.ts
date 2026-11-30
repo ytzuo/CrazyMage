@@ -23,15 +23,20 @@ export class UltimateSpell {
   constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit){
     prepareFireTextures(scene);prepareLightningTextures(scene);prepareIceTextures(scene);
     if(scene.textures.exists('ultimate-ring'))return;
-    const g=scene.make.graphics({},false);
-    g.fillStyle(0xffffff,0.035).fillCircle(128,128,122);
-    g.lineStyle(4,0xffffff,0.9).strokeCircle(128,128,120);
-    g.lineStyle(2,0xffffff,0.4).strokeCircle(128,128,108);
+    const tex=scene.textures.createCanvas('ultimate-ring',256,256)!;
+    const c=tex.context;
+    const glow=c.createRadialGradient(128,128,68,128,128,126);
+    glow.addColorStop(0,'#ffffff00');glow.addColorStop(0.65,'#ffffff28');glow.addColorStop(0.88,'#ffffffaa');glow.addColorStop(1,'#ffffff00');
+    c.fillStyle=glow;c.fillRect(0,0,256,256);
+    c.strokeStyle='#ffffff';c.lineWidth=3.6;c.beginPath();c.arc(128,128,118,0,Math.PI*2);c.stroke();
+    c.strokeStyle='#ffffffaa';c.lineWidth=1.8;c.setLineDash([12,10]);c.beginPath();c.arc(128,128,104,0,Math.PI*2);c.stroke();c.setLineDash([]);
+    c.strokeStyle='#ffffff66';c.lineWidth=1.4;c.beginPath();c.arc(128,128,74,0,Math.PI*2);c.stroke();
     for(let i=0;i<16;i++){
-      const a=i*Math.PI/8,c=Math.cos(a),s=Math.sin(a);
-      g.lineStyle(3,0xffffff,0.8).lineBetween(128+c*94,128+s*94,128+c*116,128+s*116);
+      const a=i*Math.PI/8,cs=Math.cos(a),sn=Math.sin(a),inner=i%2===0?86:98;
+      c.strokeStyle=i%2===0?'#ffffffdd':'#ffffff88';c.lineWidth=i%2===0?2.6:1.6;
+      c.beginPath();c.moveTo(128+cs*inner,128+sn*inner);c.lineTo(128+cs*116,128+sn*116);c.stroke();
     }
-    g.generateTexture('ultimate-ring',256,256);g.destroy();
+    tex.refresh();
   }
   configure(school:School | UltimateSpec,level=1):void{
     this.spec=typeof school==='string'?ultimateSpec(school,level):school;
@@ -40,7 +45,8 @@ export class UltimateSpell {
   private visual(x:number,y:number,size:number,ring:boolean,life=800,texture?:string,motion?:Motion):void {
     if(this.visuals.length>=40)this.visuals.shift()!.view.destroy();
     const view=this.scene.add.image(x,y,texture ?? (ring?(this.spec.school==='fire'?'fire-nova-detail':this.spec.school==='ice'?'ice-frost-detail':'ultimate-ring'):'lightning-bolt-detail')).setTint(ring && (!texture || texture==='ultimate-ring')?0xb8caff:0xffffff).setDepth(ring?8:14);
-    if(ring)view.setDisplaySize(size,size);else view.setOrigin(0.5,1).setDisplaySize(64,size).setBlendMode(Phaser.BlendModes.ADD);
+    if(ring){view.setDisplaySize(size,size);if(texture==='ultimate-ring'||(!texture&&this.spec.school==='lightning'))view.setBlendMode(Phaser.BlendModes.ADD);}
+    else view.setOrigin(0.5,1).setDisplaySize(68,size).setBlendMode(Phaser.BlendModes.ADD);
     this.visuals.push({view,age:0,life,size,ring,motion});
   }
   private targets(seq:Sequence) {
@@ -58,12 +64,12 @@ export class UltimateSpell {
       audioFor(this.scene)?.play('ice_ultimate',{priority:2});
       const spec=seq.spec;
       this.iceZone=new IceZone(this.scene,enemies,x,y,seq.aim,{radius:spec.radius,damage:spec.damage,duration:spec.duration,interval:spec.interval,fan:false,source:'ultimate',frost:spec.frostGain,freeze:spec.freeze});
-      enemies.effects.empower(x,y,'ice');return true;
+      enemies.effects.empower(x,y,'ice');enemies.effects.shake(110,0.0028);return true;
     }
     this.sequence=seq;
     this.pulse(seq);
     if(seq.spec.school==='fire')this.fireDamage(seq);
-    enemies.effects.empower(x,y,seq.spec.school);
+    enemies.effects.empower(x,y,seq.spec.school);enemies.effects.shake(125,0.0034);
     return true;
   }
   private pulse(seq:Sequence):void {
@@ -160,8 +166,8 @@ export class UltimateSpell {
       const t=v.age/v.life;v.view.setAlpha((1-t)*(v.ring?1:0.75+0.25*Math.cos(v.age*0.07)**2));
       if(v.motion){
         const m=v.motion,r=60+(m.reach-60)*t;
-        v.view.setPosition(m.x+m.dx*r,m.y+m.dy*r).setAlpha(Math.min(1,t*8)*(1-t**4)).setDisplaySize(v.size*(0.6+t*0.7),v.size*(0.6+t*0.7));
-      }else if(v.ring)v.view.setDisplaySize(v.size*(0.8+0.2*t),v.size*(0.8+0.2*t));
+        v.view.setPosition(m.x+m.dx*r,m.y+m.dy*r).setAlpha(Math.min(1,t*8)*(1-t**4)).setDisplaySize(v.size*(0.6+t*0.72),v.size*(0.6+t*0.72)).setRotation(Math.atan2(m.dy,m.dx)+t*0.9);
+      }else if(v.ring)v.view.setDisplaySize(v.size*(0.78+0.26*t),v.size*(0.78+0.26*t)).setRotation(t*0.55);
     }
   }
   reset(school:School='fire'):void{this.iceZone?.reset();this.iceZone=null;for(const v of this.visuals)v.view.destroy();this.visuals.length=0;this.sequence=null;this.charge.reset();this.casts=0;this.configure(school,1);}

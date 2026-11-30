@@ -46,7 +46,7 @@ export class Player {
     this.rightLeg=scene.add.image(6.5,19.5,`${bodyKey}-right`).setOrigin(0.5,MAGE_LEGS.overlap/MAGE_LEGS.height).setScale(0.5);
     this.wand = scene.add.container(12, 3).setName('mage-wand');
     this.staff = scene.add.image(0, 0, mageStaffTexture(this.school)).setScale(0.5);
-    this.wandGlow = scene.add.circle(6, -23, 9, 0xffd99b, 0.2);
+    this.wandGlow = scene.add.circle(6, -23, 10, 0xffd99b, 0.28).setBlendMode(Phaser.BlendModes.ADD);
     this.wand.add([this.wandGlow, this.staff]);
     this.figure.add([this.leftLeg, this.rightLeg, this.mage, this.wand]);
     this.view.add([this.aura, this.shadow, this.figure]);
@@ -124,11 +124,14 @@ export class Player {
     this.leftLeg.setPosition(-6-swing*1.7,19.5-bob-Math.max(0,swing)*1.3).setRotation(swing*0.13);
     this.rightLeg.setPosition(6.5+swing*1.7,19.5-bob-Math.max(0,-swing)*1.3).setRotation(-swing*0.13);
     this.wand.setPosition(12 + stroke * 6, 3 - raise * 10).setRotation(this.casting ? -0.55 * raise + 0.7 * stroke : 0);
-    this.wandGlow.setScale(1 + stroke * 0.8).setAlpha(this.casting ? 0.35 + stroke * 0.6 : 0.2);
+    this.wandGlow.setScale(1 + stroke * 1.15).setAlpha(this.casting ? 0.45 + stroke * 0.55 : 0.26);
     this.shadow.scaleX = 1 + Math.abs(bob) * 0.035;
-    this.aura.setAlpha(this.moving ? 0.7 : 1);
+    const shielded = this.health.shield > 0;
+    const lowHp = this.health.current <= this.health.maximum * 0.3;
+    this.aura.setAlpha(this.moving ? 0.78 : 1).setScale(this.casting ? 1 + stroke * 0.08 : 1);
+    this.aura.setFillStyle(this.health.protected ? 0xff9b85 : shielded ? 0x82caf5 : lowHp ? 0xff6e5a : SCHOOL_COLOR[this.school], this.health.protected ? 0.1 : shielded ? 0.065 : lowHp ? 0.06 : 0.035);
     this.figure.setAlpha(this.health.protected && Math.floor(this.flashTime / 75) % 2 === 0 ? 0.4 : 1);
-    this.aura.setStrokeStyle(this.health.protected ? 2 : 1, this.health.protected ? 0xffa18b : this.health.shield > 0 ? 0x82caf5 : SCHOOL_COLOR[this.school], this.health.protected ? 0.85 : 0.25);
+    this.aura.setStrokeStyle(this.health.protected || shielded ? 2 : 1.3, this.health.protected ? 0xffa18b : shielded ? 0x8ad8ff : lowHp ? 0xff8270 : SCHOOL_COLOR[this.school], this.health.protected ? 0.9 : shielded ? 0.65 : lowHp ? 0.6 : 0.35);
   }
 
   hurt(damage: number, sourceX: number, sourceY: number): boolean {

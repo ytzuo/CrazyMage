@@ -55,7 +55,10 @@ export class SchoolSkill {
           this.release=null;release.view.setVisible(false);
           const angle=Math.atan2(release.aim.y,release.aim.x), reach=Math.hypot(release.tx-release.x,release.ty-release.y);
           this.visual(release.x,release.y,'lightning-arc-detail-1',reach,true,angle,release.spec.width*0.875,280);
-          this.visual(release.x,release.y,'lightning-arc-detail-2',reach,true,angle,12,180);
+          this.visual(release.x,release.y,'lightning-arc-detail-2',reach,true,angle,14,190);
+          this.visual(release.tx,release.ty,'lightning-discharge-detail',116,false,0,36,240).setBlendMode(Phaser.BlendModes.ADD);
+          release.enemies.effects.skillBurst(release.tx,release.ty,'lightning',76,release.aim);
+          release.enemies.effects.shake(85,0.0024);
           this.damage(release.spec,release.x,release.y,release.tx,release.ty,release.aim,release.enemies);
         }
       }else{
@@ -75,7 +78,9 @@ export class SchoolSkill {
           audioFor(this.scene)?.play('fire_skill',{priority:2});
           this.release=null;release.view.setVisible(false);
           this.visual(nx,ny,'fire-impact-detail',release.spec.radius*2);
-          this.visual(nx,ny,'fire-nova-detail',release.spec.radius*1.36,false,0,36,280);
+          this.visual(nx,ny,'fire-nova-detail',release.spec.radius*1.42,false,0,36,280).setBlendMode(Phaser.BlendModes.ADD);
+          release.enemies.effects.skillBurst(nx,ny,'fire',release.spec.radius*0.85);
+          release.enemies.effects.shake(95,0.0028);
           this.damage(release.spec,release.x,release.y,nx,ny,release.aim,release.enemies);
         }
       }
@@ -100,6 +105,7 @@ export class SchoolSkill {
       audioFor(this.scene)?.play('ice_skill',{priority:2});
       this.iceZone?.reset();
       this.iceZone=new IceZone(this.scene,enemies,x,y,direction,{radius:this.spec.radius,damage:this.spec.damage,duration:this.spec.duration,interval:300,initialDamage:this.spec.initialDamage,fan:true,source:'spell',frost:0,freeze:0});
+      enemies.effects.skillBurst(x+direction.x*52,y+direction.y*52,'ice',this.spec.radius*0.48,direction);
     }else{
       const reach=this.spec.reach;
       // Clip along the aim vector, preserving the direction near arena walls.

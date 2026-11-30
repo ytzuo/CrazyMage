@@ -580,9 +580,11 @@ export class ArenaScene extends Phaser.Scene {
     if(this.won || this.builds.pendingChoice) {this.movement.setEnabled(false);this.publish();return;}
     if (!this.won && !this.player.health.dead) {
       if (attack && this.spell.cast(this.player.view.x, this.player.view.y, attack, this.enemies)) {
+        const school = this.builds.snapshot.build.school;
         this.stats.recordCast('basic');
-        this.audio.cast(this.builds.snapshot.build.school);
-        this.player.cast(attack, this.builds.snapshot.build.school);
+        this.audio.cast(school);
+        this.player.cast(attack, school);
+        this.enemies.effects.muzzle(this.player.view.x, this.player.view.y, school, attack);
         this.movement.consumeAttack();
         this.publish();
       }
