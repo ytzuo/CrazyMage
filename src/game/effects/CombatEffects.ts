@@ -83,20 +83,20 @@ export class CombatEffects {
   }
   muzzle(x:number,y:number,school:School,aim:Direction):void{
     const color=SCHOOL_COLOR[school], mx=x+aim.x*26, my=y-10+aim.y*26, tex=this.schoolMote(school);
-    this.add(mx,my,color,28,170,0,0,0.75,true);
+    this.add(mx,my,color,22,145,0,0,0.65,true);
     for(const side of [-1,1]){
-      const vx=aim.x*125-aim.y*side*42, vy=aim.y*125+aim.x*side*42;
-      this.add(mx,my,side>0?0xfff6dc:color,school==='fire'?11:12,185,vx,vy,-0.55,false,tex);
+      const vx=aim.x*115-aim.y*side*36, vy=aim.y*115+aim.x*side*36;
+      this.add(mx,my,side>0?0xfff6dc:color,9,160,vx,vy,-0.55,false,tex);
     }
   }
   spellHit(x:number,y:number,school:School,direction:Direction):void{
     audioFor(this.scene)?.impact(school);
     const fire=school==='fire', ice=school==='ice', color=fire?0xffb557:ice?SCHOOL_COLOR.ice:0xc4d4ff;
     const tex=this.schoolMote(school);
-    this.add(x,y,color,fire?32:ice?36:40,260,0,0,0.9,true);
-    for(let i=0;i<4;i++){
-      const angle=Math.atan2(direction.y,direction.x)+Math.PI/4+i*Math.PI/2;
-      this.add(x,y,i%2?color:0xfff4d6,fire?12:ice?13:16,270+(i%2)*80,Math.cos(angle)*115,Math.sin(angle)*115,-0.55,false,tex);
+    this.add(x,y,color,fire?28:ice?32:34,230,0,0,0.8,true);
+    for(let i=0;i<3;i++){
+      const angle=Math.atan2(direction.y,direction.x)+(i-1)*0.95+(i%2)*0.25;
+      this.add(x,y,i===1?0xfff4d6:color,fire?10:ice?11:13,240+(i%2)*70,Math.cos(angle)*105,Math.sin(angle)*105,-0.55,false,tex);
     }
   }
   shatter(x:number,y:number,radius:number):void {
@@ -123,27 +123,25 @@ export class CombatEffects {
   }
   skillBurst(x:number,y:number,school:School,radius:number,aim?:Direction):void{
     const color=SCHOOL_COLOR[school], tex=this.schoolMote(school);
-    this.add(x,y,color,Math.max(48,radius*1.45),340,0,0,0.9,true);
-    this.add(x,y,0xfff6dc,Math.max(28,radius*0.85),230,0,0,0.75,true);
+    this.add(x,y,color,Math.max(40,radius*1.25),290,0,0,0.8,true);
     const baseAngle=aim?Math.atan2(aim.y,aim.x):0;
-    const spread=aim?Math.PI*0.75:Math.PI*2;
-    for(let i=0;i<8;i++){
-      const angle=aim?baseAngle-spread/2+(spread*i)/7:i*Math.PI/4+0.2;
-      const speed=i%2===0?165:115;
-      this.add(x,y,i%2===0?color:0xfff4d6,i%2===0?14:11,320+(i%3)*60,Math.cos(angle)*speed,Math.sin(angle)*speed,-0.3,false,tex);
+    const spread=aim?Math.PI*0.7:Math.PI*2;
+    for(let i=0;i<6;i++){
+      const angle=aim?baseAngle-spread/2+(spread*i)/5:i*Math.PI/3+0.25;
+      const speed=i%2===0?140:100;
+      this.add(x,y,i%2===0?color:0xfff4d6,i%2===0?11:9,280+(i%3)*50,Math.cos(angle)*speed,Math.sin(angle)*speed,-0.35,false,tex);
     }
   }
   fieldEmber(x:number,y:number,radius:number,seed:number):void{
-    const angle=seed*2.39996, dist=radius*(0.18+(seed%5)*0.16);
+    const angle=seed*2.39996, dist=radius*(0.2+(seed%5)*0.15);
     const ex=x+Math.cos(angle)*dist, ey=y+Math.sin(angle)*dist;
-    const driftX=Math.cos(seed*1.7)*22, riseY=-52-(seed%3)*14;
-    this.add(ex,ey,seed%2===0?0xffc96b:0xff7e38,seed%3===0?11:8,420+(seed%3)*65,driftX,riseY,-0.45,false,'feedback-ember');
+    const driftX=Math.cos(seed*1.7)*16, riseY=-40-(seed%3)*10;
+    this.add(ex,ey,seed%2===0?0xffcf78:0xff8844,seed%3===0?8:6.5,380+(seed%3)*55,driftX,riseY,-0.5,false,'feedback-ember');
   }
   empower(x:number,y:number,school:School):void{
     const color=SCHOOL_COLOR[school];
-    this.burst(x,y-8,color,12,14,120,this.schoolMote(school));
-    this.add(x,y,color,76,620,0,0,1.45,true);
-    this.add(x,y,0xfff6dc,44,420,0,0,1.15,true);
+    this.burst(x,y-8,color,8,11,105,this.schoolMote(school));
+    this.add(x,y,color,66,520,0,0,1.25,true);
   }
   clear(x:number,y:number):void{this.burst(x,y,0xc0e6aa,12,10,130);this.add(x,y,0xc0e6aa,72,600,0,0,2,true);}
   bossEnrage(x:number,y:number,color:number,radius:number):void {

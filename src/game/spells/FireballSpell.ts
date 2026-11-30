@@ -1,4 +1,4 @@
-import { prepareFireTextures } from '../art/SpellTextures';
+import { prepareFireTextures, randomSpellVariant, SPELL_VARIANTS } from '../art/SpellTextures';
 import Phaser from 'phaser';
 import { ARENA, FIREBALL, type Direction } from '../config';
 import { segmentCircleHit } from '../combat/collision';
@@ -32,7 +32,8 @@ export class FireballSpell {
   private impact(x: number, y: number, radius = 10): void {
     if (this.impacts.length >= 24) this.impacts.shift()!.view.destroy();
     const size = radius > 10 ? radius * 2 : 32;
-    const view = this.scene.add.image(x, y, 'fire-impact-detail').setDisplaySize(size, size).setDepth(12);
+    const key = randomSpellVariant('fire-impact-detail', SPELL_VARIANTS.fireImpact);
+    const view = this.scene.add.image(x, y, key).setDisplaySize(size, size).setRotation(Math.random() * Math.PI * 2).setFlipX(Math.random() < 0.5).setDepth(12);
     this.impacts.push({ view, radius, age: 0 });
   }
   update(delta: number, enemies: EnemySystem, origin?: Direction): void {

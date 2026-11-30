@@ -6,7 +6,7 @@ import { ARENA, type Direction } from '../config';
 import type { School } from '../upgrades/definitions';
 import type { EnemySystem } from '../enemies/EnemySystem';
 import { segmentCircleHit } from '../combat/collision';
-import { prepareFireTextures, prepareIceTextures, prepareLightningTextures } from '../art/SpellTextures';
+import { prepareFireTextures, prepareIceTextures, prepareLightningTextures, randomSpellVariant, SPELL_VARIANTS } from '../art/SpellTextures';
 
 import { skillSpec, type SkillSpec } from './skillDefinitions';
 export { SCHOOL_SKILLS } from './skillDefinitions';
@@ -54,11 +54,14 @@ export class SchoolSkill {
           audioFor(this.scene)?.play('lightning_skill',{priority:2});
           this.release=null;release.view.setVisible(false);
           const angle=Math.atan2(release.aim.y,release.aim.x), reach=Math.hypot(release.tx-release.x,release.ty-release.y);
-          this.visual(release.x,release.y,'lightning-arc-detail-1',reach,true,angle,release.spec.width*0.875,280);
-          this.visual(release.x,release.y,'lightning-arc-detail-2',reach,true,angle,14,190);
-          this.visual(release.tx,release.ty,'lightning-discharge-detail',116,false,0,36,240).setBlendMode(Phaser.BlendModes.ADD);
-          release.enemies.effects.skillBurst(release.tx,release.ty,'lightning',76,release.aim);
-          release.enemies.effects.shake(85,0.0024);
+          const arcA=randomSpellVariant('lightning-arc-detail',SPELL_VARIANTS.lightningArc);
+          const arcB=randomSpellVariant('lightning-arc-detail',SPELL_VARIANTS.lightningArc);
+          const endKey=randomSpellVariant('lightning-discharge-detail',SPELL_VARIANTS.lightningDischarge);
+          this.visual(release.x,release.y,arcA,reach,true,angle,release.spec.width*0.85,260).setFlipY(Math.random()<0.5);
+          this.visual(release.x,release.y,arcB,reach,true,angle,13,180).setFlipY(Math.random()<0.5);
+          this.visual(release.tx,release.ty,endKey,98,false,Math.random()*Math.PI*2,36,220).setBlendMode(Phaser.BlendModes.ADD);
+          release.enemies.effects.skillBurst(release.tx,release.ty,'lightning',64,release.aim);
+          release.enemies.effects.shake(65,0.0018);
           this.damage(release.spec,release.x,release.y,release.tx,release.ty,release.aim,release.enemies);
         }
       }else{
@@ -77,10 +80,11 @@ export class SchoolSkill {
         if(touched||t===1){
           audioFor(this.scene)?.play('fire_skill',{priority:2});
           this.release=null;release.view.setVisible(false);
-          this.visual(nx,ny,'fire-impact-detail',release.spec.radius*2);
-          this.visual(nx,ny,'fire-nova-detail',release.spec.radius*1.42,false,0,36,280).setBlendMode(Phaser.BlendModes.ADD);
-          release.enemies.effects.skillBurst(nx,ny,'fire',release.spec.radius*0.85);
-          release.enemies.effects.shake(95,0.0028);
+          const rot=Math.random()*Math.PI*2;
+          this.visual(nx,ny,randomSpellVariant('fire-impact-detail',SPELL_VARIANTS.fireImpact),release.spec.radius*1.9,false,rot).setFlipX(Math.random()<0.5);
+          this.visual(nx,ny,randomSpellVariant('fire-nova-detail',SPELL_VARIANTS.fireNova),release.spec.radius*1.32,false,rot+0.8,36,260);
+          release.enemies.effects.skillBurst(nx,ny,'fire',release.spec.radius*0.72);
+          release.enemies.effects.shake(75,0.002);
           this.damage(release.spec,release.x,release.y,nx,ny,release.aim,release.enemies);
         }
       }
@@ -110,7 +114,7 @@ export class SchoolSkill {
       const reach=this.spec.reach;
       // Clip along the aim vector, preserving the direction near arena walls.
       const endpoint=skillEndpoint(x,y,direction,reach), distance=Math.hypot(endpoint.x-x,endpoint.y-y);
-      const view=school==='fire'?this.visual(x,y,'fireball-detail',78,false,angle,36,300):this.visual(x,y,'lightning-arc-detail-0',distance,true,angle,8,180);
+      const view=school==='fire'?this.visual(x,y,'fireball-detail',78,false,angle,36,300):this.visual(x,y,randomSpellVariant('lightning-arc-detail',SPELL_VARIANTS.lightningArc),distance,true,angle,8,180);
       if(school==='fire')view.setOrigin(64/96,0.5).setDisplaySize(78,46);
       this.release={school:school,x,y,tx:endpoint.x,ty:endpoint.y,aim:direction,age:0,enemies,view,spec:this.spec};
     }

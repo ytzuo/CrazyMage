@@ -1,5 +1,23 @@
 import type Phaser from 'phaser';
 
+export const SPELL_VARIANTS = {
+  fireField: 3,
+  fireImpact: 3,
+  fireNova: 3,
+  lightningArc: 3,
+  lightningBolt: 3,
+  lightningDischarge: 3,
+} as const;
+
+export function pickVariantIndex(count: number, random: () => number = Math.random): number {
+  if (count <= 1) return 0;
+  return Math.floor(Math.max(0, Math.min(0.999999, random())) * count);
+}
+
+export function randomSpellVariant(prefix: string, count = 3, random: () => number = Math.random): string {
+  return `${prefix}-${pickVariantIndex(count, random)}`;
+}
+
 /** Rasterize once; flight, hit and ultimate effects only transform cached images. */
 function cached(scene: Phaser.Scene, key: string, w: number, h: number, paint: (g: Phaser.GameObjects.Graphics) => void): void {
   if (scene.textures.exists(key)) return;
@@ -12,9 +30,9 @@ function polygon(g: Phaser.GameObjects.Graphics, points: number[], color: number
   g.closePath().fillPath();
 }
 /** Soft material layers are prepared once on a small canvas, never during update. */
-function material(scene: Phaser.Scene, key: string, paint: (ctx: CanvasRenderingContext2D) => void): void {
+function material(scene: Phaser.Scene, key: string, paint: (ctx: CanvasRenderingContext2D) => void, size = 256): void {
   if(scene.textures.exists(key))return;
-  const texture=scene.textures.createCanvas(key,256,256)!;
+  const texture=scene.textures.createCanvas(key,size,size)!;
   paint(texture.context);texture.refresh();
 }
 function cloud(ctx:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,stops:[number,string][]):void {
@@ -23,24 +41,85 @@ function cloud(ctx:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:numbe
   for(const [at,color] of stops)gradient.addColorStop(at,color);
   ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.fill();ctx.restore();
 }
-function fireBurst(ctx:CanvasRenderingContext2D,nova:boolean):void {
-  cloud(ctx,128,128,123,115,[[0,'#ffcf7750'],[.5,'#f26b3038'],[1,'#72251600']]);
-  // Unequal overlapping flame lobes give volume without a perfect circular outline.
-  for(let i=0;i<20;i++){
-    const a=i*2.39996,r=30+(i%5)*13,x=128+Math.cos(a)*r,y=128+Math.sin(a)*r;
-    cloud(ctx,x,y,28+(i%4)*8,24+(i%3)*10,[[0,'#ffe5aeb0'],[.22,'#ffc35eb0'],[.55,'#ff7e3880'],[.83,'#b6382430'],[1,'#69241a00']]);
+function flameWisp(ctx:CanvasRenderingContext2D,x:number,y:number,angle:number,len:number,w:number,alpha=0.85):void {
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=alpha;
+  const g=ctx.createLinearGradient(0,len*0.35,0,-len*0.7);
+  g.addColorStop(0,'#c93d1c00');g.addColorStop(0.32,'#eb6228cc');g.addColorStop(0.72,'#ffb44fdd');g.addColorStop(1,'#fff5c8ee');
+  ctx.fillStyle=g;
+  ctx.beginPath();ctx.moveTo(0,-len*0.7);ctx.bezierCurveTo(w,-len*0.1,w*0.8,len*0.28,0,len*0.38);
+  ctx.bezierCurveTo(-w*0.8,len*0.28,-w,-len*0.1,0,-len*0.7);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+/** Three distinct, restrained explosion silhouettes (0: cloud blossom, 1: 7-tongue star, 2: hollow blast ring). */
+function fireBurst(ctx:CanvasRenderingContext2D,variant:number,nova:boolean):void {
+  const cx=96,cy=96,boost=nova?1.08:1;
+  cloud(ctx,cx,cy,78*boost,74*boost,[[0,'#ffcf7738'],[.52,'#eb622824'],[1,'#72251600']]);
+  if(variant===0){
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI*2/7+0.3,r=22+(i%3)*11;
+      cloud(ctx,cx+Math.cos(a)*r,cy+Math.sin(a)*r,(27+(i%3)*7)*boost,(23+(i%2)*8)*boost,[[0,'#ffe8b0a0'],[.38,'#ff964280'],[.78,'#c43b1e2e'],[1,'#69241a00']]);
+    }
+    cloud(ctx,cx,cy,32*boost,30*boost,[[0,'#fffce8d8'],[.45,'#ffd588a4'],[.85,'#ff8c382c'],[1,'#ff7a2e00']]);
+  }else if(variant===1){
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI*2/7+(i%2)*0.18,r=34+(i%3)*8;
+      flameWisp(ctx,cx+Math.cos(a)*r*0.55,cy+Math.sin(a)*r*0.55,a+Math.PI/2,(44+(i%3)*12)*boost,(11+(i%2)*3.5)*boost,0.88);
+    }
+    cloud(ctx,cx,cy,26*boost,26*boost,[[0,'#fffbe6e6'],[.45,'#ffbe6099'],[1,'#e85a2400']]);
+    if(nova){ctx.strokeStyle='#ffb96650';ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(cx,cy,72,0,Math.PI*2);ctx.stroke();}
+  }else{
+    ctx.strokeStyle='#ff8a3d80';ctx.lineWidth=nova?7.5:5.5;ctx.beginPath();ctx.arc(cx,cy,54*boost,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#ffe6a6a0';ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(cx,cy,54*boost,0,Math.PI*2);ctx.stroke();
+    for(let i=0;i<5;i++){
+      const st=i*Math.PI*2/5+0.2;
+      ctx.strokeStyle='#ffb45499';ctx.lineWidth=4;ctx.lineCap='round';
+      ctx.beginPath();ctx.arc(cx,cy,(44+(i%2)*14)*boost,st,st+0.68);ctx.stroke();
+    }
+    cloud(ctx,cx,cy,20*boost,20*boost,[[0,'#fff7d8c2'],[.5,'#ffa64a4d'],[1,'#d9462000']]);
   }
-  for(let i=0;i<(nova?26:17);i++){
-    ctx.save();ctx.translate(128,128);ctx.rotate(i*2.39996);
-    const base=39+(i%3)*8,tip=91+(i%4)*8,width=7+(i%3)*3,bend=Math.sin(i*1.9)*16;
-    const g=ctx.createLinearGradient(base,0,tip,0);g.addColorStop(0,'#fff4c7b0');g.addColorStop(.4,'#ffbe66cc');g.addColorStop(.75,'#f96a35a0');g.addColorStop(1,'#b8312200');ctx.fillStyle=g;
-    ctx.beginPath();ctx.moveTo(base,-width);ctx.bezierCurveTo(base+28,-width*2,tip-21,bend-7,tip,bend);
-    ctx.bezierCurveTo(tip-29,bend+4,base+25,width*2,base,width);ctx.closePath();ctx.fill();ctx.restore();
+  for(let i=0;i<(nova?12:8);i++){
+    const a=i*2.39996+variant,r=56+(i%4)*8;
+    ctx.fillStyle=i%2?'#ffe29acc':'#ff944ca0';
+    ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1.5+(i%2)*0.8,0,Math.PI*2);ctx.fill();
   }
-  cloud(ctx,125,123,47,43,[[0,'#fffce8e0'],[.35,'#ffe0a6bc'],[.7,'#ffac5150'],[1,'#ff7a2e00']]);
-  for(let i=0;i<32;i++){
-    const a=i*2.39996,r=86+(i%6)*5;ctx.fillStyle=i%2?'#ffd68fbb':'#ff9a5b88';
-    ctx.beginPath();ctx.ellipse(128+Math.cos(a)*r,128+Math.sin(a)*r,1+(i%3)*.5,2+(i%2),a,0,Math.PI*2);ctx.fill();
+}
+/** Three distinct, understated ground-fire patches (0: open ember ring, 1: 3-cluster embers, 2: twin crescent arcs). */
+function fireFieldVariant(ctx:CanvasRenderingContext2D,variant:number):void {
+  const cx=96,cy=96;
+  if(variant===0){
+    cloud(ctx,cx,cy,82,80,[[0,'#ff96381c'],[.55,'#d94b1e26'],[.82,'#36140c22'],[1,'#180a0800']]);
+    ctx.strokeStyle='#f2783066';ctx.lineWidth=3.8;ctx.beginPath();ctx.arc(cx,cy,62,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#ffd48866';ctx.lineWidth=1.4;ctx.setLineDash([12,14]);ctx.beginPath();ctx.arc(cx,cy,62,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3+(i%2)*0.16;
+      flameWisp(ctx,cx+Math.cos(a)*58,cy+Math.sin(a)*58,a+Math.PI/2+0.25,22+(i%3)*4.5,7.5+(i%2)*2,0.72);
+    }
+  }else if(variant===1){
+    const clusters=[[cx-26,cy-18,32],[cx+29,cy-10,28],[cx-4,cy+27,30]];
+    for(let i=0;i<clusters.length;i++){
+      const [x,y,r]=clusters[i];
+      cloud(ctx,x,y,r*1.12,r,[[0,'#26100c3d'],[.7,'#1a0b0a1c'],[1,'#14080800']]);
+      cloud(ctx,x,y,r*0.88,r*0.8,[[0,'#ffc66a5e'],[.45,'#eb5e243e'],[1,'#96261200']]);
+      flameWisp(ctx,x-5,y-3,-0.25+i*0.3,21+i*2,7.5,0.74);
+      flameWisp(ctx,x+7,y+4,0.35-i*0.2,17,6,0.64);
+    }
+  }else{
+    cloud(ctx,cx,cy,78,76,[[0,'#ffb05222'],[.55,'#cc421c1c'],[1,'#240d0a00']]);
+    ctx.lineCap='round';
+    for(const st of [0.25,Math.PI+0.25]){
+      ctx.strokeStyle='#ea632860';ctx.lineWidth=6.5;ctx.beginPath();ctx.arc(cx,cy,55,st,st+1.82);ctx.stroke();
+      ctx.strokeStyle='#ffe19c7a';ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(cx,cy,55,st+0.15,st+1.62);ctx.stroke();
+    }
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+0.55;
+      flameWisp(ctx,cx+Math.cos(a)*47,cy+Math.sin(a)*47,a+Math.PI/2,20+(i%2)*4.5,7,0.7);
+    }
+    cloud(ctx,cx,cy,20,20,[[0,'#ffe7a850'],[.6,'#f0742c22'],[1,'#b8341600']]);
+  }
+  for(let i=0;i<9;i++){
+    const a=i*2.39996+variant*1.1,r=22+(i%5)*13;
+    ctx.fillStyle=i%2?'#ffd88890':'#ff8a3d80';
+    ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1.3+(i%2)*0.65,0,Math.PI*2);ctx.fill();
   }
 }
 /** Layered frozen ground: translucent plates, branched fractures and edge frost. */
@@ -183,66 +262,19 @@ export function prepareFireTextures(scene: Phaser.Scene): void {
     }
     tex.refresh();
   }
-  material(scene,'fire-impact-detail',ctx=>fireBurst(ctx,false));
-  material(scene,'fire-nova-detail',ctx=>fireBurst(ctx,true));
-  material(scene,'fire-field-scorch',ctx=>{
-    // Organic scorched-ash ground patch with glowing magma fissures.
-    cloud(ctx,128,128,122,118,[[0,'#1c0d0acc'],[0.45,'#26120ebb'],[0.78,'#180d0c70'],[1,'#10090800']]);
-    for(let i=0;i<14;i++){
-      const a=i*2.39996,r=36+(i%4)*16;
-      cloud(ctx,128+Math.cos(a)*r,128+Math.sin(a)*r,34+(i%3)*9,28+(i%4)*8,[[0,'#1a0c0a99'],[0.6,'#24110c55'],[1,'#10080800']]);
-    }
-    cloud(ctx,128,128,88,84,[[0,'#ff6e2468'],[0.45,'#d13a1844'],[0.82,'#6e1b1018'],[1,'#42100a00']]);
-    // Branching molten cracks radiating from the hot core.
-    ctx.lineCap='round';ctx.lineJoin='round';
-    for(let i=0;i<11;i++){
-      const a=i*2.39996+0.2,len=76+(i%4)*11;
-      const p1x=128+Math.cos(a)*14,p1y=128+Math.sin(a)*14;
-      const p2x=128+Math.cos(a+0.12)*len*0.48,p2y=128+Math.sin(a+0.12)*len*0.48;
-      const p3x=128+Math.cos(a-0.08)*len*0.78,p3y=128+Math.sin(a-0.08)*len*0.78;
-      const p4x=128+Math.cos(a+0.04)*len,p4y=128+Math.sin(a+0.04)*len;
-      const b1x=p2x+Math.cos(a+0.72)*24,b1y=p2y+Math.sin(a+0.72)*24;
-      const b2x=p3x+Math.cos(a-0.68)*19,b2y=p3y+Math.sin(a-0.68)*19;
-      for(const [w,col] of [[6.5,'#260c08cc'],[3.8,'#e84e1ecc'],[1.8,'#ffcf68ee']] as const){
-        ctx.strokeStyle=col;ctx.lineWidth=w;
-        ctx.beginPath();ctx.moveTo(p1x,p1y);ctx.lineTo(p2x,p2y);ctx.lineTo(p3x,p3y);ctx.lineTo(p4x,p4y);
-        ctx.moveTo(p2x,p2y);ctx.lineTo(b1x,b1y);ctx.moveTo(p3x,p3y);ctx.lineTo(b2x,b2y);ctx.stroke();
-      }
-    }
-    cloud(ctx,128,128,38,36,[[0,'#fff0b5bb'],[0.35,'#ff943888'],[0.75,'#c8341628'],[1,'#7a1c1000']]);
-    // Outer glowing coal specks around the ash rim.
-    for(let i=0;i<26;i++){
-      const a=i*2.39996,r=62+(i%6)*10;
-      const ex=128+Math.cos(a)*r,ey=128+Math.sin(a)*r;
-      ctx.fillStyle=i%3===0?'#ffe292cc':i%2?'#ff8636aa':'#d4441e88';
-      ctx.beginPath();ctx.arc(ex,ey,1.4+(i%3)*0.7,0,Math.PI*2);ctx.fill();
-    }
-  });
-  material(scene,'fire-field-flames',ctx=>{
-    // Additive flickering flame tongues designed to counter-swirl over fire-field-scorch.
-    cloud(ctx,128,128,116,116,[[0,'#ffae4440'],[0.52,'#f05a222c'],[0.82,'#9c241414'],[1,'#4d100800']]);
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8+(i%2)*0.11,r=46+(i%3)*18;
-      ctx.save();ctx.translate(128+Math.cos(a)*r,128+Math.sin(a)*r);ctx.rotate(a+Math.PI/2+Math.sin(i*2.1)*0.35);
-      const h=28+(i%4)*8,w=11+(i%3)*4;
-      const g=ctx.createLinearGradient(0,h*0.45,0,-h*0.65);
-      g.addColorStop(0,'#b82b1600');g.addColorStop(0.28,'#e85220aa');g.addColorStop(0.68,'#ffaa3cdd');g.addColorStop(1,'#fff5c4ee');
-      ctx.fillStyle=g;
-      ctx.beginPath();ctx.moveTo(0,-h*0.65);ctx.bezierCurveTo(w,-h*0.1,w*0.85,h*0.35,0,h*0.48);
-      ctx.bezierCurveTo(-w*0.85,h*0.35,-w,-h*0.1,0,-h*0.65);ctx.closePath();ctx.fill();
-      ctx.restore();
-    }
-    // Inner hot dancing tongues + spark flecks.
-    for(let i=0;i<9;i++){
-      const a=i*2.39996,r=16+(i%3)*11;
-      cloud(ctx,128+Math.cos(a)*r,128+Math.sin(a)*r,18+(i%3)*5,15+(i%2)*5,[[0,'#fff5c7aa'],[0.45,'#ff9e3877'],[1,'#d63c1800']]);
-    }
-    for(let i=0;i<22;i++){
-      const a=i*2.39996+0.5,r=28+(i%6)*15;
-      ctx.fillStyle=i%2?'#ffe9a6cc':'#ff9944aa';
-      ctx.beginPath();ctx.ellipse(128+Math.cos(a)*r,128+Math.sin(a)*r,1.5+(i%2),3+(i%3)*0.6,a,0,Math.PI*2);ctx.fill();
-    }
-  });
+  for(let v=0;v<SPELL_VARIANTS.fireImpact;v++){
+    material(scene,`fire-impact-detail-${v}`,ctx=>fireBurst(ctx,v,false),192);
+    material(scene,`fire-nova-detail-${v}`,ctx=>fireBurst(ctx,v,true),192);
+    material(scene,`fire-field-${v}`,ctx=>fireFieldVariant(ctx,v),192);
+  }
+}
+function strokePath(c:CanvasRenderingContext2D,pts:readonly number[],passes:readonly (readonly [number,string])[]):void {
+  c.lineCap='round';c.lineJoin='round';
+  for(const [width,color] of passes){
+    c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(pts[0],pts[1]);
+    for(let i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);
+    c.stroke();
+  }
 }
 export function prepareLightningTextures(scene: Phaser.Scene): void {
   const make=(key:string,w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void)=>{
@@ -251,57 +283,75 @@ export function prepareLightningTextures(scene: Phaser.Scene): void {
     paint(tex.context);tex.refresh();
   };
   make('lightning-charge-mark',64,64,c=>{
-    cloud(c,32,32,28,28,[[0,'#fff8d699'],[0.45,'#9cbaff55'],[1,'#7d5cff00']]);
-    c.strokeStyle='#9874ff66';c.lineWidth=5;c.beginPath();c.arc(32,32,23,0,Math.PI*2);c.stroke();
-    c.strokeStyle='#d4eaff';c.lineWidth=1.6;c.beginPath();c.arc(32,32,23,0,Math.PI*2);c.stroke();
+    cloud(c,32,32,26,26,[[0,'#fff8d688'],[0.45,'#9cbaff44'],[1,'#7d5cff00']]);
+    c.strokeStyle='#9874ff55';c.lineWidth=4;c.beginPath();c.arc(32,32,23,0,Math.PI*2);c.stroke();
+    c.strokeStyle='#d4eaff';c.lineWidth=1.5;c.beginPath();c.arc(32,32,23,0,Math.PI*2);c.stroke();
     c.fillStyle='#fff6c8';c.strokeStyle='#a8c4ff';c.lineWidth=1.2;c.lineJoin='round';
     c.beginPath();c.moveTo(35,9);c.lineTo(20,34);c.lineTo(31,31);c.lineTo(27,55);c.lineTo(44,26);c.lineTo(34,29);c.closePath();c.fill();c.stroke();
-    c.fillStyle='#eef6ff';
-    for(let i=0;i<4;i++){const a=i*Math.PI/2;c.beginPath();c.arc(32+23*Math.cos(a),32+23*Math.sin(a),2.4,0,Math.PI*2);c.fill();}
   });
-  make('lightning-discharge-detail',128,128,c=>{
-    cloud(c,64,64,62,62,[[0,'#fff9e0cc'],[0.28,'#a8cbff66'],[0.65,'#8d68ff28'],[1,'#6238cc00']]);
-    c.strokeStyle='#9cbaff55';c.lineWidth=5;c.beginPath();c.arc(64,64,49,0,Math.PI*2);c.stroke();
-    c.strokeStyle='#eef4ffdd';c.lineWidth=1.8;c.beginPath();c.arc(64,64,49,0,Math.PI*2);c.stroke();
-    c.lineCap='round';c.lineJoin='round';
-    for(let i=0;i<10;i++){
-      const a=i*Math.PI/5,cs=Math.cos(a),sn=Math.sin(a);
-      for(const [width,color] of [[8,'#987aff44'],[4,'#9cc8ff99'],[2,'#fff9dc']] as const){
-        c.strokeStyle=color;c.lineWidth=width;c.beginPath();
-        c.moveTo(64+11*cs,64+11*sn);c.lineTo(64+29*cs-7*sn,64+29*sn+7*cs);
-        c.lineTo(64+36*cs+5*sn,64+36*sn-5*cs);c.lineTo(64+59*cs,64+59*sn);c.stroke();
+  // Three distinct discharge burst styles (0: 6-spike star, 1: broken crackle ring, 2: 4-way cross pulse).
+  for(let v=0;v<SPELL_VARIANTS.lightningDischarge;v++)make(`lightning-discharge-detail-${v}`,128,128,c=>{
+    cloud(c,64,64,54,54,[[0,'#fff8dfaa'],[0.35,'#a6cbff48'],[0.75,'#8d68ff1c'],[1,'#6238cc00']]);
+    const passes=[[6,'#987aff38'],[3,'#9cc8ff90'],[1.6,'#fff9dc']] as const;
+    if(v===0){
+      c.strokeStyle='#b8d6ff70';c.lineWidth=1.5;c.beginPath();c.arc(64,64,45,0,Math.PI*2);c.stroke();
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3+(i%2)*0.16,cs=Math.cos(a),sn=Math.sin(a),len=48+(i%2)*9;
+        strokePath(c,[64+10*cs,64+10*sn,64+26*cs-6*sn,64+26*sn+6*cs,64+36*cs+4*sn,64+36*sn-4*cs,64+len*cs,64+len*sn],passes);
       }
+    }else if(v===1){
+      for(let i=0;i<4;i++){
+        const st=i*Math.PI/2+0.18,pts:number[]=[];
+        for(let k=0;k<=5;k++){
+          const a=st+k*0.24,r=43+(k%2?7:-6);
+          pts.push(64+Math.cos(a)*r,64+Math.sin(a)*r);
+        }
+        strokePath(c,pts,passes);
+      }
+      cloud(c,64,64,12,12,[[0,'#ffffff'],[0.6,'#d2e8ff99'],[1,'#9cbaff00']]);
+    }else{
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2+Math.PI/4,cs=Math.cos(a),sn=Math.sin(a);
+        strokePath(c,[64+8*cs,64+8*sn,64+26*cs+7*sn,64+26*sn-7*cs,64+42*cs-5*sn,64+42*sn+5*cs,64+58*cs,64+58*sn],passes);
+      }
+      c.strokeStyle='#e2f0ffcc';c.lineWidth=1.8;c.beginPath();
+      c.moveTo(64,44);c.lineTo(84,64);c.lineTo(64,84);c.lineTo(44,64);c.closePath();c.stroke();
     }
-    cloud(c,64,64,14,14,[[0,'#ffffff'],[0.55,'#fff4becc'],[1,'#9cbaff00']]);
   });
-  for(let variant=0;variant<3;variant++)make(`lightning-arc-detail-${variant}`,256,64,c=>{
-    const points=[0,32,30,26+variant*3,49,39,71,16+variant*5,87,35,114,24,137,43-variant*4,158,25,183,38,204,20+variant*3,225,35,256,32];
-    c.lineCap='round';c.lineJoin='round';
-    for(const [width,color] of [[18,'#8c75df28'],[9,'#8ec4ff66'],[4.5,'#c7e4ffbb'],[2.2,'#fffbe6']] as const){
-      c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(points[0],points[1]);
-      for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
-      c.stroke();
-    }
-    for(const [width,color] of [[4,'#8ebeff55'],[1.5,'#eef6ff']] as const){
-      c.strokeStyle=color;c.lineWidth=width;
-      c.beginPath();c.moveTo(71,16+variant*5);c.lineTo(63,7);c.lineTo(85,10);c.lineTo(92,2);c.stroke();
-      c.beginPath();c.moveTo(137,43-variant*4);c.lineTo(149,54);c.lineTo(134,52);c.lineTo(145,62);c.stroke();
-      c.beginPath();c.moveTo(204,20+variant*3);c.lineTo(216,9);c.lineTo(203,12);c.stroke();
+  // Three distinct arc styles (0: sharp zigzag, 1: twin intertwined filaments, 2: rapid crackle + big mid fork).
+  for(let v=0;v<SPELL_VARIANTS.lightningArc;v++)make(`lightning-arc-detail-${v}`,256,64,c=>{
+    const mainPasses=[[13,'#8c75df22'],[6.5,'#8ec4ff58'],[3.2,'#d0e8ffbb'],[1.8,'#fffbe6']] as const;
+    const subPasses=[[3.5,'#8ebeff48'],[1.3,'#eef6ff']] as const;
+    if(v===0){
+      strokePath(c,[0,32,36,21,68,42,108,16,144,44,186,22,220,38,256,32],mainPasses);
+      strokePath(c,[68,42,84,54,96,52],subPasses);
+      strokePath(c,[144,44,162,56,174,50],subPasses);
+    }else if(v===1){
+      strokePath(c,[0,32,42,18,86,38,132,18,176,40,218,22,256,32],mainPasses);
+      strokePath(c,[0,32,34,42,78,22,124,44,170,20,214,40,256,32],[[7,'#987aff2e'],[2.8,'#b6d8ff99'],[1.2,'#fff7d6']]);
+    }else{
+      strokePath(c,[0,32,20,26,38,38,58,24,78,39,102,20,124,35,148,18,172,41,196,26,218,36,238,28,256,32],mainPasses);
+      strokePath(c,[102,20,122,9,144,11,160,3],subPasses);
+      strokePath(c,[172,41,190,53,210,56],subPasses);
     }
   });
-  make('lightning-bolt-detail',64,192,c=>{
-    const points=[37,1,22,45,41,37,18,95,38,83,25,141,34,128,32,191];
-    cloud(c,32,182,26,12,[[0,'#ffffffdd'],[0.45,'#a6ccff66'],[1,'#8874da00']]);
-    c.lineCap='round';c.lineJoin='round';
-    for(const [width,color] of [[20,'#8874da28'],[11,'#94c6ff70'],[5,'#d4ecffcc'],[2.8,'#fffbe6']] as const){
-      c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(points[0],points[1]);
-      for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
-      c.stroke();
-    }
-    for(const [width,color] of [[4.5,'#9acaff55'],[1.8,'#f2f7ff']] as const){
-      c.strokeStyle=color;c.lineWidth=width;
-      c.beginPath();c.moveTo(22,45);c.lineTo(8,66);c.lineTo(18,60);c.lineTo(3,89);c.stroke();
-      c.beginPath();c.moveTo(38,83);c.lineTo(54,99);c.lineTo(44,98);c.lineTo(60,127);c.stroke();
+  // Three distinct sky-bolt styles (0: crisp single strike, 1: Y-forked twin bolt, 2: sweeping S-curve bolt).
+  for(let v=0;v<SPELL_VARIANTS.lightningBolt;v++)make(`lightning-bolt-detail-${v}`,64,192,c=>{
+    cloud(c,32,182,22,10,[[0,'#ffffffcc'],[0.45,'#a6ccff55'],[1,'#8874da00']]);
+    const mainPasses=[[15,'#8874da22'],[8,'#94c6ff62'],[3.8,'#d4ecffcc'],[2.2,'#fffbe6']] as const;
+    const subPasses=[[3.5,'#9acaff4c'],[1.5,'#f2f7ff']] as const;
+    if(v===0){
+      strokePath(c,[36,2,23,48,40,42,20,98,38,88,26,144,35,134,32,190],mainPasses);
+      strokePath(c,[23,48,10,72,18,68,6,92],subPasses);
+      strokePath(c,[38,88,52,110,44,108,56,132],subPasses);
+    }else if(v===1){
+      strokePath(c,[18,2,24,44,16,74,30,116,25,150,32,190],mainPasses);
+      strokePath(c,[48,4,39,48,46,78,30,116],[[10,'#8874da24'],[5,'#9bcaff60'],[1.8,'#fff8dc']]);
+      strokePath(c,[25,150,12,166,18,174],subPasses);
+    }else{
+      strokePath(c,[26,2,42,34,48,66,30,96,16,128,28,158,32,190],mainPasses);
+      strokePath(c,[48,66,58,86,52,96],subPasses);
+      strokePath(c,[16,128,6,148,12,158],subPasses);
     }
   });
 }

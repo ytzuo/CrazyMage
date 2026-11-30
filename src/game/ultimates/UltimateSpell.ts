@@ -1,7 +1,7 @@
 import { audioFor } from '../audio/GameAudio';
 import { IceZone } from '../spells/IceZone';
 import type { LightningChargeHit } from '../combat/LightningChargeHit';
-import { prepareFireTextures, prepareLightningTextures, prepareIceTextures } from '../art/SpellTextures';
+import { prepareFireTextures, prepareLightningTextures, prepareIceTextures, randomSpellVariant, SPELL_VARIANTS } from '../art/SpellTextures';
 import Phaser from 'phaser';
 import type { EnemySystem } from '../enemies/EnemySystem';
 import type { Direction } from '../config';
@@ -44,9 +44,14 @@ export class UltimateSpell {
   }
   private visual(x:number,y:number,size:number,ring:boolean,life=800,texture?:string,motion?:Motion):void {
     if(this.visuals.length>=40)this.visuals.shift()!.view.destroy();
-    const view=this.scene.add.image(x,y,texture ?? (ring?(this.spec.school==='fire'?'fire-nova-detail':this.spec.school==='ice'?'ice-frost-detail':'ultimate-ring'):'lightning-bolt-detail')).setTint(ring && (!texture || texture==='ultimate-ring')?0xb8caff:0xffffff).setDepth(ring?8:14);
-    if(ring){view.setDisplaySize(size,size);if(texture==='ultimate-ring'||(!texture&&this.spec.school==='lightning'))view.setBlendMode(Phaser.BlendModes.ADD);}
-    else view.setOrigin(0.5,1).setDisplaySize(68,size).setBlendMode(Phaser.BlendModes.ADD);
+    const key=texture ?? (ring?(this.spec.school==='fire'?randomSpellVariant('fire-nova-detail',SPELL_VARIANTS.fireNova):this.spec.school==='ice'?'ice-frost-detail':'ultimate-ring'):randomSpellVariant('lightning-bolt-detail',SPELL_VARIANTS.lightningBolt));
+    const view=this.scene.add.image(x,y,key).setTint(ring && (!texture || texture==='ultimate-ring')?0xb8caff:0xffffff).setDepth(ring?8:14);
+    if(ring){
+      view.setDisplaySize(size,size).setRotation(Math.random()*Math.PI*2);
+      if(key==='ultimate-ring')view.setBlendMode(Phaser.BlendModes.ADD);
+    }else{
+      view.setOrigin(0.5,1).setDisplaySize(64,size).setFlipX(Math.random()<0.5).setBlendMode(Phaser.BlendModes.ADD);
+    }
     this.visuals.push({view,age:0,life,size,ring,motion});
   }
   private targets(seq:Sequence) {
@@ -64,12 +69,12 @@ export class UltimateSpell {
       audioFor(this.scene)?.play('ice_ultimate',{priority:2});
       const spec=seq.spec;
       this.iceZone=new IceZone(this.scene,enemies,x,y,seq.aim,{radius:spec.radius,damage:spec.damage,duration:spec.duration,interval:spec.interval,fan:false,source:'ultimate',frost:spec.frostGain,freeze:spec.freeze});
-      enemies.effects.empower(x,y,'ice');enemies.effects.shake(110,0.0028);return true;
+      enemies.effects.empower(x,y,'ice');enemies.effects.shake(85,0.002);return true;
     }
     this.sequence=seq;
     this.pulse(seq);
     if(seq.spec.school==='fire')this.fireDamage(seq);
-    enemies.effects.empower(x,y,seq.spec.school);enemies.effects.shake(125,0.0034);
+    enemies.effects.empower(x,y,seq.spec.school);enemies.effects.shake(95,0.0024);
     return true;
   }
   private pulse(seq:Sequence):void {
@@ -97,7 +102,7 @@ export class UltimateSpell {
       const heading=Math.atan2(seq.aim.y,seq.aim.x);
       for(let i=0;i<11;i++){
         const angle=heading+(i-5)*Math.PI/18,dx=Math.cos(angle),dy=Math.sin(angle);
-        this.visual(x+dx*60,y+dy*60,110,true,spec.interval,'fire-impact-detail',{x,y,dx,dy,reach:spec.radius});
+        this.visual(x+dx*60,y+dy*60,104,true,spec.interval,randomSpellVariant('fire-impact-detail',SPELL_VARIANTS.fireImpact),{x,y,dx,dy,reach:spec.radius});
       }
     }
     // Do not carry an old damage sequence into a newly spawned wave after clearing.
@@ -134,8 +139,8 @@ export class UltimateSpell {
   private fireExplosion(seq:Sequence,wave:number,x:number,y:number,cleared:number):void {
     const explosion=seq.spec.explosion;
     if(!explosion)return;
-    this.visual(x,y,explosion.radius*2,true,280,'fire-nova-detail');
-    this.visual(x,y,explosion.radius*1.4,true,220,'fire-impact-detail');
+    this.visual(x,y,explosion.radius*1.9,true,270,randomSpellVariant('fire-nova-detail',SPELL_VARIANTS.fireNova));
+    this.visual(x,y,explosion.radius*1.3,true,210,randomSpellVariant('fire-impact-detail',SPELL_VARIANTS.fireImpact));
     if(seq.enemies.waves.cleared!==cleared)return;
     const hits=seq.fireBlastHits[wave];
     // Each wall can splash a target once; splash never creates another explosion.

@@ -1,5 +1,5 @@
 import { audioFor } from '../audio/GameAudio';
-import { prepareLightningTextures } from '../art/SpellTextures';
+import { prepareLightningTextures, randomSpellVariant, SPELL_VARIANTS } from '../art/SpellTextures';
 import Phaser from 'phaser';
 import type { Direction } from '../config';
 import type { Enemy, EnemySystem } from '../enemies/EnemySystem';
@@ -57,8 +57,9 @@ export class LightningSpell {
   }
   private arc(x:number,y:number,tx:number,ty:number,thin=false):void {
     const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy)||1;
-    const view=this.scene.add.image(x,y,`lightning-arc-detail-${this.casts%3}`).setOrigin(0,0.5)
-      .setDisplaySize(d,thin?22:36).setBlendMode(Phaser.BlendModes.ADD).setRotation(Math.atan2(dy,dx)).setDepth(12);
+    const key=randomSpellVariant('lightning-arc-detail',SPELL_VARIANTS.lightningArc);
+    const view=this.scene.add.image(x,y,key).setOrigin(0,0.5)
+      .setDisplaySize(d,thin?22:34).setFlipY(Math.random()<0.5).setBlendMode(Phaser.BlendModes.ADD).setRotation(Math.atan2(dy,dx)).setDepth(12);
     if(thin)view.setTint(0xc8aaff);
     this.remember(view);
   }
@@ -114,8 +115,9 @@ export class LightningSpell {
     }
     if(candidates.length>spec.targets)candidates.length=spec.targets;
     audioFor(this.scene)?.play('lightning_discharge',{volume:0.45,gap:0.18});
-    const pulse=this.scene.add.image(x,y,'lightning-discharge-detail').setDepth(13).setDisplaySize(spec.radius*1.3,spec.radius*1.3)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    const pulseKey=randomSpellVariant('lightning-discharge-detail',SPELL_VARIANTS.lightningDischarge);
+    const pulse=this.scene.add.image(x,y,pulseKey).setDepth(13).setDisplaySize(spec.radius*1.25,spec.radius*1.25)
+      .setRotation(Math.random()*Math.PI*2).setBlendMode(Phaser.BlendModes.ADD);
     this.remember(pulse,260,spec.radius*2);
     this.discharging++;
     try{
