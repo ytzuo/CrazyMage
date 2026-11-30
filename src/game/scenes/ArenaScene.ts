@@ -366,6 +366,10 @@ export class ArenaScene extends Phaser.Scene {
         normal: read(BOSS_PORTRAIT_KEYS.weaver.normal),
         enraged: read(BOSS_PORTRAIT_KEYS.weaver.enraged),
       },
+      astrolabe: {
+        normal: read(BOSS_PORTRAIT_KEYS.astrolabe.normal),
+        enraged: read(BOSS_PORTRAIT_KEYS.astrolabe.enraged),
+      },
     };
     return this.bossArt;
   }

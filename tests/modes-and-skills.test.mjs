@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { enemyCapacity, waveDifficulty } from '../src/game/enemies/difficulty.ts';
-import { bossKind } from '../src/game/enemies/roster.ts';
+import { bossKind, bossKinds, isBoss } from '../src/game/enemies/roster.ts';
 import { applyUpgrade, compileBuild, initialBuild } from '../src/game/upgrades/build.ts';
 import { BuildStore } from '../src/game/upgrades/BuildStore.ts';
 import { skillSpec } from '../src/game/spells/skillDefinitions.ts';
@@ -24,8 +24,13 @@ test('endless difficulty grows without count cap while capacity caps at 72 and b
   assert.equal(bossKind(1), null);
   assert.equal(bossKind(5), 'boss');
   assert.equal(bossKind(10), 'weaver');
-  assert.equal(bossKind(15), 'boss');
-  assert.equal(bossKind(20), 'weaver');
+  assert.equal(bossKind(15), 'astrolabe');
+  assert.equal(bossKind(25), 'weaver');
+  assert.equal(bossKind(30), 'astrolabe');
+  const w20 = bossKinds(20, () => 0.1);
+  assert.equal(w20.length, 2);
+  assert.notEqual(w20[0], w20[1]);
+  assert.ok(isBoss(w20[0]) && isBoss(w20[1]));
 });
 
 test('endless builds lift caps, scale all attack damage, and keep safe speed/cooldown bounds', () => {

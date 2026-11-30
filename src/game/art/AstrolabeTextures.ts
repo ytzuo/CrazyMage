@@ -1,0 +1,433 @@
+import type Phaser from 'phaser';
+type Context = CanvasRenderingContext2D;
+
+function poly(c: Context, pts: number[], fill: string, stroke = '#201f2d', lw = 2): void {
+  c.fillStyle = fill;
+  c.strokeStyle = stroke;
+  c.lineWidth = lw;
+  c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+  c.closePath();
+  c.fill();
+  if (lw > 0) c.stroke();
+}
+
+/** Shared Astrolabe textures are rasterized once at scene prepare; combat only transforms cached images. */
+export function prepareAstrolabeTextures(scene: Phaser.Scene): void {
+  const make = (key: string, w: number, h: number, paint: (c: Context) => void): void => {
+    if (scene.textures.exists(key)) return;
+    const t = scene.textures.createCanvas(key, w, h)!;
+    paint(t.context);
+    t.refresh();
+  };
+
+  for (const enraged of [false, true]) {
+    const suf = enraged ? '-enraged' : '';
+    const glowMain = enraged ? '#ff7c57' : '#53f0c0';
+    const glowSoft = enraged ? '#ffb978' : '#b4ffe7';
+    const bronzeLight = enraged ? '#e3b57d' : '#dfb97e';
+    const bronzeMid = enraged ? '#9c6e4c' : '#9c7d52';
+    const bronzeDark = enraged ? '#533534' : '#524036';
+    const slate = enraged ? '#3d2a35' : '#2e2b3c';
+
+    // Outer astrolabe ring halves (160x96 each; top uses origin (0.5, 1), bottom uses origin (0.5, 0)).
+    for (const half of ['top', 'bottom'] as const) {
+      make(`astro-outer-${half}${suf}`, 160, 96, (c) => {
+        c.save();
+        c.translate(80, half === 'top' ? 96 : 0);
+        if (half === 'bottom') c.rotate(Math.PI);
+
+        const rOut = 74, rIn = 57;
+        const start = -Math.PI * 0.93, end = -Math.PI * 0.07;
+        const segs = 12;
+
+        c.beginPath();
+        for (let i = 0; i <= segs; i++) {
+          const a = start + (end - start) * (i / segs);
+          const x = Math.cos(a) * rOut, y = Math.sin(a) * rOut;
+          if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        for (let i = segs; i >= 0; i--) {
+          const a = start + (end - start) * (i / segs);
+          c.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+        }
+        c.closePath();
+        c.fillStyle = bronzeMid;
+        c.strokeStyle = '#201f2d';
+        c.lineWidth = 2.5;
+        c.lineJoin = 'round';
+        c.fill();
+        c.stroke();
+
+        c.beginPath();
+        for (let i = 0; i <= segs; i++) {
+          const a = start + (end - start) * (i / segs);
+          const x = Math.cos(a) * (rOut - 2), y = Math.sin(a) * (rOut - 2);
+          if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        for (let i = segs; i >= 0; i--) {
+          const a = start + (end - start) * (i / segs);
+          c.lineTo(Math.cos(a) * (rOut - 7.5), Math.sin(a) * (rOut - 7.5));
+        }
+        c.closePath();
+        c.fillStyle = bronzeLight;
+        c.fill();
+
+        c.beginPath();
+        c.arc(0, 0, rIn + 3, start + 0.05, end - 0.05);
+        c.strokeStyle = bronzeDark;
+        c.lineWidth = 3;
+        c.stroke();
+
+        c.strokeStyle = glowSoft;
+        c.lineWidth = 1.6;
+        for (let i = 1; i < segs; i++) {
+          const a = start + (end - start) * (i / segs);
+          const major = i % 3 === 0;
+          const r1 = major ? rIn + 3 : rIn + 6;
+          const r2 = major ? rOut - 4 : rOut - 7;
+          c.beginPath();
+          c.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+          c.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+          c.stroke();
+        }
+
+        // Cardinal clasp & inlaid prism gem
+        poly(c, [-13, -78, 0, -86, 13, -78, 10, -55, -10, -55], slate, '#201f2d', 2);
+        poly(c, [-8, -75, 0, -81, 8, -75, 6, -59, -6, -59], bronzeLight, '#201f2d', 1.5);
+        poly(c, [0, -76, 5, -67, 0, -59, -5, -67], glowMain, '#201f2d', 1.5);
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.arc(-1.2, -70, 1.5, 0, Math.PI * 2);
+        c.fill();
+
+        if (enraged) {
+          c.strokeStyle = '#ff6b4a';
+          c.lineWidth = 2.6;
+          for (const sign of [-1, 1]) {
+            c.beginPath();
+            c.moveTo(sign * 56, -15);
+            c.lineTo(sign * 65, -24);
+            c.lineTo(sign * 72, -16);
+            c.stroke();
+            c.beginPath();
+            c.moveTo(sign * 34, -52);
+            c.lineTo(sign * 42, -59);
+            c.lineTo(sign * 38, -68);
+            c.stroke();
+          }
+        }
+        c.restore();
+      });
+    }
+
+    // Inner counter-rotating gyro ring
+    make(`astro-inner${suf}`, 112, 112, (c) => {
+      c.save();
+      c.translate(56, 56);
+      const rOut = 47, rIn = 35;
+      c.beginPath();
+      for (let i = 0; i <= 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const x = Math.cos(a) * rOut, y = Math.sin(a) * rOut;
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.closePath();
+      c.moveTo(rIn, 0);
+      for (let i = 16; i >= 0; i--) {
+        const a = (i / 16) * Math.PI * 2;
+        c.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+      }
+      c.closePath();
+      c.fillStyle = slate;
+      c.strokeStyle = '#201f2d';
+      c.lineWidth = 2;
+      c.fill('evenodd');
+      c.stroke();
+
+      c.strokeStyle = glowMain;
+      c.lineWidth = 2.2;
+      c.setLineDash([12, 8]);
+      c.beginPath();
+      c.arc(0, 0, 41, 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
+
+      for (let i = 0; i < 4; i++) {
+        c.save();
+        c.rotate((i * Math.PI) / 2 + Math.PI / 4);
+        poly(c, [-5, -36, 0, -25, 5, -36, 0, -48], bronzeLight, '#201f2d', 1.8);
+        c.strokeStyle = glowSoft;
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(0, -44);
+        c.lineTo(0, -30);
+        c.stroke();
+        c.restore();
+      }
+      c.restore();
+    });
+
+    // Central cradle torso with ceremonial crown eye & pendulum spire
+    make(`astro-torso${suf}`, 128, 128, (c) => {
+      c.fillStyle = '#141522';
+      c.beginPath();
+      c.ellipse(64, 64, 24, 27, 0, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = glowMain;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(64, 64, 25, 28, 0, 0, Math.PI * 2);
+      c.stroke();
+
+      for (const side of [-1, 1]) {
+        c.save();
+        c.translate(64, 64);
+        c.scale(side, 1);
+        poly(c, [19, -22, 33, -15, 36, 0, 31, 18, 18, 24, 24, 9, 24, -10], bronzeMid, '#201f2d', 2);
+        poly(c, [22, -18, 31, -12, 33, -1, 27, 1, 25, -10], bronzeLight, '#201f2d', 1.4);
+        c.strokeStyle = glowMain;
+        c.lineWidth = 1.8;
+        c.beginPath();
+        c.moveTo(29, -10);
+        c.lineTo(31, 0);
+        c.lineTo(27, 12);
+        c.stroke();
+        c.restore();
+      }
+
+      // Top crown & wing horns
+      poly(c, [44, 34, 54, 18, 64, 8, 74, 18, 84, 34, 74, 42, 64, 38, 54, 42], bronzeMid, '#201f2d', 2);
+      poly(c, [50, 32, 58, 20, 64, 13, 70, 20, 78, 32, 64, 35], bronzeLight, '#201f2d', 1.5);
+      poly(c, [46, 33, 30, 17, 41, 19, 51, 26], slate, '#201f2d', 2);
+      poly(c, [82, 33, 98, 17, 87, 19, 77, 26], slate, '#201f2d', 2);
+      poly(c, [53, 29, 64, 24, 75, 29, 64, 33], '#191724', '#201f2d', 1.5);
+      c.strokeStyle = glowMain;
+      c.lineWidth = 2.6;
+      c.beginPath();
+      c.moveTo(56, 29);
+      c.lineTo(64, 27.5);
+      c.lineTo(72, 29);
+      c.stroke();
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.arc(64, 28.5, 2.2, 0, Math.PI * 2);
+      c.fill();
+
+      // Bottom pendulum spire
+      poly(c, [51, 88, 64, 93, 77, 88, 69, 108, 64, 118, 59, 108], bronzeDark, '#201f2d', 2);
+      poly(c, [57, 90, 64, 94, 71, 90, 64, 110], bronzeMid, '#201f2d', 1.4);
+      c.strokeStyle = glowSoft;
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(64, 96);
+      c.lineTo(64, 111);
+      c.stroke();
+
+      if (enraged) {
+        c.strokeStyle = '#ff6b4a';
+        c.lineWidth = 2.2;
+        c.beginPath();
+        c.moveTo(57, 18);
+        c.lineTo(62, 26);
+        c.lineTo(59, 36);
+        c.moveTo(73, 21);
+        c.lineTo(68, 30);
+        c.stroke();
+      }
+    });
+
+    // Floating octahedral prism core
+    make(`astro-core${suf}`, 64, 64, (c) => {
+      const g = c.createRadialGradient(32, 32, 2, 32, 32, 30);
+      g.addColorStop(0, enraged ? '#fff6cf' : '#e5fff6');
+      g.addColorStop(0.42, enraged ? '#ff744d99' : '#3ee6b388');
+      g.addColorStop(1, enraged ? '#ff462600' : '#25b89000');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 64, 64);
+
+      poly(c, [32, 10, 46, 26, 46, 38, 32, 54, 18, 38, 18, 26], enraged ? '#ff6447' : '#27c496', '#201f2d', 2);
+      poly(c, [32, 13, 41, 28, 32, 49, 23, 28], enraged ? '#ffb366' : '#7ef7cf', '#201f2d', 1.2);
+      poly(c, [32, 15, 36, 28, 30, 38, 26, 27], enraged ? '#fff3cc' : '#e8fff7', '#201f2d', 0);
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(25, 22);
+      c.lineTo(31, 17);
+      c.stroke();
+    });
+
+    // Orbital prism needle
+    make(`astro-needle${suf}`, 48, 48, (c) => {
+      c.save();
+      c.translate(24, 24);
+      poly(c, [0, -21, 9, -4, 6, 13, 0, 20, -6, 13, -9, -4], slate, '#201f2d', 2);
+      poly(c, [0, -18, 6, -4, 0, 14, -6, -4], bronzeLight, '#201f2d', 1.4);
+      poly(c, [0, -11, 3.5, -2, 0, 8, -3.5, -2], glowMain, '#201f2d', 1);
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.arc(0, -5, 1.4, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    });
+
+    // Breakable Prism Anchor Pylon (deployed in Prism Matrix)
+    make(`astro-anchor${suf}`, 64, 64, (c) => {
+      const g = c.createRadialGradient(32, 32, 4, 32, 32, 30);
+      g.addColorStop(0, enraged ? '#ffbf8788' : '#7ef7cf88');
+      g.addColorStop(0.55, enraged ? '#ff5e4744' : '#2cc99b44');
+      g.addColorStop(1, '#00000000');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 64, 64);
+
+      // Base ring
+      c.strokeStyle = glowMain;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(32, 46, 18, 8, 0, 0, Math.PI * 2);
+      c.stroke();
+      // Faceted bronze socket & glowing prism crystal
+      poly(c, [18, 44, 24, 34, 40, 34, 46, 44, 38, 52, 26, 52], bronzeMid, '#201f2d', 2);
+      poly(c, [32, 8, 44, 26, 39, 44, 25, 44, 20, 26], enraged ? '#ff6447' : '#2cc99b', '#201f2d', 2);
+      poly(c, [32, 12, 39, 27, 32, 41, 25, 27], enraged ? '#ffb36b' : '#8affd9', '#201f2d', 1.2);
+      poly(c, [32, 15, 35, 26, 30, 34, 28, 25], '#ffffff', '#201f2d', 0);
+    });
+
+    // Composite full artwork & portrait shared with Boss HUD and Bestiary
+    make(enraged ? 'enemy-astrolabe-enraged-detail' : 'enemy-astrolabe-detail', 192, 192, (c) => {
+      const draw = (key: string, x: number, y: number, angle = 0, ox = 0.5, oy = 0.5) => {
+        const s = scene.textures.get(key).getSourceImage() as HTMLCanvasElement;
+        c.save();
+        c.translate(x, y);
+        c.rotate(angle);
+        c.drawImage(s, -s.width * ox, -s.height * oy);
+        c.restore();
+      };
+      const gap = enraged ? 6 : 0;
+      draw(`astro-outer-top${suf}`, 96, 96 - gap, 0, 0.5, 1);
+      draw(`astro-outer-bottom${suf}`, 96, 96 + gap, 0, 0.5, 0);
+      draw(`astro-inner${suf}`, 96, 96);
+      draw(`astro-torso${suf}`, 96, 96);
+      draw(`astro-core${suf}`, 96, 96);
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        draw(`astro-needle${suf}`, 96 + Math.cos(a) * 68, 96 + Math.sin(a) * 68, a + Math.PI / 2);
+      }
+    });
+  }
+
+  // Ring Tide annulus textures (inner safe ratio ~ 170 / 420 ≈ 0.405)
+  for (const impact of [false, true]) {
+    make(impact ? 'astro-annulus-impact' : 'astro-annulus-warning', 256, 256, (c) => {
+      const cx = 128, cy = 128, rOut = 124, rIn = 51;
+      const g = c.createRadialGradient(cx, cy, rIn, cx, cy, rOut);
+      if (impact) {
+        g.addColorStop(0, '#ff8e66cc');
+        g.addColorStop(0.55, '#ff5f4799');
+        g.addColorStop(1, '#ffd9a8bb');
+      } else {
+        g.addColorStop(0, '#ff6f5c44');
+        g.addColorStop(0.6, '#e84a4a24');
+        g.addColorStop(1, '#ff7d6658');
+      }
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(cx, cy, rOut, 0, Math.PI * 2);
+      c.arc(cx, cy, rIn, 0, Math.PI * 2, true);
+      c.fill('evenodd');
+
+      // Outer crimson rune ring
+      c.strokeStyle = impact ? '#fff0c8' : '#ff937d';
+      c.lineWidth = impact ? 4 : 2.5;
+      c.beginPath();
+      c.arc(cx, cy, rOut - 1, 0, Math.PI * 2);
+      c.stroke();
+
+      // Inner safe boundary rim (clearly distinct so players read the safe pocket!)
+      c.strokeStyle = impact ? '#ffe2a8' : '#7ef7cf';
+      c.lineWidth = impact ? 3 : 2.5;
+      c.setLineDash(impact ? [] : [8, 6]);
+      c.beginPath();
+      c.arc(cx, cy, rIn, 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
+
+      // Degree ticks across annulus
+      c.strokeStyle = impact ? '#fff2cfcc' : '#ffad9680';
+      c.lineWidth = 1.5;
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8;
+        const r1 = i % 2 === 0 ? rIn + 8 : rOut - 16;
+        c.beginPath();
+        c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        c.lineTo(cx + Math.cos(a) * (rOut - 4), cy + Math.sin(a) * (rOut - 4));
+        c.stroke();
+      }
+    });
+  }
+
+  // Orbital Sweep & Prism Refraction beam textures
+  for (const active of [false, true]) {
+    make(active ? 'astro-beam-active' : 'astro-beam-warning', 256, 48, (c) => {
+      if (active) {
+        const g = c.createLinearGradient(0, 0, 0, 48);
+        g.addColorStop(0, '#ff684d00');
+        g.addColorStop(0.22, '#ff6c52aa');
+        g.addColorStop(0.5, '#fff6d6ff');
+        g.addColorStop(0.78, '#ff6c52aa');
+        g.addColorStop(1, '#ff684d00');
+        c.fillStyle = g;
+        c.fillRect(0, 0, 256, 48);
+        c.strokeStyle = '#fff5d1';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(0, 24);
+        c.lineTo(256, 24);
+        c.stroke();
+        c.strokeStyle = '#ff9d78';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(0, 8);
+        c.lineTo(256, 8);
+        c.moveTo(0, 40);
+        c.lineTo(256, 40);
+        c.stroke();
+      } else {
+        c.fillStyle = '#ff725c24';
+        c.fillRect(0, 8, 256, 32);
+        c.strokeStyle = '#ff9f85';
+        c.lineWidth = 2;
+        c.setLineDash([10, 7]);
+        c.beginPath();
+        c.moveTo(0, 24);
+        c.lineTo(256, 24);
+        c.stroke();
+        c.setLineDash([]);
+        c.strokeStyle = '#ff8b74aa';
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.moveTo(0, 9);
+        c.lineTo(256, 9);
+        c.moveTo(0, 39);
+        c.lineTo(256, 39);
+        c.stroke();
+      }
+    });
+  }
+
+  // Curved sweep direction arrow indicator (shows CW / CCW cleanly during sweep warning)
+  make('astro-turn-cue', 48, 48, (c) => {
+    c.strokeStyle = '#ffcf8f';
+    c.lineWidth = 3.2;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(24, 24, 15, -Math.PI * 0.72, Math.PI * 0.35);
+    c.stroke();
+    // Arrowhead at +0.35 * PI
+    const ax = 24 + Math.cos(Math.PI * 0.35) * 15;
+    const ay = 24 + Math.sin(Math.PI * 0.35) * 15;
+    poly(c, [ax + 4, ay - 6, ax - 7, ay + 4, ax + 6, ay + 6], '#ffe4a8', '#201f2d', 1.5);
+  });
+}

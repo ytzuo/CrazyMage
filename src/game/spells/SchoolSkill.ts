@@ -67,6 +67,8 @@ export class SchoolSkill {
           const hit=segmentCircleHit(previousX,previousY,nx,ny,enemy.view.x,enemy.view.y,enemy.spec.radius+12);
           if(hit!==null&&hit<=first){first=hit;touched=true;}
         }
+        const anchorHit=release.enemies.earliestAnchorSegment(previousX,previousY,nx,ny,12);
+        if(anchorHit!==null&&anchorHit<=first){first=anchorHit;touched=true;}
         if(touched){nx=previousX+(nx-previousX)*first;ny=previousY+(ny-previousY)*first;}
         release.view.setPosition(nx,ny);
         if(touched||t===1){
@@ -128,6 +130,13 @@ export class SchoolSkill {
           this.onLightningHit?.(enemy,enemies,burstHits,'spell');
       }
       if(enemies.waves.cleared!==cleared)return;
+    }
+    if(enemies.anchorCount){
+      if(school==='fire')enemies.damageAnchorsCircle(tx,ty,spec.radius,spec.damage);
+      else if(school==='lightning'){
+        const hits=enemies.damageAnchorsSegment(x,y,tx,ty,spec.width/2,spec.damage);
+        for(const h of hits)enemies.effects.spellHit(h.x,h.y,'lightning',direction);
+      }
     }
   }
   configure(spec:SkillSpec):void {

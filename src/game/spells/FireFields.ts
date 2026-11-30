@@ -35,6 +35,7 @@ export class FireFields {
       if(damage>0)enemies.hit(enemy,damage,{x:0,y:0},'spell',null,true);
       if(enemies.waves.cleared!==cleared)return true;
     }
+    if(enemies.anchorCount)for(const field of activeFields)enemies.damageAnchorsCircle(field.x,field.y,field.spec.radius,field.spec.damage);
     return false;
   }
   reset():void{for(const field of this.fields)field.view.destroy();this.fields=[];this.wait=300;}

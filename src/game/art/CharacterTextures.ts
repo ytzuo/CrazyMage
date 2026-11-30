@@ -1,3 +1,4 @@
+import { prepareAstrolabeTextures } from './AstrolabeTextures';
 import { prepareWeaverTextures } from './WeaverTextures';
 import { prepareGuardianTextures } from './GuardianTextures';
 import { paintEnemyDetails, paintVariantDetails } from './EnemyModelDetails';
@@ -126,6 +127,7 @@ export const enemyArtScale = (kind: EnemyKind, radius: number): number => radius
 export function prepareEnemyTextures(scene: Phaser.Scene): void {
   prepareSpecialEnemyTextures(scene);
   prepareWeaverTextures(scene);
+  prepareAstrolabeTextures(scene);
   for (const kind of ['chaser','swift','ranged','brute'] as EnemyKind[]) {
     texture(scene, enemyTexture(kind), 128, 128, g => {
       if(kind==='chaser') {

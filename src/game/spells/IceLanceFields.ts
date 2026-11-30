@@ -32,6 +32,7 @@ export class IceLanceFields {
       if(strongest&&enemies.hit(enemy,strongest.spec.ground!.damage,{x:0,y:0},'spell',null,true))enemies.slow(enemy,strongest.spec.slow,500);
       if(enemies.waves.cleared!==cleared){this.reset();return true;}
     }
+    if(enemies.anchorCount)for(const field of this.fields)enemies.damageAnchorsCircle(field.x,field.y,field.spec.ground!.radius,field.spec.ground!.damage);
     return false;
   }
   reset():void{for(const field of this.fields)for(const view of field.views)view.destroy();this.fields.length=0;this.wait=300;}

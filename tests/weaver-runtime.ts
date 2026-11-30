@@ -98,7 +98,7 @@ function checks():void {
       const startLines=()=>{const e=begin();tick(800);tick(800);tick(5000);return e;};
       const startOrbs=()=>{const e=startLines();tick(1000);tick(1400);tick(5000);return e;};
       try {
-        check([5,10,15,20,25,30].map(bossKind).join(',')==='boss,weaver,boss,weaver,boss,weaver'&&bossKind(11)===null,'boss schedule');
+        check([5,10,15,20,25,30].map(bossKind).join(',')==='boss,weaver,astrolabe,boss,weaver,astrolabe'&&bossKind(11)===null,'boss schedule');
         check(isBoss('weaver')&&isBoss('boss')&&!isBoss('priest'),'shared boss identity');
         check(enemySpec('weaver',10).health/ enemySpec('boss',10).health>.749&&enemySpec('weaver',10).health/ enemySpec('boss',10).health<.751,'75% guardian health');
         let e=fresh();tick(1799);check(state(e).phase==='idle','initial rest shortened');e.cooldown=0;tick(1);
@@ -156,10 +156,12 @@ function checks():void {
         for(const wave of [5,10,15,20]) {
           system.reset();player.reset();system.waveClock.wave=wave;system.waveClock.scheduleNext(1e9);clears.length=kills.length=0;
           (system as unknown as {spawnWave(p:Player,wave:number):void}).spawnWave(player,wave);
-          const bosses=system.enemies.filter(e=>isBoss(e.spec.kind));check(bosses.length===1&&bosses[0].spec.kind===bossKind(wave),'actual spawn wave differs');
+          const bosses=system.enemies.filter(e=>isBoss(e.spec.kind));
+          const expectedBosses=wave===20?2:1;
+          check(bosses.length===expectedBosses&&(wave===20?bosses[0].spec.kind!==bosses[1].spec.kind:bosses[0].spec.kind===bossKind(wave)),'actual spawn wave differs');
           // Kill the registered wave, including deferred normal batches.
           for(let batch=0;batch<20&&clears.length===0;batch++){for(const enemy of [...system.enemies]){enemy.spawning=0;system.hit(enemy,1e9,{x:0,y:0});}tick(1);}
-          check(clears.length===1&&clears[0].wave===wave&&clears[0].boss&&kills.filter(Boolean).length===1,'actual boss wave reward');
+          check(clears.length===1&&clears[0].wave===wave&&clears[0].boss&&kills.filter(Boolean).length===expectedBosses,'actual boss wave reward');
         }
         reports.push('real wave 5/10/15/20 spawn and deferred wave clear produce one boss kill and boss upgrade flag');
         system.reset();player.reset();const baseline=this.children.list.length,textureCount=Object.keys(this.textures.list).length;

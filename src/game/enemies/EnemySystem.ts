@@ -17,7 +17,7 @@ import { BossCombat } from './BossCombat';
 import { WaveClock } from './WaveClock';
 import { WaveTracker } from './WaveTracker';
 import { enemyCapacity, waveDifficulty } from './difficulty';
-import { bossKind, isBoss, enemyKind, enemySpec, type EnemyKind, type EnemySpec } from './roster';
+import { bossKinds, bossSlots, isBoss, enemyKind, enemySpec, type EnemyKind, type EnemySpec } from './roster';
 import { VARIANTS, rollVariant, fragmentSpec, type EnemyVariant } from './variants';
 import { prepareIcePrisonTexture, prepareFireTextures } from '../art/SpellTextures';
 import { segmentCircleHit } from '../combat/collision';
@@ -94,9 +94,26 @@ export class EnemySystem {
 
   find(id: number): Enemy | undefined { return this.enemyById.get(id); }
   has(enemy: Enemy): boolean { return this.enemyById.get(enemy.id) === enemy; }
+  get anchorCount(): number { return this.bosses.astrolabes.anchorCount; }
+  fillAnchorTargets(out: { id: number; x: number; y: number }[], pool: { id: number; x: number; y: number }[], startIndex: number): number {
+    return this.bosses.astrolabes.fillAnchorTargets(out, pool, startIndex);
+  }
+  hitAnchor(id: number, damage: number): { id: number; x: number; y: number; shattered: boolean } | null {
+    return this.bosses.astrolabes.hitAnchor(id, damage, this.effects);
+  }
+  damageAnchorsSegment(x1: number, y1: number, x2: number, y2: number, radius: number, damage: number, hitIds?: Set<number>) {
+    return this.bosses.astrolabes.damageAnchorsSegment(x1, y1, x2, y2, radius, damage, hitIds, this.effects);
+  }
+  damageAnchorsCircle(cx: number, cy: number, radius: number, damage: number, fanAim?: Direction, cosHalfAngle?: number): number {
+    return this.bosses.astrolabes.damageAnchorsCircle(cx, cy, radius, damage, this.effects, fanAim, cosHalfAngle);
+  }
+  earliestAnchorSegment(x1: number, y1: number, x2: number, y2: number, radius: number): number | null {
+    return this.bosses.astrolabes.earliestAnchorSegment(x1, y1, x2, y2, radius);
+  }
 
   private spawn(player: Player, wave: number, kind: EnemyKind): boolean {
-    if (this.enemies.length >= this.capacity - Number(!isBoss(kind))) return false;
+    const reserve = isBoss(kind) ? 0 : Math.max(1, bossSlots(this.waveClock.wave + 1));
+    if (this.enemies.length >= this.capacity - reserve) return false;
     // A capped special slot becomes a chaser, retaining the registered wave size.
     if ((kind === 'bomber' || kind === 'priest') && this.enemies.filter(enemy => enemy.spec.kind === kind).length >= SPECIAL_ENEMIES[kind].maximum) kind = 'chaser';
     const spec = enemySpec(kind, wave, this.mode);
@@ -170,12 +187,15 @@ export class EnemySystem {
   }
 
   private spawnWave(player: Player, wave = this.waveClock.wave): void {
-    const kind = bossKind(wave);
-    const boss = kind !== null && this.spawn(player, wave, kind);
-    if(boss) { this.bossWaves.add(wave); audioFor(this.scene)?.play('boss_arrival',{priority:3,volume:0.6}); }
+    const kinds = bossKinds(wave, this.random);
+    let spawnedBosses = 0;
+    for (const kind of kinds) {
+      if (this.spawn(player, wave, kind)) spawnedBosses++;
+    }
+    if (spawnedBosses > 0) { this.bossWaves.add(wave); audioFor(this.scene)?.play('boss_arrival',{priority:3,volume:0.6}); }
     const count = waveDifficulty(wave,this.mode).count;
     // Register the whole wave before replenishing; its final reserved spawn must also die.
-    this.waves.register(wave, count + Number(boss));
+    this.waves.register(wave, count + spawnedBosses);
     this.pendingSpawns = {wave,index:0,remaining:count};
     this.replenish(player);
   }
@@ -183,8 +203,9 @@ export class EnemySystem {
   private replenish(player: Player): void {
     const pending=this.pendingSpawns;
     if(!pending) return;
+    const reserve = Math.max(1, bossSlots(this.waveClock.wave + 1));
     let budget = 8;
-    while(pending.remaining > 0 && this.enemies.length < this.capacity-1 && budget-- > 0) {
+    while(pending.remaining > 0 && this.enemies.length < this.capacity - reserve && budget-- > 0) {
       if(!this.spawn(player,pending.wave,enemyKind(pending.wave,pending.index))) break;
       pending.index++; pending.remaining--;
     }
@@ -201,7 +222,8 @@ export class EnemySystem {
     this.special.update(delta, player, this);
     if (this.clearedDuringUpdate || player.health.dead) return;
     this.replenish(player);
-    const canAdvance = !this.pendingSpawns && this.enemies.length < enemyCapacity(this.waveClock.wave+1)-1 && (this.mode==='endless' || this.waveClock.wave<RACE_WAVES);
+    const nextReserve = Math.max(1, bossSlots(this.waveClock.wave + 1));
+    const canAdvance = !this.pendingSpawns && this.enemies.length <= enemyCapacity(this.waveClock.wave+1) - nextReserve && (this.mode==='endless' || this.waveClock.wave<RACE_WAVES);
     // One advance per update prevents a large delta from replacing a pending batch.
     const waves = this.waveClock.update(delta, canAdvance);
     for (let i = 0; i < waves; i++) this.spawnWave(player, this.waveClock.wave - waves + i + 1);
@@ -509,7 +531,7 @@ export class EnemySystem {
     if (source) { this.kills++; this.onKill(source, isBoss(enemy.spec.kind)); }
     this.special.onDeath(enemy, source);
     this.bosses.remove(enemy.id); this.areaAttacks.cancel(enemy.id);
-    const color = enemy.variant === 'splitter' ? 0x76dac6 : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79 }[enemy.spec.kind];
+    const color = enemy.variant === 'splitter' ? 0x76dac6 : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79 }[enemy.spec.kind];
     this.effects.death(enemy.view.x, enemy.view.y, color, enemy.spec.radius);
     const x = enemy.view.x, y = enemy.view.y;
     enemy.view.destroy();

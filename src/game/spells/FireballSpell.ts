@@ -103,7 +103,10 @@ export class FireballSpell {
           return settled;
         });
         this.nearby.length = 0;
-        if (exploded) this.impact(impactX, impactY, spec.explosion!.radius);
+        if (exploded) {
+          this.impact(impactX, impactY, spec.explosion!.radius);
+          if (enemies.anchorCount) enemies.damageAnchorsCircle(impactX, impactY, spec.explosion!.radius, spec.damage * spec.explosion!.multiplier);
+        }
         if(enemies.waves.cleared!==cleared) {
           if(projectile.returning&&projectile.context.directTargets.size>=spec.maxTargets){
             projectile.view.destroy();this.projectiles.splice(i,1);
@@ -113,6 +116,18 @@ export class FireballSpell {
         if (projectile.context.directTargets.size >= spec.maxTargets) { projectile.view.setPosition(impactX, impactY); break; }
       }
       this.hits.length = 0;
+      if (enemies.anchorCount && projectile.context.directTargets.size < spec.maxTargets) {
+        const anchorHits = enemies.damageAnchorsSegment(previousX, previousY, x, y, FIREBALL.radius, spec.damage, projectile.context.directTargets);
+        for (const h of anchorHits) {
+          enemies.effects.spellHit(h.x, h.y, 'fire', projectile.direction);
+          if (spec.explosion && !projectile.context.explosionTriggered) {
+            projectile.context.explosionTriggered = true;
+            this.impact(h.x, h.y, spec.explosion.radius);
+            enemies.damageAnchorsCircle(h.x, h.y, spec.explosion.radius, spec.damage * spec.explosion.multiplier);
+          }
+          if (projectile.context.directTargets.size >= spec.maxTargets) { projectile.view.setPosition(h.x, h.y); break; }
+        }
+      }
       const finished=projectile.context.directTargets.size>=spec.maxTargets || fraction<1 || projectile.age>=lifetime;
       if(!projectile.returning && finished && spec.rebound) {
         // The return leg inherits piercing, with its own hit set and no derived spell effects.

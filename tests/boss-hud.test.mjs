@@ -31,18 +31,29 @@ test('selectBossHud switches title and enraged state at 50% HP for Guardian and 
   const enragedWeaver = createBossHudSnapshot(10, 'weaver', 200, 675, 1);
   assert.equal(enragedWeaver.name, BOSS_TITLES.weaver.enraged);
   assert.equal(enragedWeaver.enraged, true);
+
+  const healthyAstrolabe = createBossHudSnapshot(15, 'astrolabe', 600, 780, 1);
+  assert.equal(healthyAstrolabe.name, BOSS_TITLES.astrolabe.normal);
+  assert.equal(healthyAstrolabe.enraged, false);
+
+  const enragedAstrolabe = createBossHudSnapshot(15, 'astrolabe', 390, 780, 1);
+  assert.equal(enragedAstrolabe.name, BOSS_TITLES.astrolabe.enraged);
+  assert.equal(enragedAstrolabe.enraged, true);
 });
 
 test('selectBossHud keeps earliest live Boss stable when multiple Bosses coexist and tracks count', () => {
   const hud = selectBossHud([
     { id: 20, kind: 'weaver', current: 300, maximum: 1000, dead: false },
+    { id: 15, kind: 'astrolabe', current: 500, maximum: 780, dead: false },
     { id: 8, kind: 'boss', current: 800, maximum: 1200, dead: false },
     { id: 3, kind: 'chaser', current: 40, maximum: 40, dead: false },
   ]);
   assert.ok(hud);
   assert.equal(hud.id, 8);
   assert.equal(hud.kind, 'boss');
-  assert.equal(hud.count, 2);
+  assert.equal(hud.count, 3);
   assert.equal(BOSS_PORTRAIT_KEYS.boss.normal, 'enemy-boss-detail');
   assert.equal(BOSS_PORTRAIT_KEYS.weaver.enraged, 'enemy-weaver-enraged-detail');
+  assert.equal(BOSS_PORTRAIT_KEYS.astrolabe.normal, 'enemy-astrolabe-detail');
+  assert.equal(BOSS_PORTRAIT_KEYS.astrolabe.enraged, 'enemy-astrolabe-enraged-detail');
 });

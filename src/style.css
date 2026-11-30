@@ -591,6 +591,12 @@ button:disabled { opacity: 0.45; cursor: default; }
   --boss-fill-start: #7f57d4;
   --boss-fill-end: #d5b4ff;
 }
+.boss-hud[data-boss-kind="astrolabe"] {
+  --boss-accent: #53f0c0;
+  --boss-glow: #2cc99b38;
+  --boss-fill-start: #239b78;
+  --boss-fill-end: #7ef7cf;
+}
 .boss-hud.enraged {
   --boss-accent: #ff7e66;
   --boss-glow: #ff563842;
@@ -602,6 +608,12 @@ button:disabled { opacity: 0.45; cursor: default; }
   --boss-glow: #d455ff42;
   --boss-fill-start: #a63fd1;
   --boss-fill-end: #f6b3ff;
+}
+.boss-hud[data-boss-kind="astrolabe"].enraged {
+  --boss-accent: #ff8c61;
+  --boss-glow: #ff623d42;
+  --boss-fill-start: #d14536;
+  --boss-fill-end: #ffbe78;
 }
 .boss-portrait {
   position: relative;

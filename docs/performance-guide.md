@@ -354,4 +354,12 @@ BossCombat/WeaverCombat 按活动时间推进，冻结取消招式；死亡、�
 
 ## Boss 专属血条与小头像
 
-Boss HUD 复用场景初始化已缓存的四张 Boss 纹理（`enemy-boss-detail`、`enemy-boss-enraged-detail`、`enemy-weaver-detail`、`enemy-weaver-enraged-detail`），由 `ArenaScene.bossArtwork()` 首次按需导出一次 base64 地址并缓存，不新增纹理或逐帧绘图。`ArenaScene.publish()` 在既有每 80 ms 敌人位置遍历中同步筛出主 Boss，无 Boss 时返回 `null`（零分配）；`main.ts` 按变化键差异更新血条、数值和头像，仅用 `scaleX` 缩放血条，无网页定时器或循环动画，`pointer-events: none` 不拦截输入，Boss 死亡、结算与重开立即隐藏。
+Boss HUD 复用场景初始化已缓存的六张 Boss 纹理（守卫、织主、星轨仪枢各普通与半血两张），由 `ArenaScene.bossArtwork()` 首次按需导出一次 base64 地址并缓存，不新增纹理或逐帧绘图。`ArenaScene.publish()` 在既有每 80 ms 敌人位置遍历中同步筛出主 Boss，无 Boss 时返回 `null`（零分配）；`main.ts` 按变化键差异更新血条、数值和头像，仅用 `scaleX` 缩放血条，无网页定时器或循环动画，`pointer-events: none` 不拦截输入，Boss 死亡、结算与重开立即隐藏。
+
+## 星轨仪枢与可击碎棱镜锚点（2026-11-29）
+
+- 新增 21 个初始化缓存纹理键（外环上下半片、内律环、中枢冠座、棱晶核、星针、锚点普通/半血各一套，完整普通/半血肖像，圆环预警/爆发，射线预警/生效，转向标），共 `371,968` 源像素，初始化生成一次、重开复用；每只仪枢新增 8 张子部件 `Image`，随父容器销毁。
+- `AstrolabeCombat` 全局最多 6 套并发招式，招式互斥，开招预留、满额等待不排队；可击碎棱镜锚点独立于 72 敌人容量与波次账本，全局硬上限 24 枚（每锚点 1 晶柱 + 2 血条矩形 + 1 射线 `Image`），单套招式最长约 `3.95 s`（含 `300 ms` 淡出）。
+- 无在场锚点时，所有法术/技能/地面的锚点碰撞检查均为 `if (enemies.anchorCount)` $O(1)$ 空返回；逐帧仅调整既有图片变换与透明度，无逐帧绘图、网页定时器、`Tween` 或 DOM 更新。冻结、死亡、清场、重开与场景关闭统一回收状态与锚点。
+- 第 20 波双 Boss：`bossSlots(20) === 2`，第 19 波补怪与第 20 波推波检查均按 `bossSlots(wave + 1)` 预留 2 个名额，保证 72 总容量内两只不同 Boss 均可正常生成；各 Boss 控制器预算互相独立（守卫 24 区域、织主 6 套、仪枢 6 套 / 24 锚点），不突破既有对象上限。
+- 验证范围：Node 单元测试（`tests/astrolabe.test.mjs`、`tests/boss-hud.test.mjs`、`tests/modes-and-skills.test.mjs`）、TypeScript 类型检查与生产构建；完整浏览器 6–8 分钟对局与手机真机帧率尚未实测。开发检查入口见 [星轨仪枢运行页](../tests/astrolabe-runtime.html)。

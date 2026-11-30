@@ -42,7 +42,7 @@ export class IceSpell {
     if(!this.lances.length)return;
     for(let i=this.lances.length-1;i>=0;i--){
       const lance=this.lances[i];let step=delta;
-      for(const id of lance.hits)if(!enemies.find(id))lance.hits.delete(id);
+      for(const id of lance.hits)if(id>=0&&!enemies.find(id))lance.hits.delete(id);
       if(lance.delay>0){
         lance.delay-=delta;if(lance.delay>0)continue;
         step=-lance.delay;lance.delay=0;
@@ -77,6 +77,10 @@ export class IceSpell {
         if(enemies.waves.cleared!==this.cleared){this.hits.length=0;this.clearObjects();this.cleared=enemies.waves.cleared;return;}
       }
       this.hits.length=0;
+      if(enemies.anchorCount){
+        const anchorHits=enemies.damageAnchorsSegment(px,py,x,y,hitRadius,lance.spec.damage,lance.hits);
+        for(let j=0;j<anchorHits.length;j++)enemies.effects.spellHit(anchorHits[j].x,anchorHits[j].y,'ice',lance.aim);
+      }
       lance.distance+=travel;lance.view.setPosition(x,y);
       if(lance.distance>=lance.reach){
         this.fields.add(x,y,lance.spec);lance.view.destroy();this.lances.splice(i,1);

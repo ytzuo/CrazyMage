@@ -86,6 +86,7 @@ export class UltimateSpell {
       }
       if(enemies.waves.cleared!==cleared){this.sequence=null;return;}
     }
+    if(spec.school==='lightning'&&enemies.anchorCount)enemies.damageAnchorsCircle(x,y,spec.radius,spec.damage);
     if(spec.school==='fire'){
       const heading=Math.atan2(seq.aim.y,seq.aim.x);
       for(let i=0;i<11;i++){
@@ -120,6 +121,7 @@ export class UltimateSpell {
         }
         if(seq.enemies.waves.cleared!==cleared){this.sequence=null;return;}
       }
+      if(seq.enemies.anchorCount)seq.enemies.damageAnchorsCircle(seq.x,seq.y,Math.min(seq.spec.radius,front+55),seq.spec.damage,seq.aim);
       if(!seq.enemies.enemies.length){this.sequence=null;return;}
     }
   }

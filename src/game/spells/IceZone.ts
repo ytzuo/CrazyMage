@@ -53,6 +53,7 @@ export class IceZone {
         this.enemies.slow(enemy,0.65,this.spec.interval+200);
       if(this.enemies.waves.cleared!==this.cleared){this.reset();return false;}
     }
+    if(this.enemies.anchorCount)this.enemies.damageAnchorsCircle(this.x,this.y,this.spec.radius,damage,this.spec.fan?this.aim:undefined);
     return true;
   }
   reset():void{for(const view of this.views)view.destroy();this.views.length=0;}

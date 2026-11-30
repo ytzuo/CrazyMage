@@ -1,0 +1,148 @@
+import type Phaser from 'phaser';
+import type { Enemy } from './EnemySystem';
+import type { AstrolabeMove } from './AstrolabeRules';
+
+export interface AstrolabePose {
+  move: AstrolabeMove | null;
+  charge: number;
+  sweeping: boolean;
+  sweepAngle: number;
+  venting: boolean;
+  enraged: boolean;
+}
+
+/** Eight child images (two outer ring halves, inner gyro ring, prism core, four orbital needles).
+ * Torso reuses enemy.body; all parts are owned by enemy.view and synced with hit/ice tints.
+ */
+export class AstrolabeRig {
+  readonly parts: Phaser.GameObjects.Image[] = [];
+  private time = 0;
+  private enraged = false;
+  private tinted = false;
+  private fill = false;
+  private tint = 0xffffff;
+
+  constructor(scene: Phaser.Scene, private enemy: Enemy) {
+    // Order: [0] outerTop, [1] outerBottom, [2] innerRing, [3] core, [4..7] needles
+    const outerTop = scene.add.image(0, 0, 'astro-outer-top').setOrigin(0.5, 1);
+    const outerBottom = scene.add.image(0, 0, 'astro-outer-bottom').setOrigin(0.5, 0);
+    const innerRing = scene.add.image(0, 0, 'astro-inner');
+    const core = scene.add.image(0, 0, 'astro-core');
+    const needles = [0, 1, 2, 3].map(() => scene.add.image(0, 0, 'astro-needle'));
+    this.parts.push(outerTop, outerBottom, innerRing, core, ...needles);
+    const bodyIndex = enemy.view.getIndex(enemy.body);
+    // Rings sit behind torso; core and needles sit above torso.
+    enemy.view.addAt([outerTop, outerBottom, innerRing], bodyIndex);
+    enemy.view.addAt([core, ...needles], enemy.view.getIndex(enemy.body) + 1);
+  }
+
+  advance(delta: number): void {
+    this.time = (this.time + delta) % 60000;
+  }
+
+  pose(state: AstrolabePose): void {
+    const e = this.enemy;
+    const scale = e.spec.radius / 64;
+    const t = this.time / 1000;
+    const bob = Math.sin(t * 2.4) * 3.5;
+
+    if (this.enraged !== state.enraged || !e.body.texture.key.startsWith('astro-torso')) {
+      this.enraged = state.enraged;
+      const suf = state.enraged ? '-enraged' : '';
+      e.body.setTexture(`astro-torso${suf}`);
+      this.parts[0].setTexture(`astro-outer-top${suf}`);
+      this.parts[1].setTexture(`astro-outer-bottom${suf}`);
+      this.parts[2].setTexture(`astro-inner${suf}`);
+      this.parts[3].setTexture(`astro-core${suf}`);
+      for (let i = 4; i < 8; i++) this.parts[i].setTexture(`astro-needle${suf}`);
+    }
+
+    let outerRot = t * (state.enraged ? 0.55 : 0.35);
+    let innerRot = -t * (state.enraged ? 1.15 : 0.72);
+    let splitGap = state.enraged ? 5.5 + Math.sin(t * 5) * 1.5 : 0;
+    let needleDist = 66;
+    let coreScale = 1 + Math.sin(t * 5.2) * 0.06;
+    let needleRotOffset = 0;
+
+    if (state.venting) {
+      splitGap += 10;
+      needleDist = 78;
+      outerRot = Math.sin(t * 0.8) * 0.12;
+      innerRot = -Math.sin(t * 0.8) * 0.2;
+      coreScale = 0.92 + Math.sin(t * 3) * 0.04;
+    } else if (state.move === 'ring') {
+      splitGap += 4 + state.charge * 8;
+      needleDist = 56 + state.charge * 20;
+      coreScale = 1.04 + state.charge * 0.16;
+    } else if (state.move === 'sweep') {
+      outerRot = state.sweepAngle;
+      innerRot = state.sweeping ? state.sweepAngle : -t * 1.1;
+      needleDist = 74;
+      needleRotOffset = Math.PI / 2;
+      coreScale = 1.05 + (state.sweeping ? 0.1 : state.charge * 0.12);
+    } else if (state.move === 'prism') {
+      needleDist = 68 + state.charge * 16;
+      innerRot = -t * 1.45;
+      coreScale = 1.04 + state.charge * 0.14;
+    }
+
+    const cy = -8 + bob;
+    e.body.setPosition(0, cy).setScale(scale).setRotation(Math.sin(t * 1.5) * 0.025);
+
+    // Outer ring halves rotate around (0, cy) and separate radially along their local Y axis.
+    const sinR = Math.sin(outerRot), cosR = Math.cos(outerRot);
+    const gapPx = splitGap * scale;
+    this.parts[0]
+      .setPosition(sinR * gapPx, cy - cosR * gapPx)
+      .setScale(scale)
+      .setRotation(outerRot);
+    this.parts[1]
+      .setPosition(-sinR * gapPx, cy + cosR * gapPx)
+      .setScale(scale)
+      .setRotation(outerRot);
+
+    this.parts[2].setPosition(0, cy).setScale(scale).setRotation(innerRot);
+    this.parts[3]
+      .setPosition(0, cy)
+      .setScale(scale * coreScale)
+      .setRotation(Math.sin(t * 2.1) * 0.08)
+      .setAlpha(0.86 + Math.sin(t * 5.2) * 0.14);
+
+    const activeNeedles = state.move === 'sweep' ? (state.enraged ? 3 : 2) : 4;
+    for (let i = 0; i < 4; i++) {
+      const needle = this.parts[4 + i];
+      if (i >= activeNeedles) {
+        needle.setVisible(false);
+        continue;
+      }
+      const a = state.move === 'sweep'
+        ? state.sweepAngle + (i * Math.PI * 2) / activeNeedles
+        : (i * Math.PI) / 2 + Math.PI / 4 + t * (state.enraged ? 0.52 : 0.34);
+      needle
+        .setVisible(true)
+        .setPosition(Math.cos(a) * needleDist * scale, cy + Math.sin(a) * needleDist * scale)
+        .setScale(scale * 0.88)
+        .setRotation(a + Math.PI / 2 + needleRotOffset);
+    }
+
+    this.syncTint();
+  }
+
+  syncTint(): void {
+    const b = this.enemy.body;
+    if (this.tinted === b.isTinted && this.fill === b.tintFill && this.tint === b.tintTopLeft) return;
+    this.tinted = b.isTinted;
+    this.fill = b.tintFill;
+    this.tint = b.tintTopLeft;
+    for (const p of this.parts) {
+      if (b.tintFill) p.setTintFill(b.tintTopLeft);
+      else if (b.isTinted) p.setTint(b.tintTopLeft);
+      else p.clearTint();
+    }
+  }
+
+  destroy(): void {
+    for (const p of this.parts) p.destroy();
+    this.parts.length = 0;
+  }
+}

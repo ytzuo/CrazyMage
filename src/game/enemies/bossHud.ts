@@ -1,6 +1,6 @@
 import type { EnemyKind } from './roster.ts';
 
-export type BossKind = 'boss' | 'weaver';
+export type BossKind = 'boss' | 'weaver' | 'astrolabe';
 
 export interface BossHudCandidate {
   readonly id: number;
@@ -24,11 +24,13 @@ export interface BossHudSnapshot {
 export const BOSS_TITLES: Readonly<Record<BossKind, Readonly<{ normal: string; enraged: string }>>> = {
   boss: { normal: '魔核守卫', enraged: '破甲守卫' },
   weaver: { normal: '裂隙织主', enraged: '断界织主' },
+  astrolabe: { normal: '星轨仪枢', enraged: '蚀轨仪枢' },
 };
 
 export const BOSS_PORTRAIT_KEYS: Readonly<Record<BossKind, Readonly<{ normal: string; enraged: string }>>> = {
   boss: { normal: 'enemy-boss-detail', enraged: 'enemy-boss-enraged-detail' },
   weaver: { normal: 'enemy-weaver-detail', enraged: 'enemy-weaver-enraged-detail' },
+  astrolabe: { normal: 'enemy-astrolabe-detail', enraged: 'enemy-astrolabe-enraged-detail' },
 };
 
 export function createBossHudSnapshot(
@@ -60,7 +62,7 @@ export function selectBossHud(candidates: readonly BossHudCandidate[]): BossHudS
   let count = 0;
   for (let i = 0; i < candidates.length; i++) {
     const item = candidates[i];
-    if (item.dead || (item.kind !== 'boss' && item.kind !== 'weaver')) continue;
+    if (item.dead || (item.kind !== 'boss' && item.kind !== 'weaver' && item.kind !== 'astrolabe')) continue;
     count++;
     if (!primary || item.id < primary.id) primary = item;
   }

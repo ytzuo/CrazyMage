@@ -119,6 +119,7 @@ export class LightningSpell {
     this.remember(pulse,260,spec.radius*2);
     this.discharging++;
     try{
+      if(enemies.anchorCount)enemies.damageAnchorsCircle(x,y,spec.radius,spec.damage);
       for(let i=0;i<candidates.length;i++){
         const target=candidates[i];
         if(target.health.dead||burstHits.has(target.id))continue;
@@ -146,6 +147,7 @@ export class LightningSpell {
       else{slot.id=e.id;slot.x=e.view.x;slot.y=e.view.y;}
       this.chainCandidates[count++]=slot;
     }
+    if(enemies.anchorCount)count=enemies.fillAnchorTargets(this.chainCandidates,this.chainPool,count);
     this.chainCandidates.length=count;
     const targets=chainTargets(this.chainCandidates,x,y,aim,this.spec);
     this.chainCandidates.length=0;
@@ -154,7 +156,16 @@ export class LightningSpell {
     const visited=new Set(targets.map(target=>target.id)),burstHits=new Set<number>();
     let branches=0;
     for(let hop=0;hop<targets.length;hop++) {
-      const target=targets[hop],enemy=enemies.find(target.id);
+      const target=targets[hop];
+      if(target.id<0){
+        const dx=target.x-x,dy=target.y-y,d=Math.hypot(dx,dy)||1,damage=this.spec.damage*this.spec.falloff**hop;
+        if(enemies.hitAnchor(-target.id,damage)){
+          enemies.effects.spellHit(target.x,target.y,'lightning',{x:dx/d,y:dy/d});
+          this.arc(x,y,target.x,target.y);
+        }
+        x=target.x;y=target.y;continue;
+      }
+      const enemy=enemies.find(target.id);
       if(!enemy||enemy.health.dead)continue;
       const dx=target.x-x,dy=target.y-y,d=Math.hypot(dx,dy)||1,damage=this.spec.damage*this.spec.falloff**hop;
       const before=enemy.health.current+enemy.health.shield;
