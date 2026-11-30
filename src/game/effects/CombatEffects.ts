@@ -133,6 +133,12 @@ export class CombatEffects {
       this.add(x,y,i%2===0?color:0xfff4d6,i%2===0?14:11,320+(i%3)*60,Math.cos(angle)*speed,Math.sin(angle)*speed,-0.3,false,tex);
     }
   }
+  fieldEmber(x:number,y:number,radius:number,seed:number):void{
+    const angle=seed*2.39996, dist=radius*(0.18+(seed%5)*0.16);
+    const ex=x+Math.cos(angle)*dist, ey=y+Math.sin(angle)*dist;
+    const driftX=Math.cos(seed*1.7)*22, riseY=-52-(seed%3)*14;
+    this.add(ex,ey,seed%2===0?0xffc96b:0xff7e38,seed%3===0?11:8,420+(seed%3)*65,driftX,riseY,-0.45,false,'feedback-ember');
+  }
   empower(x:number,y:number,school:School):void{
     const color=SCHOOL_COLOR[school];
     this.burst(x,y-8,color,12,14,120,this.schoolMote(school));

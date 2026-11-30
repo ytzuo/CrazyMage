@@ -185,6 +185,64 @@ export function prepareFireTextures(scene: Phaser.Scene): void {
   }
   material(scene,'fire-impact-detail',ctx=>fireBurst(ctx,false));
   material(scene,'fire-nova-detail',ctx=>fireBurst(ctx,true));
+  material(scene,'fire-field-scorch',ctx=>{
+    // Organic scorched-ash ground patch with glowing magma fissures.
+    cloud(ctx,128,128,122,118,[[0,'#1c0d0acc'],[0.45,'#26120ebb'],[0.78,'#180d0c70'],[1,'#10090800']]);
+    for(let i=0;i<14;i++){
+      const a=i*2.39996,r=36+(i%4)*16;
+      cloud(ctx,128+Math.cos(a)*r,128+Math.sin(a)*r,34+(i%3)*9,28+(i%4)*8,[[0,'#1a0c0a99'],[0.6,'#24110c55'],[1,'#10080800']]);
+    }
+    cloud(ctx,128,128,88,84,[[0,'#ff6e2468'],[0.45,'#d13a1844'],[0.82,'#6e1b1018'],[1,'#42100a00']]);
+    // Branching molten cracks radiating from the hot core.
+    ctx.lineCap='round';ctx.lineJoin='round';
+    for(let i=0;i<11;i++){
+      const a=i*2.39996+0.2,len=76+(i%4)*11;
+      const p1x=128+Math.cos(a)*14,p1y=128+Math.sin(a)*14;
+      const p2x=128+Math.cos(a+0.12)*len*0.48,p2y=128+Math.sin(a+0.12)*len*0.48;
+      const p3x=128+Math.cos(a-0.08)*len*0.78,p3y=128+Math.sin(a-0.08)*len*0.78;
+      const p4x=128+Math.cos(a+0.04)*len,p4y=128+Math.sin(a+0.04)*len;
+      const b1x=p2x+Math.cos(a+0.72)*24,b1y=p2y+Math.sin(a+0.72)*24;
+      const b2x=p3x+Math.cos(a-0.68)*19,b2y=p3y+Math.sin(a-0.68)*19;
+      for(const [w,col] of [[6.5,'#260c08cc'],[3.8,'#e84e1ecc'],[1.8,'#ffcf68ee']] as const){
+        ctx.strokeStyle=col;ctx.lineWidth=w;
+        ctx.beginPath();ctx.moveTo(p1x,p1y);ctx.lineTo(p2x,p2y);ctx.lineTo(p3x,p3y);ctx.lineTo(p4x,p4y);
+        ctx.moveTo(p2x,p2y);ctx.lineTo(b1x,b1y);ctx.moveTo(p3x,p3y);ctx.lineTo(b2x,b2y);ctx.stroke();
+      }
+    }
+    cloud(ctx,128,128,38,36,[[0,'#fff0b5bb'],[0.35,'#ff943888'],[0.75,'#c8341628'],[1,'#7a1c1000']]);
+    // Outer glowing coal specks around the ash rim.
+    for(let i=0;i<26;i++){
+      const a=i*2.39996,r=62+(i%6)*10;
+      const ex=128+Math.cos(a)*r,ey=128+Math.sin(a)*r;
+      ctx.fillStyle=i%3===0?'#ffe292cc':i%2?'#ff8636aa':'#d4441e88';
+      ctx.beginPath();ctx.arc(ex,ey,1.4+(i%3)*0.7,0,Math.PI*2);ctx.fill();
+    }
+  });
+  material(scene,'fire-field-flames',ctx=>{
+    // Additive flickering flame tongues designed to counter-swirl over fire-field-scorch.
+    cloud(ctx,128,128,116,116,[[0,'#ffae4440'],[0.52,'#f05a222c'],[0.82,'#9c241414'],[1,'#4d100800']]);
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8+(i%2)*0.11,r=46+(i%3)*18;
+      ctx.save();ctx.translate(128+Math.cos(a)*r,128+Math.sin(a)*r);ctx.rotate(a+Math.PI/2+Math.sin(i*2.1)*0.35);
+      const h=28+(i%4)*8,w=11+(i%3)*4;
+      const g=ctx.createLinearGradient(0,h*0.45,0,-h*0.65);
+      g.addColorStop(0,'#b82b1600');g.addColorStop(0.28,'#e85220aa');g.addColorStop(0.68,'#ffaa3cdd');g.addColorStop(1,'#fff5c4ee');
+      ctx.fillStyle=g;
+      ctx.beginPath();ctx.moveTo(0,-h*0.65);ctx.bezierCurveTo(w,-h*0.1,w*0.85,h*0.35,0,h*0.48);
+      ctx.bezierCurveTo(-w*0.85,h*0.35,-w,-h*0.1,0,-h*0.65);ctx.closePath();ctx.fill();
+      ctx.restore();
+    }
+    // Inner hot dancing tongues + spark flecks.
+    for(let i=0;i<9;i++){
+      const a=i*2.39996,r=16+(i%3)*11;
+      cloud(ctx,128+Math.cos(a)*r,128+Math.sin(a)*r,18+(i%3)*5,15+(i%2)*5,[[0,'#fff5c7aa'],[0.45,'#ff9e3877'],[1,'#d63c1800']]);
+    }
+    for(let i=0;i<22;i++){
+      const a=i*2.39996+0.5,r=28+(i%6)*15;
+      ctx.fillStyle=i%2?'#ffe9a6cc':'#ff9944aa';
+      ctx.beginPath();ctx.ellipse(128+Math.cos(a)*r,128+Math.sin(a)*r,1.5+(i%2),3+(i%3)*0.6,a,0,Math.PI*2);ctx.fill();
+    }
+  });
 }
 export function prepareLightningTextures(scene: Phaser.Scene): void {
   const make=(key:string,w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void)=>{
