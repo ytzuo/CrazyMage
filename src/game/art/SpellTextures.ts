@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 
 export const SPELL_VARIANTS = {
   fireField: 3,
+  fireTongue: 4,
   fireImpact: 3,
   fireNova: 3,
   lightningArc: 3,
@@ -41,19 +42,71 @@ function cloud(ctx:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:numbe
   for(const [at,color] of stops)gradient.addColorStop(at,color);
   ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.fill();ctx.restore();
 }
-function flameWisp(ctx:CanvasRenderingContext2D,x:number,y:number,angle:number,len:number,w:number,alpha=0.85):void {
-  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=alpha;
-  const g=ctx.createLinearGradient(0,len*0.35,0,-len*0.7);
-  g.addColorStop(0,'#c93d1c00');g.addColorStop(0.32,'#eb6228cc');g.addColorStop(0.72,'#ffb44fdd');g.addColorStop(1,'#fff5c8ee');
+/** Upright S-curved flame tongue following real fire temperature gradient: white-yellow core -> amber -> wispy red-orange tip. */
+function drawFlameTongue(ctx:CanvasRenderingContext2D,frame:number):void {
+  const sway=[-7,6,-4,8][frame%4];
+  const mid=[-4,5,3,-5][frame%4];
+  const tipY=[11,8,14,9][frame%4];
+  const baseY=84;
+  // Soft warm ambient glow around the flame body.
+  cloud(ctx,32+mid*0.35,58,25,30,[[0,'#ffaa3855'],[0.45,'#f0551c30'],[1,'#961c0800']]);
+  // Outer fiery red-orange S-curved silhouette (rooted wide at bottom, tapering to rising wisp tip).
+  const outerG=ctx.createLinearGradient(32,baseY,32+sway*0.5,tipY);
+  outerG.addColorStop(0,'#e84414ee');outerG.addColorStop(0.32,'#ff6e1ef2');outerG.addColorStop(0.7,'#ff9b28dd');outerG.addColorStop(1,'#d9341000');
+  ctx.fillStyle=outerG;
+  ctx.beginPath();
+  ctx.moveTo(32+sway,tipY);
+  ctx.bezierCurveTo(32+sway+10,tipY+18,49+mid,48,47,69);
+  ctx.quadraticCurveTo(46,baseY,32,baseY+4);
+  ctx.quadraticCurveTo(18,baseY,17,69);
+  ctx.bezierCurveTo(15+mid,48,32+sway-10,tipY+20,32+sway,tipY);
+  ctx.closePath();ctx.fill();
+  // Secondary side lick for organic flame asymmetry.
+  const lickSide=frame%2===0?1:-1;
+  const lickX=32+lickSide*13+mid*0.4,lickTipY=34+(frame%3)*5;
+  const lickG=ctx.createLinearGradient(lickX,72,lickX+lickSide*4,lickTipY);
+  lickG.addColorStop(0,'#ff641ccc');lickG.addColorStop(0.6,'#ff9a2e99');lickG.addColorStop(1,'#d9381000');
+  ctx.fillStyle=lickG;
+  ctx.beginPath();
+  ctx.moveTo(lickX+lickSide*5,lickTipY);
+  ctx.quadraticCurveTo(lickX+lickSide*10,54,32+lickSide*10,74);
+  ctx.quadraticCurveTo(32+lickSide*2,68,lickX+lickSide*5,lickTipY);
+  ctx.closePath();ctx.fill();
+  // Mid bright golden-amber flame body.
+  const midG=ctx.createLinearGradient(32,baseY-2,32+sway*0.35,tipY+18);
+  midG.addColorStop(0,'#ffd866f5');midG.addColorStop(0.5,'#ffae38ee');midG.addColorStop(1,'#ff5e1800');
+  ctx.fillStyle=midG;
+  ctx.beginPath();
+  ctx.moveTo(32+sway*0.55,tipY+18);
+  ctx.bezierCurveTo(32+sway*0.55+7,tipY+30,42+mid*0.6,56,41,72);
+  ctx.quadraticCurveTo(39,baseY-1,32,baseY+1);
+  ctx.quadraticCurveTo(25,baseY-1,23,72);
+  ctx.bezierCurveTo(22+mid*0.6,56,32+sway*0.55-7,tipY+30,32+sway*0.55,tipY+18);
+  ctx.closePath();ctx.fill();
+  // Inner incandescent white-yellow core near the base.
+  const coreG=ctx.createRadialGradient(32+mid*0.2,71,1,32+mid*0.2,69,14);
+  coreG.addColorStop(0,'#fffef0');coreG.addColorStop(0.45,'#ffeb96e8');coreG.addColorStop(1,'#ffae3800');
+  ctx.fillStyle=coreG;
+  ctx.beginPath();ctx.ellipse(32+mid*0.2,70,9,13,mid*0.03,0,Math.PI*2);ctx.fill();
+  // Tiny detached rising flame wisp above the curling tip on alternate frames.
+  if(frame===1||frame===3){
+    cloud(ctx,32+sway*1.15,tipY-3,3.5,5.5,[[0,'#ffcf6acc'],[0.55,'#ff6a2088'],[1,'#c82c1000']]);
+  }
+}
+/** Short outward flame plume for explosions (hottest at base, fiery orange-red fading at outer tip). */
+function explosionPlume(ctx:CanvasRenderingContext2D,x:number,y:number,angle:number,len:number,w:number):void {
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+  const g=ctx.createLinearGradient(0,len*0.25,0,-len*0.75);
+  g.addColorStop(0,'#ffe799cc');g.addColorStop(0.45,'#ff8c2ecc');g.addColorStop(0.8,'#d93b1688');g.addColorStop(1,'#8a1a0c00');
   ctx.fillStyle=g;
-  ctx.beginPath();ctx.moveTo(0,-len*0.7);ctx.bezierCurveTo(w,-len*0.1,w*0.8,len*0.28,0,len*0.38);
-  ctx.bezierCurveTo(-w*0.8,len*0.28,-w,-len*0.1,0,-len*0.7);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(0,-len*0.75);ctx.bezierCurveTo(w,-len*0.18,w*0.85,len*0.2,0,len*0.3);
+  ctx.bezierCurveTo(-w*0.85,len*0.2,-w,-len*0.18,0,-len*0.75);ctx.closePath();ctx.fill();
   ctx.restore();
 }
-/** Three cohesive, organically varied explosion puffs (shared fiery cloud silhouette with subtle lobe & flick differences). */
+/** Three cohesive, organically varied explosion puffs (true fire gradient: white-hot core -> orange clouds -> crimson rim). */
 function fireBurst(ctx:CanvasRenderingContext2D,variant:number,nova:boolean):void {
   const cx=96,cy=96,boost=nova?1.08:1;
-  cloud(ctx,cx,cy,76*boost,72*boost,[[0,'#ffcf7738'],[.5,'#eb622826'],[1,'#72251600']]);
+  cloud(ctx,cx,cy,78*boost,74*boost,[[0,'#ffba5244'],[.48,'#e84e1c2e'],[1,'#721a0e00']]);
   const lobeSets:readonly (readonly [number,number,number,number])[][]=[
     [[0.15,24,30,25],[1.22,28,26,24],[2.35,23,29,23],[3.48,30,25,22],[4.62,25,28,25],[5.58,27,24,22]],
     [[0.45,27,31,24],[1.55,21,27,25],[2.68,31,25,22],[3.72,24,29,24],[4.85,29,24,21],[5.82,22,27,24]],
@@ -62,56 +115,47 @@ function fireBurst(ctx:CanvasRenderingContext2D,variant:number,nova:boolean):voi
   const lobes=lobeSets[variant%3];
   for(let i=0;i<lobes.length;i++){
     const [a,r,rx,ry]=lobes[i];
-    cloud(ctx,cx+Math.cos(a)*r*boost,cy+Math.sin(a)*r*boost,rx*boost,ry*boost,[[0,'#ffe7ae9e'],[.36,'#ff943e80'],[.74,'#c93e1e30'],[1,'#69241a00']]);
+    cloud(ctx,cx+Math.cos(a)*r*boost,cy+Math.sin(a)*r*boost,rx*boost,ry*boost,[[0,'#ffdf8eb0'],[.38,'#ff862c8c'],[.74,'#c9321438'],[1,'#69180e00']]);
   }
   const flickCount=nova?6:5;
   const phase=[0.18,0.62,1.05][variant%3];
   for(let i=0;i<flickCount;i++){
     const a=i*Math.PI*2/flickCount+phase+(i%2)*0.16;
-    const dist=(24+(i%3)*5)*boost;
-    const len=(28+((i+variant)%3)*7)*boost;
-    const w=(8+((i+variant)%2)*2.5)*boost;
-    flameWisp(ctx,cx+Math.cos(a)*dist,cy+Math.sin(a)*dist,a+Math.PI/2+(variant-1)*0.12,len,w,0.78);
+    const dist=(22+(i%3)*5)*boost;
+    const len=(26+((i+variant)%3)*6)*boost;
+    const w=(9+((i+variant)%2)*2.5)*boost;
+    explosionPlume(ctx,cx+Math.cos(a)*dist,cy+Math.sin(a)*dist,a+Math.PI/2+(variant-1)*0.1,len,w);
   }
   const coreShift=[[-2,-1],[3,-2],[-1,3]][variant%3];
-  cloud(ctx,cx+coreShift[0],cy+coreShift[1],30*boost,28*boost,[[0,'#fffce8dc'],[.42,'#ffd486a2'],[.82,'#ff8a3630'],[1,'#ff7a2e00']]);
-  for(let i=0;i<(nova?11:7);i++){
-    const a=i*2.39996+variant*0.9,r=(54+(i%4)*8)*boost;
-    ctx.fillStyle=i%2?'#ffe29ac4':'#ff944c99';
+  cloud(ctx,cx+coreShift[0],cy+coreShift[1],32*boost,30*boost,[[0,'#fffdece8'],[.4,'#ffd678b8'],[.82,'#ff7e2638'],[1,'#d9381400']]);
+  for(let i=0;i<(nova?10:7);i++){
+    const a=i*2.39996+variant*0.9,r=(52+(i%4)*8)*boost;
+    ctx.fillStyle=i%2?'#ffe29ac4':'#ff8a3899';
     ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1.4+(i%2)*0.8,0,Math.PI*2);ctx.fill();
   }
 }
-/** Three cohesive, understated ground-fire patches (shared organic ember bed with subtle contour & flame-wisp variations). */
+/** Three cohesive, understated 2.5D ground ember beds (soft scorched hearth + warm glow; upright flames render on top). */
 function fireFieldVariant(ctx:CanvasRenderingContext2D,variant:number):void {
-  const cx=96,cy=96;
-  const rx=[80,84,77][variant%3],ry=[76,73,81][variant%3];
-  // Soft irregular ash/ember base so all 3 variants read as one unified ground-fire family.
-  cloud(ctx,cx,cy,rx,ry,[[0,'#30130c34'],[.55,'#240f0a28'],[.85,'#180a0812'],[1,'#14080800']]);
-  cloud(ctx,cx,cy,rx*0.86,ry*0.84,[[0,'#ffa64834'],[.48,'#e056222c'],[.82,'#9c281414'],[1,'#5e160c00']]);
-  const patchSets:readonly (readonly [number,number,number])[][]=[
-    [[0.2,30,30],[1.8,26,27],[3.4,31,29],[5.0,25,26]],
-    [[0.7,32,28],[2.4,24,31],[3.9,29,26],[5.5,28,28]],
-    [[0.0,25,31],[1.4,33,27],[3.0,26,29],[4.6,31,27]],
+  const cx=96,cy=98;
+  const rx=[78,82,75][variant%3],ry=[60,57,63][variant%3];
+  // Soft dark scorch halo sitting flat in 2.5D perspective on the stone floor.
+  cloud(ctx,cx,cy,rx,ry,[[0,'#1e0b0848'],[.58,'#1a0a082e'],[.86,'#12080612'],[1,'#10080600']]);
+  // Warm amber-orange hearth glow radiating across the scorched patch.
+  cloud(ctx,cx,cy,rx*0.84,ry*0.8,[[0,'#ff94324c'],[.48,'#dc4a1834'],[.82,'#8c220e14'],[1,'#54120800']]);
+  const coalSets:readonly (readonly [number,number,number])[][]=[
+    [[-26,-6,22],[24,-4,20],[-4,16,24],[8,-18,18]],
+    [[-22,10,21],[28,-8,19],[0,-14,23],[16,14,18]],
+    [[-28,-10,20],[20,12,22],[-8,14,20],[18,-14,19]],
   ];
-  for(const [a,r,sz] of patchSets[variant%3]){
-    cloud(ctx,cx+Math.cos(a)*r,cy+Math.sin(a)*r,sz,sz*0.88,[[0,'#ffc86e44'],[.5,'#e85e2428'],[1,'#96261200']]);
+  for(const [ox,oy,sz] of coalSets[variant%3]){
+    cloud(ctx,cx+ox,cy+oy,sz,sz*0.75,[[0,'#ffd2704a'],[.5,'#e85a1e2c'],[1,'#8c1e0c00']]);
   }
-  const wispCount=[5,6,5][variant%3];
-  const baseA=[0.2,0.55,0.95][variant%3];
-  for(let i=0;i<wispCount;i++){
-    const a=i*Math.PI*2/wispCount+baseA+(i%2)*0.15;
-    const dist=44+((i+variant)%3)*7;
-    flameWisp(ctx,cx+Math.cos(a)*dist,cy+Math.sin(a)*dist,a+Math.PI/2+Math.sin(i+variant)*0.22,20+((i+variant)%3)*4,6.5+((i+variant)%2)*1.8,0.66);
-  }
-  // Quiet warm center glow + a couple of inner ember licks.
-  const shift=[[-3,-2],[4,1],[-1,4]][variant%3];
-  cloud(ctx,cx+shift[0],cy+shift[1],24,22,[[0,'#ffe8a64c'],[.55,'#f27a2c24'],[1,'#b8341600']]);
-  flameWisp(ctx,cx+shift[0]-7,cy+shift[1],-0.2+variant*0.18,16,5.5,0.58);
-  flameWisp(ctx,cx+shift[0]+8,cy+shift[1]+3,0.28-variant*0.15,14,5,0.52);
-  for(let i=0;i<8;i++){
-    const a=i*2.39996+variant*1.1,r=22+(i%5)*13;
-    ctx.fillStyle=i%2?'#ffd88888':'#ff8a3d78';
-    ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1.3+(i%2)*0.6,0,Math.PI*2);ctx.fill();
+  const shift=[[-3,-1],[4,1],[-1,3]][variant%3];
+  cloud(ctx,cx+shift[0],cy+shift[1],26,20,[[0,'#ffe79e66'],[.55,'#f2702430'],[1,'#a82a1000']]);
+  for(let i=0;i<7;i++){
+    const a=i*2.39996+variant*1.1,r=18+(i%4)*13;
+    ctx.fillStyle=i%2?'#ffda8499':'#ff7e3088';
+    ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r*0.75,1.4+(i%2)*0.6,0,Math.PI*2);ctx.fill();
   }
 }
 /** Layered frozen ground: translucent plates, branched fractures and edge frost. */
@@ -258,6 +302,14 @@ export function prepareFireTextures(scene: Phaser.Scene): void {
     material(scene,`fire-impact-detail-${v}`,ctx=>fireBurst(ctx,v,false),192);
     material(scene,`fire-nova-detail-${v}`,ctx=>fireBurst(ctx,v,true),192);
     material(scene,`fire-field-${v}`,ctx=>fireFieldVariant(ctx,v),192);
+  }
+  for(let f=0;f<SPELL_VARIANTS.fireTongue;f++){
+    const key=`fire-tongue-${f}`;
+    if(!scene.textures.exists(key)){
+      const tex=scene.textures.createCanvas(key,64,96)!;
+      drawFlameTongue(tex.context,f);
+      tex.refresh();
+    }
   }
 }
 function strokePath(c:CanvasRenderingContext2D,pts:readonly number[],passes:readonly (readonly [number,string])[]):void {
