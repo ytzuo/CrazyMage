@@ -2,27 +2,41 @@ import { MODE_NAMES, isGameMode, readRecords, formatTime, type GameMode } from '
 import type { SchoolArtwork, CharacterGender } from '../game/art/CharacterTextures';
 import { SCHOOLS, SCHOOL_INFO, isSchool, type School } from '../game/upgrades/definitions';
 import './launcher.css';
+
+export type LaunchReaction = 'cast' | 'float' | 'salute';
+const REACTIONS: readonly LaunchReaction[] = ['cast', 'float', 'salute'];
+const REACTION_MS: Record<LaunchReaction, number> = { cast: 980, float: 1180, salute: 920 };
+
 /** Choose mode, appearance and school before explicitly starting the run. */
 export class SchoolPicker {
   private visible:boolean|null=null;
   private mode:GameMode='race';
   private gender:CharacterGender='male';
   private school:School='fire';
+  private reactIndex=0;
+  private reactTimer:number|null=null;
   private abort=new AbortController();
-  constructor(private host:HTMLElement,choose:(school:School,mode:GameMode,gender:CharacterGender)=>void,private artwork:(gender:CharacterGender)=>SchoolArtwork|null) {
+  constructor(
+    private host:HTMLElement,
+    choose:(school:School,mode:GameMode,gender:CharacterGender)=>void,
+    private artwork:(gender:CharacterGender)=>SchoolArtwork|null,
+    private onInteract?:(school:School,reaction:LaunchReaction)=>void,
+  ) {
     this.restore();
     host.innerHTML=`<section class="launch-shell">
       <header class="launch-title"><span class="launch-crest" aria-hidden="true">✧</span><h1>失控法师</h1><div class="launch-title-rule" aria-hidden="true"><i></i>◇<i></i></div></header>
       <section class="launch-portrait" aria-label="玩家形象预览">
-        <div class="launch-model" aria-hidden="true">
-          <svg class="launch-sanctum" viewBox="0 0 640 600" fill="none">
+        <div class="launch-model">
+          <svg class="launch-sanctum" viewBox="0 0 640 600" fill="none" aria-hidden="true">
             <g class="sanctum-stone"><path d="M66 536V264C66 110 173 38 320 12C467 38 574 110 574 264V536M93 521V268C93 139 188 68 320 41C452 68 547 139 547 268V521M30 530H128M512 530H610M42 541H119M521 541H598"/><path d="M66 290H93M66 372H93M66 454H93M547 290H574M547 372H574M547 454H574M97 154L119 171M159 79L176 101M543 154L521 171M481 79L464 101"/></g>
             <g class="sanctum-seal"><circle cx="320" cy="281" r="190"/><circle cx="320" cy="281" r="178" stroke-dasharray="2 15"/><circle cx="320" cy="281" r="151"/><path d="M320 91L485 376H155ZM320 471L155 186H485Z"/><path d="M320 65V87M320 475V497M104 281H126M514 281H536M167 128L183 144M457 418L473 434M167 434L183 418M457 144L473 128"/></g>
             <g class="sanctum-floor"><ellipse cx="320" cy="512" rx="238" ry="49"/><ellipse cx="320" cy="512" rx="210" ry="38"/><path d="M82 512L320 474L558 512L320 550ZM320 463V561M110 494L530 531M110 531L530 494"/></g>
           </svg>
-          <span class="launch-model-mage"><img class="launch-body" alt="" width="192" height="288"><img class="launch-staff" alt="" width="96" height="168"></span>
-          <span class="launch-spell-effect launch-firebolt"></span><span class="launch-spell-effect launch-icebolt"></span>
-          <svg class="launch-spell-effect launch-bolt" viewBox="0 0 160 70" fill="none"><path d="M0 38L32 24L26 40L73 32L65 47L113 39L104 56L157 41M73 32L83 12L80 24L108 8"/></svg>
+          <span class="launch-pulse-ring" aria-hidden="true"></span>
+          <span class="launch-motes" aria-hidden="true"><i class="launch-mote m1"></i><i class="launch-mote m2"></i><i class="launch-mote m3"></i></span>
+          <span class="launch-model-mage" data-mage-interact role="button" tabindex="0" aria-label="与法师互动"><img class="launch-body" alt="" width="192" height="288"><span class="launch-staff-wrap"><span class="launch-staff-aura" aria-hidden="true"></span><img class="launch-staff" alt="" width="96" height="168"></span></span>
+          <span class="launch-spell-effect launch-firebolt" aria-hidden="true"></span><span class="launch-spell-effect launch-icebolt" aria-hidden="true"></span>
+          <svg class="launch-spell-effect launch-bolt" viewBox="0 0 160 70" fill="none" aria-hidden="true"><path d="M0 38L32 24L26 40L73 32L65 47L113 39L104 56L157 41M73 32L83 12L80 24L108 8"/></svg>
         </div>
         <div class="launch-model-label"><span id="launch-appearance"></span><strong id="launch-school-name"></strong><span id="launch-spell"></span></div>
       </section>
@@ -48,15 +62,20 @@ export class SchoolPicker {
     window.addEventListener('focus',()=>host.classList.toggle('preview-sleep',document.hidden),{signal:this.abort.signal});
     host.addEventListener('click',event=>{
       if(this.host.hidden)return;
-      const gender=(event.target as Element).closest<HTMLButtonElement>('[data-gender]')?.dataset.gender;
+      const target=event.target as Element;
+      if(target.closest('[data-mage-interact]')){this.triggerReaction();return;}
+      const gender=target.closest<HTMLButtonElement>('[data-gender]')?.dataset.gender;
       if(gender==='male'||gender==='female'){this.gender=gender;this.refreshSelection();return;}
-      const mode=(event.target as Element).closest<HTMLButtonElement>('[data-mode]')?.dataset.mode;
+      const mode=target.closest<HTMLButtonElement>('[data-mode]')?.dataset.mode;
       if(mode&&isGameMode(mode)){this.mode=mode;this.refreshSelection();return;}
-      const value=(event.target as Element).closest<HTMLButtonElement>('button[data-school]')?.dataset.school;
+      const value=target.closest<HTMLButtonElement>('button[data-school]')?.dataset.school;
       if(value&&isSchool(value)){this.school=value;this.refreshSelection();return;}
-      if((event.target as Element).closest('#start-run')&&!this.host.querySelector<HTMLButtonElement>('#start-run')!.disabled)choose(this.school,this.mode,this.gender);
+      if(target.closest('#start-run')&&!this.host.querySelector<HTMLButtonElement>('#start-run')!.disabled)choose(this.school,this.mode,this.gender);
     },{signal:this.abort.signal});
     host.addEventListener('keydown',event=>{
+      if((event.key==='Enter'||event.key===' ')&&(event.target as Element).closest('[data-mage-interact]')){
+        event.preventDefault();this.triggerReaction();return;
+      }
       if(event.key!=='Tab')return;
       const buttons=[...host.querySelectorAll<HTMLElement>('button:not(:disabled),a[href]')];
       const current=buttons.indexOf(document.activeElement as HTMLElement);
@@ -68,8 +87,26 @@ export class SchoolPicker {
     if(this.visible===visible)return;
     this.visible=visible;this.host.hidden=!visible;
     this.host.closest('.arena')?.classList.toggle('launching',visible);
+    if(!visible)this.clearReaction();
     if(visible)this.refreshSelection();
     if(visible)this.host.querySelector<HTMLButtonElement>(`[data-mode="${this.mode}"]`)?.focus({preventScroll:true});
+  }
+  /** Cycle through lively cast, levitate, and salute reactions when clicking the launcher mage. */
+  private triggerReaction(forced?:LaunchReaction):void {
+    const stage=this.host.querySelector<HTMLElement>('.launch-model');
+    if(!stage)return;
+    const reaction=forced??REACTIONS[this.reactIndex++%REACTIONS.length];
+    this.clearReaction();
+    // Restart CSS keyframe cleanly when clicked repeatedly.
+    void stage.offsetWidth;
+    stage.dataset.react=reaction;
+    this.onInteract?.(this.school,reaction);
+    this.reactTimer=window.setTimeout(()=>this.clearReaction(),REACTION_MS[reaction]);
+  }
+  private clearReaction():void {
+    if(this.reactTimer!==null){window.clearTimeout(this.reactTimer);this.reactTimer=null;}
+    const stage=this.host.querySelector<HTMLElement>('.launch-model');
+    if(stage)delete stage.dataset.react;
   }
   private refreshArtwork():void {
     const art=this.artwork(this.gender);
@@ -108,5 +145,5 @@ export class SchoolPicker {
       ? `最快通关 ${record?.fastestMs ? formatTime(record.fastestMs) : '—'}`
       : `最高完成 ${record?.mostWaves ?? 0} 波`;
   }
-  destroy():void{this.abort.abort();}
+  destroy():void{this.clearReaction();this.abort.abort();}
 }

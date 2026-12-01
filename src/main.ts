@@ -462,7 +462,16 @@ panel = new BuildPanel(element('build-overlay'), (batch, id) => {
   }
 }, inspectBuild);
 
-picker = new SchoolPicker(element('school-overlay'), (school,mode,gender) => { if(scene.chooseSchool(school,mode,gender)) { paused = false; inspecting = false; notice.show(`${SCHOOL_INFO[school].name}流派`, `${SCHOOL_INFO[school].spell}已就绪`, school); syncPause(); } }, gender => scene.schoolArtwork(gender));
+picker = new SchoolPicker(
+  element('school-overlay'),
+  (school,mode,gender) => { if(scene.chooseSchool(school,mode,gender)) { paused = false; inspecting = false; notice.show(`${SCHOOL_INFO[school].name}流派`, `${SCHOOL_INFO[school].spell}已就绪`, school); syncPause(); } },
+  gender => scene.schoolArtwork(gender),
+  (school, reaction) => {
+    scene.audio?.unlock();
+    if (reaction === 'cast') scene.audio?.cast(school);
+    else scene.audio?.play(reaction === 'float' ? 'skill_ready' : 'ui_select', { combat: false, priority: 2, volume: 0.65 });
+  },
+);
 summaryPanel = new RunSummaryPanel(element('summary-overlay'), {
   onReplaySame: replaySame,
   onBackLaunch: restart,
