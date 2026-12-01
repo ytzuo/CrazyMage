@@ -3,9 +3,20 @@ import type { SchoolArtwork, CharacterGender } from '../game/art/CharacterTextur
 import { SCHOOLS, SCHOOL_INFO, isSchool, type School } from '../game/upgrades/definitions';
 import './launcher.css';
 
-export type LaunchReaction = 'cast' | 'float' | 'salute';
-const REACTIONS: readonly LaunchReaction[] = ['cast', 'float', 'salute'];
-const REACTION_MS: Record<LaunchReaction, number> = { cast: 980, float: 1180, salute: 920 };
+export type LaunchReaction = 'cast' | 'float' | 'twirl' | 'salute' | 'startle' | 'overcharge';
+type IdleQuirk = 'glance' | 'inspect' | 'charge';
+
+const REACTIONS: readonly LaunchReaction[] = ['cast', 'float', 'twirl', 'salute', 'startle', 'overcharge'];
+const REACTION_MS: Record<LaunchReaction, number> = {
+  cast: 980,
+  float: 1220,
+  twirl: 960,
+  salute: 920,
+  startle: 840,
+  overcharge: 1320,
+};
+const IDLE_QUIRKS: readonly IdleQuirk[] = ['glance', 'inspect', 'charge'];
+const IDLE_QUIRK_MS: Record<IdleQuirk, number> = { glance: 1450, inspect: 1550, charge: 1650 };
 
 /** Choose mode, appearance and school before explicitly starting the run. */
 export class SchoolPicker {
@@ -14,7 +25,13 @@ export class SchoolPicker {
   private gender:CharacterGender='male';
   private school:School='fire';
   private reactIndex=0;
+  private headTap=0;
+  private staffTap=0;
+  private recentClicks:number[]=[];
   private reactTimer:number|null=null;
+  private idleIndex=0;
+  private idleDelayTimer:number|null=null;
+  private idleClearTimer:number|null=null;
   private abort=new AbortController();
   constructor(
     private host:HTMLElement,
@@ -33,7 +50,10 @@ export class SchoolPicker {
             <g class="sanctum-floor"><ellipse cx="320" cy="512" rx="238" ry="49"/><ellipse cx="320" cy="512" rx="210" ry="38"/><path d="M82 512L320 474L558 512L320 550ZM320 463V561M110 494L530 531M110 531L530 494"/></g>
           </svg>
           <span class="launch-pulse-ring" aria-hidden="true"></span>
-          <span class="launch-motes" aria-hidden="true"><i class="launch-mote m1"></i><i class="launch-mote m2"></i><i class="launch-mote m3"></i></span>
+          <span class="launch-pulse-ring launch-pulse-ring-2" aria-hidden="true"></span>
+          <span class="launch-orbit" aria-hidden="true"><i class="launch-wisp"></i></span>
+          <span class="launch-motes" aria-hidden="true"><i class="launch-mote m1"></i><i class="launch-mote m2"></i><i class="launch-mote m3"></i><i class="launch-mote m4"></i><i class="launch-mote m5"></i></span>
+          <span class="launch-sparks" aria-hidden="true"><i class="launch-spark s1"></i><i class="launch-spark s2"></i><i class="launch-spark s3"></i><i class="launch-spark s4"></i></span>
           <span class="launch-model-mage" data-mage-interact role="button" tabindex="0" aria-label="与法师互动"><img class="launch-body" alt="" width="192" height="288"><span class="launch-staff-wrap"><span class="launch-staff-aura" aria-hidden="true"></span><img class="launch-staff" alt="" width="96" height="168"></span></span>
           <span class="launch-spell-effect launch-firebolt" aria-hidden="true"></span><span class="launch-spell-effect launch-icebolt" aria-hidden="true"></span>
           <svg class="launch-spell-effect launch-bolt" viewBox="0 0 160 70" fill="none" aria-hidden="true"><path d="M0 38L32 24L26 40L73 32L65 47L113 39L104 56L157 41M73 32L83 12L80 24L108 8"/></svg>
@@ -56,14 +76,21 @@ export class SchoolPicker {
         <nav class="launch-guides" aria-label="图鉴"><a class="launch-guide" data-bestiary href="./bestiary.html"><span aria-hidden="true">◇</span>敌人图鉴</a><a class="launch-guide" data-upgrades href="./upgrades.html"><span aria-hidden="true">✧</span>强化图鉴</a></nav>
       </section>
     </section>`;
-    document.addEventListener('visibilitychange',()=>host.classList.toggle('preview-sleep',document.hidden),{signal:this.abort.signal});
+    const syncSleep=()=>{
+      const sleep=document.hidden||!document.hasFocus();
+      host.classList.toggle('preview-sleep',sleep);
+      if(sleep)this.stopIdleLoop();
+      else if(this.visible)this.scheduleIdleQuirk();
+    };
+    document.addEventListener('visibilitychange',syncSleep,{signal:this.abort.signal});
     host.classList.toggle('preview-sleep',document.hidden);
-    window.addEventListener('blur',()=>host.classList.add('preview-sleep'),{signal:this.abort.signal});
-    window.addEventListener('focus',()=>host.classList.toggle('preview-sleep',document.hidden),{signal:this.abort.signal});
+    window.addEventListener('blur',()=>{host.classList.add('preview-sleep');this.stopIdleLoop();},{signal:this.abort.signal});
+    window.addEventListener('focus',()=>{host.classList.toggle('preview-sleep',document.hidden);if(this.visible&&!document.hidden)this.scheduleIdleQuirk();},{signal:this.abort.signal});
     host.addEventListener('click',event=>{
       if(this.host.hidden)return;
       const target=event.target as Element;
-      if(target.closest('[data-mage-interact]')){this.triggerReaction();return;}
+      const mage=target.closest<HTMLElement>('[data-mage-interact]');
+      if(mage){this.handleMageClick(event,mage);return;}
       const gender=target.closest<HTMLButtonElement>('[data-gender]')?.dataset.gender;
       if(gender==='male'||gender==='female'){this.gender=gender;this.refreshSelection();return;}
       const mode=target.closest<HTMLButtonElement>('[data-mode]')?.dataset.mode;
@@ -87,26 +114,77 @@ export class SchoolPicker {
     if(this.visible===visible)return;
     this.visible=visible;this.host.hidden=!visible;
     this.host.closest('.arena')?.classList.toggle('launching',visible);
-    if(!visible)this.clearReaction();
-    if(visible)this.refreshSelection();
+    if(!visible){this.clearReaction();this.stopIdleLoop();}
+    if(visible){this.refreshSelection();this.scheduleIdleQuirk();}
     if(visible)this.host.querySelector<HTMLButtonElement>(`[data-mode="${this.mode}"]`)?.focus({preventScroll:true});
   }
-  /** Cycle through lively cast, levitate, and salute reactions when clicking the launcher mage. */
+  /** Resolve click zone & rapid-click combo into rich interactive reactions. */
+  private handleMageClick(event:MouseEvent,mage:HTMLElement):void {
+    const now=performance.now();
+    this.recentClicks=this.recentClicks.filter(t=>now-t<1400);
+    this.recentClicks.push(now);
+    if(this.recentClicks.length>=3){
+      this.recentClicks=[];
+      this.triggerReaction('overcharge');
+      return;
+    }
+    const rect=mage.getBoundingClientRect();
+    if(rect.width>0&&rect.height>0){
+      const rx=(event.clientX-rect.left)/rect.width;
+      const ry=(event.clientY-rect.top)/rect.height;
+      if(ry<0.34){
+        this.triggerReaction(this.headTap++%2===0?'startle':'salute');
+        return;
+      }
+      if(rx>0.65){
+        this.triggerReaction(this.staffTap++%2===0?'cast':'overcharge');
+        return;
+      }
+    }
+    this.triggerReaction();
+  }
+  /** Cycle through 6 lively reactions: cast, float, twirl, salute, startle, overcharge. */
   private triggerReaction(forced?:LaunchReaction):void {
     const stage=this.host.querySelector<HTMLElement>('.launch-model');
     if(!stage)return;
     const reaction=forced??REACTIONS[this.reactIndex++%REACTIONS.length];
     this.clearReaction();
-    // Restart CSS keyframe cleanly when clicked repeatedly.
+    this.stopIdleLoop();
     void stage.offsetWidth;
     stage.dataset.react=reaction;
     this.onInteract?.(this.school,reaction);
-    this.reactTimer=window.setTimeout(()=>this.clearReaction(),REACTION_MS[reaction]);
+    this.reactTimer=window.setTimeout(()=>{
+      this.clearReaction();
+      if(this.visible&&!this.host.classList.contains('preview-sleep'))this.scheduleIdleQuirk();
+    },REACTION_MS[reaction]);
   }
   private clearReaction():void {
     if(this.reactTimer!==null){window.clearTimeout(this.reactTimer);this.reactTimer=null;}
     const stage=this.host.querySelector<HTMLElement>('.launch-model');
     if(stage)delete stage.dataset.react;
+  }
+  /** Schedule autonomous idle flourishes (glance / inspect / charge) while menu is visible and focused. */
+  private scheduleIdleQuirk():void {
+    this.stopIdleLoop();
+    if(!this.visible||this.host.classList.contains('preview-sleep')||this.reactTimer!==null)return;
+    this.idleDelayTimer=window.setTimeout(()=>{
+      this.idleDelayTimer=null;
+      const stage=this.host.querySelector<HTMLElement>('.launch-model');
+      if(!stage||!this.visible||this.host.classList.contains('preview-sleep')||stage.dataset.react)return;
+      const quirk=IDLE_QUIRKS[this.idleIndex++%IDLE_QUIRKS.length];
+      stage.dataset.idle=quirk;
+      this.idleClearTimer=window.setTimeout(()=>{
+        this.idleClearTimer=null;
+        delete stage.dataset.idle;
+        if(this.visible&&!this.host.classList.contains('preview-sleep'))this.scheduleIdleQuirk();
+      },IDLE_QUIRK_MS[quirk]);
+    },3900);
+  }
+  private stopIdleLoop():void {
+    if(this.idleDelayTimer!==null){window.clearTimeout(this.idleDelayTimer);this.idleDelayTimer=null;}
+    if(this.idleClearTimer!==null){window.clearTimeout(this.idleClearTimer);this.idleClearTimer=null;}
+    const stage=this.host.querySelector<HTMLElement>('.launch-model');
+    if(stage)delete stage.dataset.idle;
   }
   private refreshArtwork():void {
     const art=this.artwork(this.gender);
@@ -145,5 +223,5 @@ export class SchoolPicker {
       ? `最快通关 ${record?.fastestMs ? formatTime(record.fastestMs) : '—'}`
       : `最高完成 ${record?.mostWaves ?? 0} 波`;
   }
-  destroy():void{this.clearReaction();this.abort.abort();}
+  destroy():void{this.clearReaction();this.stopIdleLoop();this.abort.abort();}
 }

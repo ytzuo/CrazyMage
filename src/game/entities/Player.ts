@@ -56,6 +56,7 @@ export class Player {
   get aimDirection(): Direction { return { ...this.look }; }
 
   private idleTime = 0;
+  private idleRestTime = 0;
   private walkTime = 0;
   private moveBlend = 0;
   private moveLeanX = 0;
@@ -177,6 +178,7 @@ export class Player {
     }
 
     if (this.moving) {
+      this.idleRestTime = 0;
       const walkStep = Math.min(traveled, Math.hypot(direction.x * step, direction.y * step));
       this.walkTime += walkStep;
       const stepIndex = Math.floor(this.walkTime / 36);
@@ -184,6 +186,10 @@ export class Player {
         this.lastStepIndex = stepIndex;
         this.spawnDust(stepIndex % 2 === 0 ? -5 : 5, -direction.x, -direction.y);
       }
+    } else if (this.casting || this.hurtTime > 0) {
+      this.idleRestTime = 0;
+    } else {
+      this.idleRestTime += delta;
     }
 
     const blendRate = 1 - Math.exp(-delta / 75);
@@ -240,6 +246,7 @@ export class Player {
     this.castKind = kind;
     this.castDuration = CAST_DURATION[kind];
     this.castTime = this.castDuration;
+    this.idleRestTime = 0;
     this.castAim.x = this.look.x;
     this.castAim.y = this.look.y;
     if (Math.abs(aim.x) > 0.01) {
@@ -272,11 +279,28 @@ export class Player {
     const breath = Math.sin(this.idleTime * 0.0032);
     const breeze = Math.sin(this.idleTime * 0.0024);
 
+    // Periodic layered idle flourishes after standing calmly (>2.6s): glance -> inspect crystal -> arcane hover
+    let idleGlance = 0;
+    let idleInspect = 0;
+    let idleFloat = 0;
+    if (!this.moving && !this.casting && this.hurtTime === 0 && this.idleRestTime > 2600) {
+      const restElapsed = this.idleRestTime - 2600;
+      const cycleMs = 4600;
+      const kind = Math.floor(restElapsed / cycleMs) % 3;
+      const local = restElapsed % cycleMs;
+      if (local < 1450) {
+        const w = Math.sin((local / 1450) * Math.PI);
+        if (kind === 0) idleGlance = w * Math.sin((local / 1450) * Math.PI * 2);
+        else if (kind === 1) idleInspect = w;
+        else idleFloat = w;
+      }
+    }
+
     // Distance-driven walk cycle (neutral 0 when not moving)
     const stridePhase = this.walkTime * (Math.PI * 2 / 72);
     const swing = this.moving ? Math.sin(stridePhase) : 0;
     const doubleBeat = this.moving ? Math.abs(swing) : 0;
-    const walkBob = this.moving ? -doubleBeat * 1.45 : -breath * 0.4;
+    const walkBob = this.moving ? -doubleBeat * 1.45 : -breath * 0.45 - idleFloat * 2.4;
 
     // Smooth turn-flip squash (keeps sign strictly = this.facing on frame 1)
     const turnEase = 1 - this.turnTime / TURN_DURATION;
@@ -312,8 +336,8 @@ export class Player {
     const castReach = this.castKind === 'skill' ? 6.2 : this.castKind === 'ultimate' ? 4.5 : 4.2;
     const lungeX = this.castAim.x * stroke * castReach - this.hurtDir * hurtKick * 3.5;
     const lungeY = this.castAim.y * stroke * (castReach * 0.7) - levitate * 8.5;
-    const squashX = 1 + stroke * 0.045 + slam * 0.055 - levitate * 0.04 + (doubleBeat - 0.5) * 0.025 * this.moveBlend;
-    const squashY = 1 - stroke * 0.04 - slam * 0.06 + levitate * 0.05 + (0.5 - doubleBeat) * 0.025 * this.moveBlend;
+    const squashX = 1 + stroke * 0.045 + slam * 0.055 - levitate * 0.04 - idleFloat * 0.02 + (doubleBeat - 0.5) * 0.025 * this.moveBlend;
+    const squashY = 1 - stroke * 0.04 - slam * 0.06 + levitate * 0.05 + idleFloat * 0.025 + (0.5 - doubleBeat) * 0.025 * this.moveBlend;
 
     this.figure
       .setPosition(lungeX, -7 + walkBob + lungeY)
@@ -321,6 +345,7 @@ export class Player {
     this.figure.rotation =
       swing * 0.03 +
       this.facing * this.moveLeanX * 0.065 +
+      idleGlance * 0.035 +
       this.facing * this.castAim.x * stroke * (this.castKind === 'skill' ? 0.14 : 0.095) -
       this.facing * this.hurtDir * hurtKick * 0.16;
 
@@ -342,7 +367,8 @@ export class Player {
     // Articulated flowing back cape with breeze, velocity trail & cast whip
     const capeBaseY = (MAGE_ART.pivots.cape.y - 128) * 0.5;
     const capeRot =
-      breeze * 0.045 +
+      breeze * 0.055 +
+      idleFloat * 0.1 +
       this.moveBlend * 0.16 +
       swing * 0.08 +
       stroke * (this.castKind === 'basic' ? 0.14 : 0.28) +
@@ -351,18 +377,20 @@ export class Player {
     this.cape
       .setPosition(-this.moveBlend * 1.2 - stroke * 1.5, capeBaseY)
       .setRotation(capeRot)
-      .setScale(s * (1 + this.moveBlend * 0.12 + stroke * 0.14 + breeze * 0.025), s * (1 + levitate * 0.1));
+      .setScale(s * (1 + this.moveBlend * 0.12 + stroke * 0.14 + breeze * 0.03 + idleFloat * 0.06), s * (1 + levitate * 0.1 + idleFloat * 0.04));
 
-    // Articulated head & wizard hat with aim tracking, secondary bounce & cast/hurt tilt
+    // Articulated head & wizard hat with aim tracking, secondary bounce, idle glance & cast/hurt tilt
     const headBaseY = (MAGE_ART.pivots.head.y - 128) * 0.5;
     const headBob = this.moving ? -Math.abs(Math.sin(stridePhase - 0.55)) * 0.9 : -Math.sin(this.idleTime * 0.0032 - 0.5) * 0.65;
     const headTilt =
       this.look.y * 0.085 -
-      swing * 0.04 -
+      swing * 0.04 +
+      idleGlance * 0.13 +
+      idleInspect * 0.09 -
       raise * (this.castKind === 'ultimate' ? 0.18 : 0.08) +
       stroke * 0.06 -
       hurtKick * 0.18;
-    this.head.setPosition(stroke * 0.8, headBaseY + headBob).setRotation(headTilt);
+    this.head.setPosition(stroke * 0.8 + idleInspect * 0.6, headBaseY + headBob).setRotation(headTilt);
 
     // Articulated left bell-sleeve & casting hand
     const armBaseX = (MAGE_ART.pivots.leftArm.x - 64) * 0.5;
@@ -373,11 +401,11 @@ export class Player {
         : this.castKind === 'skill'
           ? raise * 0.82 + stroke * 0.55
           : raise * 0.22 + stroke * 0.34;
-    const armRot = (this.moving ? -swing * 0.28 - 0.08 * this.moveBlend : breath * 0.04) + armCastRot - hurtKick * 0.28;
+    const armRot = (this.moving ? -swing * 0.28 - 0.08 * this.moveBlend : breath * 0.045 + idleFloat * 0.26 + idleGlance * 0.08) + armCastRot - hurtKick * 0.28;
     this.leftArm.setPosition(armBaseX, armBaseY + (this.moving ? 0 : -breath * 0.25)).setRotation(armRot);
 
-    // Arcane casting glow at left hand during E skill / Q ultimate
-    const handPower = this.casting && this.castKind !== 'basic' ? Math.max(raise, stroke) : 0;
+    // Arcane casting glow at left hand during E skill / Q ultimate or idle arcane hover
+    const handPower = this.casting && this.castKind !== 'basic' ? Math.max(raise, stroke) : idleFloat * 0.45;
     if (handPower > 0.05) {
       const hx = armBaseX - Math.sin(armRot) * 16 - Math.cos(armRot) * 4;
       const hy = armBaseY + Math.cos(armRot) * 16 - Math.sin(armRot) * 4;
@@ -389,7 +417,8 @@ export class Player {
     // Hinged school staff & wand crystal glow + cast ring
     const wandWalkX = -swing * 1.3;
     const wandWalkRot = -swing * 0.075;
-    const wandIdleY = this.moving ? 0 : -breath * 1.1;
+    const wandIdleY = this.moving ? 0 : -breath * 1.15 - idleInspect * 3.8 - idleFloat * 3.0;
+    const wandIdleRot = this.moving ? wandWalkRot : -idleInspect * 0.22 + idleFloat * 0.09;
     const wandCastX = this.castKind === 'ultimate' ? stroke * 4.5 : stroke * (this.castKind === 'skill' ? 8.5 : 6.2);
     const wandCastY = this.castKind === 'ultimate' ? -raise * 15 - levitate * 2 + slam * 5 : -raise * (this.castKind === 'skill' ? 12.5 : 9.5);
     const wandCastRot = this.casting
@@ -398,15 +427,15 @@ export class Player {
         : this.castKind === 'skill'
           ? -0.78 * raise + 0.92 * stroke
           : -0.58 * raise + 0.72 * stroke
-      : wandWalkRot;
-    this.wand.setPosition(12 + wandWalkX + wandCastX, 3 + wandIdleY + wandCastY).setRotation(wandCastRot);
+      : wandIdleRot;
+    this.wand.setPosition(12 + wandWalkX + wandCastX - idleInspect * 1.6, 3 + wandIdleY + wandCastY).setRotation(wandCastRot);
 
-    const idleGlowPulse = 0.26 + breath * 0.04;
+    const idleGlowPulse = 0.26 + breath * 0.04 + idleInspect * 0.34 + idleFloat * 0.28;
     const glowBoost = this.castKind === 'ultimate' ? 1.65 : this.castKind === 'skill' ? 1.35 : 1.15;
     const glowPower = Math.max(stroke, raise * 0.7);
     this.wandGlow
-      .setScale(1 + (this.casting ? glowPower * glowBoost : breath * 0.07))
-      .setAlpha(this.casting ? Math.min(1, 0.42 + glowPower * 0.58) : idleGlowPulse);
+      .setScale(1 + (this.casting ? glowPower * glowBoost : breath * 0.08 + idleInspect * 0.38 + idleFloat * 0.32))
+      .setAlpha(this.casting ? Math.min(1, 0.42 + glowPower * 0.58) : Math.min(0.85, idleGlowPulse));
 
     if (this.casting && (stroke > 0.08 || (this.castKind === 'ultimate' && raise > 0.2))) {
       const ringT = this.castKind === 'ultimate' ? Math.max(raise * 0.6, slam) : stroke;
@@ -464,6 +493,7 @@ export class Player {
     this.view.setPosition(ARENA.width / 2, ARENA.height / 2);
     this.distance = 0;
     this.idleTime = 0;
+    this.idleRestTime = 0;
     this.walkTime = 0;
     this.moveBlend = 0;
     this.moveLeanX = 0;

@@ -469,7 +469,9 @@ picker = new SchoolPicker(
   (school, reaction) => {
     scene.audio?.unlock();
     if (reaction === 'cast') scene.audio?.cast(school);
-    else scene.audio?.play(reaction === 'float' ? 'skill_ready' : 'ui_select', { combat: false, priority: 2, volume: 0.65 });
+    else if (reaction === 'overcharge') scene.audio?.play(`${school}_skill`, { combat: false, priority: 2, volume: 0.72 });
+    else if (reaction === 'float') scene.audio?.play('skill_ready', { combat: false, priority: 2, volume: 0.65 });
+    else scene.audio?.play('ui_select', { combat: false, priority: 2, volume: 0.65 });
   },
 );
 summaryPanel = new RunSummaryPanel(element('summary-overlay'), {
