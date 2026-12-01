@@ -6,7 +6,7 @@ import { PLAYER } from '../src/game/config';
 const result=document.querySelector<HTMLPreElement>('#result')!;
 const pause=document.querySelector<HTMLButtonElement>('#pause')!;
 let game:Phaser.Game|undefined,paused=false,facing=1;
-type Rig={leftLeg:Phaser.GameObjects.Image;rightLeg:Phaser.GameObjects.Image;staff:Phaser.GameObjects.Image;figure:Phaser.GameObjects.Container;wand:Phaser.GameObjects.Container};
+type Rig={cape:Phaser.GameObjects.Image;head:Phaser.GameObjects.Image;leftArm:Phaser.GameObjects.Image;leftLeg:Phaser.GameObjects.Image;rightLeg:Phaser.GameObjects.Image;staff:Phaser.GameObjects.Image;figure:Phaser.GameObjects.Container;wand:Phaser.GameObjects.Container};
 function launch(scene:Phaser.Scene):void {
   game?.destroy(true);game?.loop.wake();paused=false;pause.textContent='暂停动作';
   game=new Phaser.Game({type:Phaser.AUTO,parent:'test-game',width:900,height:570,scene,backgroundColor:'#17251f',audio:{noAudio:true}});
@@ -21,8 +21,8 @@ function checks():void {
         for(const gender of ['male','female'] as CharacterGender[])for(const school of SCHOOLS) {
           player.reset();player.setGender(gender);player.setSchool(school);
           const key=mageBodyTexture(school,gender);
-          check(rig.leftLeg.texture.key===`${key}-left`&&rig.rightLeg.texture.key===`${key}-right`,'gender/school legs');
-          check(rig.wand.list.length===2&&rig.figure.list.length===4,'original hands / long robe layers');
+          check(rig.leftLeg.texture.key===`${key}-left`&&rig.rightLeg.texture.key===`${key}-right`&&rig.head.texture.key===`${key}-head`&&rig.cape.texture.key===`${key}-cape`&&rig.leftArm.texture.key===`${key}-arm`,'gender/school articulated parts');
+          check(rig.wand.list.length===3&&rig.figure.list.length===8,'articulated mage rig layers');
           const x=player.view.x;player.update({x:1,y:0},45,{x:1,y:0});
           check(Math.abs(player.view.x-x-player.speed*.045)<.001,'movement speed changed');
           check(rig.leftLeg.rotation*rig.rightLeg.rotation<0,'legs/hand not alternating');

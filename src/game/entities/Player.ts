@@ -4,12 +4,31 @@ import { ARENA, PLAYER, type Direction } from '../config';
 import { Health } from '../combat/Health';
 import { SCHOOL_COLOR } from '../effects/CombatEffects';
 import type { School } from '../upgrades/definitions';
-import { prepareMageTextures, mageBodyTexture, mageStaffTexture, type CharacterGender } from '../art/CharacterTextures';
+import { MAGE_ART, prepareMageTextures, mageBodyTexture, mageStaffTexture, type CharacterGender } from '../art/CharacterTextures';
 import { MAGE_LEGS } from '../art/MageLegTextures';
+
+export type CastKind = 'basic' | 'skill' | 'ultimate';
+
+const CAST_DURATION: Record<CastKind, number> = { basic: 280, skill: 380, ultimate: 560 };
+const TURN_DURATION = 95;
+const HURT_DURATION = 240;
+const DUST_COUNT = 4;
+
+interface DustPuff {
+  sprite: Phaser.GameObjects.Ellipse;
+  age: number;
+  life: number;
+  vx: number;
+  vy: number;
+}
 
 export class Player {
   readonly view: Phaser.GameObjects.Container;
+  private cape: Phaser.GameObjects.Image;
   private mage: Phaser.GameObjects.Image;
+  private head: Phaser.GameObjects.Image;
+  private leftArm: Phaser.GameObjects.Image;
+  private handGlow: Phaser.GameObjects.Arc;
   private staff: Phaser.GameObjects.Image;
   private leftLeg: Phaser.GameObjects.Image;
   private rightLeg: Phaser.GameObjects.Image;
@@ -20,36 +39,77 @@ export class Player {
   private aura: Phaser.GameObjects.Arc;
   private wand: Phaser.GameObjects.Container;
   private wandGlow: Phaser.GameObjects.Arc;
+  private castRing: Phaser.GameObjects.Arc;
+  private dust: DustPuff[] = [];
+  private dustCursor = 0;
+  private lastStepIndex = 0;
+
   private castTime = 0;
+  private castDuration: number = CAST_DURATION.basic;
+  private castKind: CastKind = 'basic';
   private castAim = { x: 1, y: 0 };
   get casting(): boolean { return this.castTime > 0; }
+
   private facing = 1;
-  private look = {x:1,y:0};
-  get aimDirection():Direction{return {...this.look};}
+  private turnTime = 0;
+  private look = { x: 1, y: 0 };
+  get aimDirection(): Direction { return { ...this.look }; }
+
+  private idleTime = 0;
   private walkTime = 0;
+  private moveBlend = 0;
+  private moveLeanX = 0;
   distance = 0;
   moving = false;
   readonly health = new Health(PLAYER.health);
   private knockback = { x: 0, y: 0 };
   private flashTime = 0;
+  private hurtTime = 0;
+  private hurtDir = -1;
+  private tinted = false;
   speed: number = PLAYER.speed;
 
   constructor(private scene: Phaser.Scene, private onHurt?: (healthLost: number, shieldLost: number) => void) {
     this.view = scene.add.container(ARENA.width / 2, ARENA.height / 2).setDepth(10);
     this.aura = scene.add.circle(0, 0, 28, 0x94e3ab, 0.025).setStrokeStyle(1, 0x9be3b4, 0.25);
     this.shadow = scene.add.ellipse(0, 9, 40, 16, 0x000000, 0.35);
+
+    for (let i = 0; i < DUST_COUNT; i++) {
+      const sprite = scene.add.ellipse(0, 12, 8, 4.5, 0xc8d2be, 0).setVisible(false);
+      this.dust.push({ sprite, age: 0, life: 0, vx: 0, vy: 0 });
+    }
+
     this.figure = scene.add.container(0, -7);
     prepareMageTextures(scene);
-    const bodyKey=mageBodyTexture(this.school,this.gender);
-    this.mage = scene.add.image(0, 0, `${bodyKey}-torso`).setOrigin(0.5, 2 / 3).setScale(0.5);
-    this.leftLeg=scene.add.image(-6,19.5,`${bodyKey}-left`).setOrigin(0.5,MAGE_LEGS.overlap/MAGE_LEGS.height).setScale(0.5);
-    this.rightLeg=scene.add.image(6.5,19.5,`${bodyKey}-right`).setOrigin(0.5,MAGE_LEGS.overlap/MAGE_LEGS.height).setScale(0.5);
+    const bodyKey = mageBodyTexture(this.school, this.gender);
+    const s = MAGE_ART.scale;
+    const { cape, torso, head, leftArm } = MAGE_ART.pivots;
+
+    this.cape = scene.add.image((cape.x - 64) * 0.5, (cape.y - 128) * 0.5, `${bodyKey}-cape`)
+      .setOrigin(cape.x / MAGE_ART.width, cape.y / MAGE_ART.height).setScale(s);
+    this.leftLeg = scene.add.image(-6, 19.5, `${bodyKey}-left`)
+      .setOrigin(0.5, MAGE_LEGS.overlap / MAGE_LEGS.height).setScale(s);
+    this.rightLeg = scene.add.image(6.5, 19.5, `${bodyKey}-right`)
+      .setOrigin(0.5, MAGE_LEGS.overlap / MAGE_LEGS.height).setScale(s);
+    this.mage = scene.add.image((torso.x - 64) * 0.5, (torso.y - 128) * 0.5, `${bodyKey}-torso`)
+      .setOrigin(torso.x / MAGE_ART.width, torso.y / MAGE_ART.height).setScale(s);
+    this.head = scene.add.image((head.x - 64) * 0.5, (head.y - 128) * 0.5, `${bodyKey}-head`)
+      .setOrigin(head.x / MAGE_ART.width, head.y / MAGE_ART.height).setScale(s);
+    this.leftArm = scene.add.image((leftArm.x - 64) * 0.5, (leftArm.y - 128) * 0.5, `${bodyKey}-arm`)
+      .setOrigin(leftArm.x / MAGE_ART.width, leftArm.y / MAGE_ART.height).setScale(s);
+    this.handGlow = scene.add.circle(-14, 9, 6.5, SCHOOL_COLOR[this.school], 0)
+      .setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+
     this.wand = scene.add.container(12, 3).setName('mage-wand');
-    this.staff = scene.add.image(0, 0, mageStaffTexture(this.school)).setScale(0.5);
-    this.wandGlow = scene.add.circle(6, -23, 10, 0xffd99b, 0.28).setBlendMode(Phaser.BlendModes.ADD);
-    this.wand.add([this.wandGlow, this.staff]);
-    this.figure.add([this.leftLeg, this.rightLeg, this.mage, this.wand]);
-    this.view.add([this.aura, this.shadow, this.figure]);
+    this.wandGlow = scene.add.circle(6, -23, 10, SCHOOL_COLOR[this.school], 0.28).setBlendMode(Phaser.BlendModes.ADD);
+    this.castRing = scene.add.circle(6, -23, 8, SCHOOL_COLOR[this.school], 0)
+      .setStrokeStyle(1.6, 0xfff4d6, 0.9).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+    this.staff = scene.add.image(0, 0, mageStaffTexture(this.school)).setScale(s);
+    this.wand.add([this.wandGlow, this.castRing, this.staff]);
+
+    this.figure.add([this.cape, this.leftLeg, this.rightLeg, this.mage, this.head, this.leftArm, this.handGlow, this.wand]);
+    this.view.add([this.aura, this.shadow, ...this.dust.map(d => d.sprite), this.figure]);
+    this.pose();
   }
 
   setGender(gender: CharacterGender): void {
@@ -63,20 +123,33 @@ export class Player {
       this.refreshLimbs();
       this.staff.setTexture(mageStaffTexture(school));
     }
-    this.wandGlow.setFillStyle(SCHOOL_COLOR[school]);
+    const color = SCHOOL_COLOR[school];
+    this.wandGlow.setFillStyle(color);
+    this.handGlow.setFillStyle(color);
+    this.castRing.setStrokeStyle(1.6, color, 0.9);
     this.pose();
   }
 
   update(direction: Direction, delta: number, aim: Direction | null = null): void {
     // Movement never changes the stored casting direction.
-    if(aim){
-      const length=Math.hypot(aim.x,aim.y);
-      if(length>0){this.look.x=aim.x/length;this.look.y=aim.y/length;}
+    if (aim) {
+      const length = Math.hypot(aim.x, aim.y);
+      if (length > 0) {
+        this.look.x = aim.x / length;
+        this.look.y = aim.y / length;
+      }
     }
-    if(delta===0){this.pose();return;}
+    if (delta === 0) {
+      this.pose();
+      return;
+    }
+    this.idleTime += delta;
     this.health.update(delta);
     this.castTime = Math.max(0, this.castTime - delta);
     this.flashTime = Math.max(0, this.flashTime - delta);
+    this.turnTime = Math.max(0, this.turnTime - delta);
+    this.hurtTime = Math.max(0, this.hurtTime - delta);
+
     const previousX = this.view.x;
     const previousY = this.view.y;
     const step = this.speed * delta / 1000;
@@ -86,52 +159,284 @@ export class Player {
     const decay = Math.exp(-delta / 100);
     this.knockback.x *= decay;
     this.knockback.y *= decay;
-    const traveled = Math.hypot(this.view.x - previousX, this.view.y - previousY);
+
+    const dx = this.view.x - previousX;
+    const dy = this.view.y - previousY;
+    const traveled = Math.hypot(dx, dy);
     this.distance += traveled;
-    this.moving = traveled > 0.01;
+    const hasInput = direction.x !== 0 || direction.y !== 0;
+    this.moving = traveled > 0.01 && hasInput;
+
     const facingX = this.casting ? this.castAim.x : aim?.x || direction.x;
-    if (facingX !== 0) this.facing = Math.sign(facingX);
-    if (this.moving && (direction.x!==0 || direction.y!==0)) this.walkTime += Math.min(traveled,Math.hypot(direction.x*step,direction.y*step));
-    // Knockback moves the actor but does not make it walk.
-    this.moving = this.moving && (direction.x!==0 || direction.y!==0);
+    if (facingX !== 0) {
+      const nextFacing = Math.sign(facingX);
+      if (nextFacing !== this.facing) {
+        this.facing = nextFacing;
+        this.turnTime = TURN_DURATION;
+      }
+    }
+
+    if (this.moving) {
+      const walkStep = Math.min(traveled, Math.hypot(direction.x * step, direction.y * step));
+      this.walkTime += walkStep;
+      const stepIndex = Math.floor(this.walkTime / 36);
+      if (stepIndex !== this.lastStepIndex) {
+        this.lastStepIndex = stepIndex;
+        this.spawnDust(stepIndex % 2 === 0 ? -5 : 5, -direction.x, -direction.y);
+      }
+    }
+
+    const blendRate = 1 - Math.exp(-delta / 75);
+    this.moveBlend += ((this.moving ? 1 : 0) - this.moveBlend) * blendRate;
+    const targetLean = this.moving ? direction.x : 0;
+    this.moveLeanX += (targetLean - this.moveLeanX) * blendRate;
+
+    this.updateDust(delta, dx, dy);
     this.pose();
   }
 
-  private refreshLimbs():void {
-    const key=mageBodyTexture(this.school,this.gender);
+  private spawnDust(footX: number, dirX: number, dirY: number): void {
+    const puff = this.dust[this.dustCursor];
+    this.dustCursor = (this.dustCursor + 1) % this.dust.length;
+    puff.age = 0;
+    puff.life = 250;
+    puff.vx = dirX * 14;
+    puff.vy = dirY * 8 - 6;
+    puff.sprite.setPosition(footX * this.facing, 11).setScale(0.65).setAlpha(0.36).setVisible(true);
+  }
+
+  private updateDust(delta: number, moveDx: number, moveDy: number): void {
+    const dt = delta / 1000;
+    for (const puff of this.dust) {
+      if (puff.life <= 0) continue;
+      puff.age += delta;
+      if (puff.age >= puff.life) {
+        puff.life = 0;
+        puff.sprite.setVisible(false);
+        continue;
+      }
+      const t = puff.age / puff.life;
+      puff.sprite.x += puff.vx * dt - moveDx;
+      puff.sprite.y += puff.vy * dt - moveDy;
+      puff.sprite.setScale(0.65 + t * 0.95).setAlpha((1 - t) * 0.34);
+    }
+  }
+
+  private refreshLimbs(): void {
+    const key = mageBodyTexture(this.school, this.gender);
+    this.cape.setTexture(`${key}-cape`);
     this.mage.setTexture(`${key}-torso`);
-    this.leftLeg.setTexture(`${key}-left`);this.rightLeg.setTexture(`${key}-right`);
+    this.head.setTexture(`${key}-head`);
+    this.leftArm.setTexture(`${key}-arm`);
+    this.leftLeg.setTexture(`${key}-left`);
+    this.rightLeg.setTexture(`${key}-right`);
   }
 
-  /** Successful casts animate the existing body and hinged staff, never delay damage. */
-  cast(aim: Direction, school: School): void {
-    this.look.x=aim.x;this.look.y=aim.y;
-    this.castTime = 280;
-    this.castAim.x = aim.x; this.castAim.y = aim.y;
-    if (Math.abs(aim.x) > 0.01) this.facing = Math.sign(aim.x);
-    this.wandGlow.setFillStyle(SCHOOL_COLOR[school]);
+  /** Successful casts animate the articulated body, arm, cape, and hinged staff; never delay damage. */
+  cast(aim: Direction, school: School, kind: CastKind = 'basic'): void {
+    const len = Math.hypot(aim.x, aim.y) || 1;
+    this.look.x = aim.x / len;
+    this.look.y = aim.y / len;
+    this.castKind = kind;
+    this.castDuration = CAST_DURATION[kind];
+    this.castTime = this.castDuration;
+    this.castAim.x = this.look.x;
+    this.castAim.y = this.look.y;
+    if (Math.abs(aim.x) > 0.01) {
+      const nextFacing = Math.sign(aim.x);
+      if (nextFacing !== this.facing) {
+        this.facing = nextFacing;
+        this.turnTime = TURN_DURATION;
+      }
+    }
+    const color = SCHOOL_COLOR[school];
+    this.wandGlow.setFillStyle(color);
+    this.handGlow.setFillStyle(color);
+    this.castRing.setStrokeStyle(1.6, color, 0.9);
     this.pose();
+  }
+
+  private setHitTint(active: boolean): void {
+    if (active === this.tinted) return;
+    this.tinted = active;
+    const parts = [this.cape, this.mage, this.head, this.leftArm, this.staff, this.leftLeg, this.rightLeg];
+    if (active) {
+      for (const p of parts) p.setTintFill(0xffe1d4);
+    } else {
+      for (const p of parts) p.clearTint();
+    }
   }
 
   private pose(): void {
-    const swing = this.moving ? Math.sin(this.walkTime * Math.PI*2/72) : 0;
-    const bob = this.moving ? -Math.abs(swing)*0.8 : 0;
-    const progress = 1 - this.castTime / 280;
-    const stroke = this.casting ? Math.sin(progress * Math.PI) : 0;
-    const raise = this.casting ? Math.sin(Math.min(1, progress * 3) * Math.PI / 2) * (1 - progress) : 0;
-    this.figure.setPosition(this.castAim.x * stroke * 4, -7 + bob + this.castAim.y * stroke * 3).setScale(this.facing * (1 + stroke * 0.04), 1 - stroke * 0.04);
-    this.figure.rotation = swing*0.025 + this.facing * this.castAim.x * stroke * 0.1;
-    this.leftLeg.setPosition(-6-swing*1.7,19.5-bob-Math.max(0,swing)*1.3).setRotation(swing*0.13);
-    this.rightLeg.setPosition(6.5+swing*1.7,19.5-bob-Math.max(0,-swing)*1.3).setRotation(-swing*0.13);
-    this.wand.setPosition(12 + stroke * 6, 3 - raise * 10).setRotation(this.casting ? -0.55 * raise + 0.7 * stroke : 0);
-    this.wandGlow.setScale(1 + stroke * 1.15).setAlpha(this.casting ? 0.45 + stroke * 0.55 : 0.26);
-    this.shadow.scaleX = 1 + Math.abs(bob) * 0.035;
+    const s = MAGE_ART.scale;
+    const breath = Math.sin(this.idleTime * 0.0032);
+    const breeze = Math.sin(this.idleTime * 0.0024);
+
+    // Distance-driven walk cycle (neutral 0 when not moving)
+    const stridePhase = this.walkTime * (Math.PI * 2 / 72);
+    const swing = this.moving ? Math.sin(stridePhase) : 0;
+    const doubleBeat = this.moving ? Math.abs(swing) : 0;
+    const walkBob = this.moving ? -doubleBeat * 1.45 : -breath * 0.4;
+
+    // Smooth turn-flip squash (keeps sign strictly = this.facing on frame 1)
+    const turnEase = 1 - this.turnTime / TURN_DURATION;
+    const turnWidth = this.turnTime > 0 ? 0.72 + 0.28 * Math.sin(turnEase * Math.PI * 0.5) : 1;
+
+    // Hurt recoil curve (purely visual; preserves invulnerability blink & physics)
+    const hurtP = this.hurtTime > 0 ? this.hurtTime / HURT_DURATION : 0;
+    const hurtKick = Math.sin(hurtP * Math.PI);
+    this.setHitTint(this.hurtTime > HURT_DURATION - 90);
+
+    // Cast motion curves differentiated by basic / skill / ultimate
+    const p = this.casting ? 1 - this.castTime / this.castDuration : 0;
+    let stroke = 0;
+    let raise = 0;
+    let levitate = 0;
+    let slam = 0;
+    if (this.casting) {
+      if (this.castKind === 'basic') {
+        raise = Math.sin(Math.min(1, p * 3.2) * Math.PI * 0.5) * (1 - p);
+        stroke = Math.sin(p * Math.PI);
+      } else if (this.castKind === 'skill') {
+        raise = p < 0.28 ? Math.sin((p / 0.28) * Math.PI * 0.5) : Math.max(0, 1 - (p - 0.28) / 0.45);
+        stroke = p < 0.2 ? 0 : Math.sin(Math.min(1, (p - 0.2) / 0.8) * Math.PI);
+      } else {
+        // Ultimate: graceful levitation + overhead charge (0..0.46), then decisive release slam (0.46..1)
+        levitate = Math.sin(Math.min(1, p / 0.72) * Math.PI);
+        raise = p < 0.46 ? Math.sin((p / 0.46) * Math.PI * 0.5) : Math.max(0, 1 - (p - 0.46) / 0.3);
+        slam = p < 0.42 ? 0 : Math.sin(Math.min(1, (p - 0.42) / 0.58) * Math.PI);
+        stroke = Math.max(slam, raise * 0.35);
+      }
+    }
+
+    const castReach = this.castKind === 'skill' ? 6.2 : this.castKind === 'ultimate' ? 4.5 : 4.2;
+    const lungeX = this.castAim.x * stroke * castReach - this.hurtDir * hurtKick * 3.5;
+    const lungeY = this.castAim.y * stroke * (castReach * 0.7) - levitate * 8.5;
+    const squashX = 1 + stroke * 0.045 + slam * 0.055 - levitate * 0.04 + (doubleBeat - 0.5) * 0.025 * this.moveBlend;
+    const squashY = 1 - stroke * 0.04 - slam * 0.06 + levitate * 0.05 + (0.5 - doubleBeat) * 0.025 * this.moveBlend;
+
+    this.figure
+      .setPosition(lungeX, -7 + walkBob + lungeY)
+      .setScale(this.facing * turnWidth * squashX, squashY);
+    this.figure.rotation =
+      swing * 0.03 +
+      this.facing * this.moveLeanX * 0.065 +
+      this.facing * this.castAim.x * stroke * (this.castKind === 'skill' ? 0.14 : 0.095) -
+      this.facing * this.hurtDir * hurtKick * 0.16;
+
+    // Articulated torso subtle breathing
+    const breathScale = this.moving ? 1 : 1 + breath * 0.018;
+    this.mage.setPosition(0, this.moving ? 0 : -breath * 0.3).setScale(s, s * breathScale);
+
+    // Legs: crisp alternating stride when moving, dangling softly during Q levitation, neutral 0 at idle
+    const floatLeg = levitate * 0.13;
+    const leftLift = this.moving ? Math.max(0, swing) * 2.2 : 0;
+    const rightLift = this.moving ? Math.max(0, -swing) * 2.2 : 0;
+    this.leftLeg
+      .setPosition(-6 - swing * 2.3, 19.5 - walkBob * 0.55 - leftLift + levitate * 1.6)
+      .setRotation(swing * 0.21 + floatLeg);
+    this.rightLeg
+      .setPosition(6.5 + swing * 2.3, 19.5 - walkBob * 0.55 - rightLift + levitate * 1.6)
+      .setRotation(-swing * 0.21 - floatLeg);
+
+    // Articulated flowing back cape with breeze, velocity trail & cast whip
+    const capeBaseY = (MAGE_ART.pivots.cape.y - 128) * 0.5;
+    const capeRot =
+      breeze * 0.045 +
+      this.moveBlend * 0.16 +
+      swing * 0.08 +
+      stroke * (this.castKind === 'basic' ? 0.14 : 0.28) +
+      levitate * 0.12 +
+      hurtKick * 0.22;
+    this.cape
+      .setPosition(-this.moveBlend * 1.2 - stroke * 1.5, capeBaseY)
+      .setRotation(capeRot)
+      .setScale(s * (1 + this.moveBlend * 0.12 + stroke * 0.14 + breeze * 0.025), s * (1 + levitate * 0.1));
+
+    // Articulated head & wizard hat with aim tracking, secondary bounce & cast/hurt tilt
+    const headBaseY = (MAGE_ART.pivots.head.y - 128) * 0.5;
+    const headBob = this.moving ? -Math.abs(Math.sin(stridePhase - 0.55)) * 0.9 : -Math.sin(this.idleTime * 0.0032 - 0.5) * 0.65;
+    const headTilt =
+      this.look.y * 0.085 -
+      swing * 0.04 -
+      raise * (this.castKind === 'ultimate' ? 0.18 : 0.08) +
+      stroke * 0.06 -
+      hurtKick * 0.18;
+    this.head.setPosition(stroke * 0.8, headBaseY + headBob).setRotation(headTilt);
+
+    // Articulated left bell-sleeve & casting hand
+    const armBaseX = (MAGE_ART.pivots.leftArm.x - 64) * 0.5;
+    const armBaseY = (MAGE_ART.pivots.leftArm.y - 128) * 0.5;
+    const armCastRot =
+      this.castKind === 'ultimate'
+        ? raise * 1.25 + slam * 0.4
+        : this.castKind === 'skill'
+          ? raise * 0.82 + stroke * 0.55
+          : raise * 0.22 + stroke * 0.34;
+    const armRot = (this.moving ? -swing * 0.28 - 0.08 * this.moveBlend : breath * 0.04) + armCastRot - hurtKick * 0.28;
+    this.leftArm.setPosition(armBaseX, armBaseY + (this.moving ? 0 : -breath * 0.25)).setRotation(armRot);
+
+    // Arcane casting glow at left hand during E skill / Q ultimate
+    const handPower = this.casting && this.castKind !== 'basic' ? Math.max(raise, stroke) : 0;
+    if (handPower > 0.05) {
+      const hx = armBaseX - Math.sin(armRot) * 16 - Math.cos(armRot) * 4;
+      const hy = armBaseY + Math.cos(armRot) * 16 - Math.sin(armRot) * 4;
+      this.handGlow.setPosition(hx, hy).setScale(0.7 + handPower * 1.05).setAlpha(handPower * 0.65).setVisible(true);
+    } else {
+      this.handGlow.setVisible(false);
+    }
+
+    // Hinged school staff & wand crystal glow + cast ring
+    const wandWalkX = -swing * 1.3;
+    const wandWalkRot = -swing * 0.075;
+    const wandIdleY = this.moving ? 0 : -breath * 1.1;
+    const wandCastX = this.castKind === 'ultimate' ? stroke * 4.5 : stroke * (this.castKind === 'skill' ? 8.5 : 6.2);
+    const wandCastY = this.castKind === 'ultimate' ? -raise * 15 - levitate * 2 + slam * 5 : -raise * (this.castKind === 'skill' ? 12.5 : 9.5);
+    const wandCastRot = this.casting
+      ? this.castKind === 'ultimate'
+        ? -0.85 * raise + 0.95 * slam
+        : this.castKind === 'skill'
+          ? -0.78 * raise + 0.92 * stroke
+          : -0.58 * raise + 0.72 * stroke
+      : wandWalkRot;
+    this.wand.setPosition(12 + wandWalkX + wandCastX, 3 + wandIdleY + wandCastY).setRotation(wandCastRot);
+
+    const idleGlowPulse = 0.26 + breath * 0.04;
+    const glowBoost = this.castKind === 'ultimate' ? 1.65 : this.castKind === 'skill' ? 1.35 : 1.15;
+    const glowPower = Math.max(stroke, raise * 0.7);
+    this.wandGlow
+      .setScale(1 + (this.casting ? glowPower * glowBoost : breath * 0.07))
+      .setAlpha(this.casting ? Math.min(1, 0.42 + glowPower * 0.58) : idleGlowPulse);
+
+    if (this.casting && (stroke > 0.08 || (this.castKind === 'ultimate' && raise > 0.2))) {
+      const ringT = this.castKind === 'ultimate' ? Math.max(raise * 0.6, slam) : stroke;
+      this.castRing
+        .setScale(0.75 + ringT * (this.castKind === 'ultimate' ? 2.2 : this.castKind === 'skill' ? 1.75 : 1.25))
+        .setAlpha(Math.max(0, (1 - p) * 0.75))
+        .setVisible(true);
+    } else {
+      this.castRing.setVisible(false);
+    }
+
+    // Ground shadow responds to walk bounce & Q levitation
+    const shadowShrink = 1 - levitate * 0.24;
+    this.shadow.setScale((1 + Math.abs(walkBob) * 0.03) * shadowShrink, shadowShrink).setAlpha(0.35 - levitate * 0.14);
+
     const shielded = this.health.shield > 0;
     const lowHp = this.health.current <= this.health.maximum * 0.3;
-    this.aura.setAlpha(this.moving ? 0.78 : 1).setScale(this.casting ? 1 + stroke * 0.08 : 1);
-    this.aura.setFillStyle(this.health.protected ? 0xff9b85 : shielded ? 0x82caf5 : lowHp ? 0xff6e5a : SCHOOL_COLOR[this.school], this.health.protected ? 0.1 : shielded ? 0.065 : lowHp ? 0.06 : 0.035);
+    this.aura
+      .setAlpha(this.moving ? 0.78 : 1)
+      .setScale(this.casting ? 1 + glowPower * (this.castKind === 'ultimate' ? 0.24 : 0.1) : 1 + breath * 0.015);
+    this.aura.setFillStyle(
+      this.health.protected ? 0xff9b85 : shielded ? 0x82caf5 : lowHp ? 0xff6e5a : SCHOOL_COLOR[this.school],
+      this.health.protected ? 0.1 : shielded ? 0.065 : lowHp ? 0.06 : 0.035,
+    );
     this.figure.setAlpha(this.health.protected && Math.floor(this.flashTime / 75) % 2 === 0 ? 0.4 : 1);
-    this.aura.setStrokeStyle(this.health.protected || shielded ? 2 : 1.3, this.health.protected ? 0xffa18b : shielded ? 0x8ad8ff : lowHp ? 0xff8270 : SCHOOL_COLOR[this.school], this.health.protected ? 0.9 : shielded ? 0.65 : lowHp ? 0.6 : 0.35);
+    this.aura.setStrokeStyle(
+      this.health.protected || shielded ? 2 : 1.3,
+      this.health.protected ? 0xffa18b : shielded ? 0x8ad8ff : lowHp ? 0xff8270 : SCHOOL_COLOR[this.school],
+      this.health.protected ? 0.9 : shielded ? 0.65 : lowHp ? 0.6 : 0.35,
+    );
   }
 
   hurt(damage: number, sourceX: number, sourceY: number): boolean {
@@ -141,12 +446,16 @@ export class Player {
     const audio = audioFor(this.scene);
     if (shield > 0 && this.health.shield === 0) audio?.play('shield_break', { priority: 3 });
     if (this.health.dead) audio?.play('defeat', { combat: false, priority: 3 });
-    else if (this.health.current < health) audio?.variant('hurt', this.gender === 'male' ? ['player_hurt_01','player_hurt_03'] : ['player_hurt_02','player_hurt_04'], { priority: 3, volume: 0.85 });
+    else if (this.health.current < health) {
+      audio?.variant('hurt', this.gender === 'male' ? ['player_hurt_01', 'player_hurt_03'] : ['player_hurt_02', 'player_hurt_04'], { priority: 3, volume: 0.85 });
+    }
     const dx = this.view.x - sourceX;
     const dy = this.view.y - sourceY;
     const length = Math.hypot(dx, dy) || 1;
     this.knockback.x = (dx === 0 && dy === 0 ? 1 : dx / length) * 330;
     this.knockback.y = dy / length * 330;
+    this.hurtDir = dx === 0 ? -this.facing : Math.sign(dx);
+    this.hurtTime = HURT_DURATION;
     this.flashTime = PLAYER.invulnerability;
     return true;
   }
@@ -154,14 +463,32 @@ export class Player {
   reset(): void {
     this.view.setPosition(ARENA.width / 2, ARENA.height / 2);
     this.distance = 0;
+    this.idleTime = 0;
     this.walkTime = 0;
+    this.moveBlend = 0;
+    this.moveLeanX = 0;
+    this.lastStepIndex = 0;
     this.moving = false;
     this.facing = 1;
-    this.look.x=1;this.look.y=0;
+    this.turnTime = 0;
+    this.hurtTime = 0;
+    this.look.x = 1;
+    this.look.y = 0;
     this.health.reset();
     this.knockback.x = this.knockback.y = 0;
     this.flashTime = this.castTime = 0;
-    this.wandGlow.setFillStyle(SCHOOL_COLOR[this.school]);
+    this.castKind = 'basic';
+    this.castDuration = CAST_DURATION.basic;
+    this.setHitTint(false);
+    for (const puff of this.dust) {
+      puff.life = 0;
+      puff.age = 0;
+      puff.sprite.setVisible(false);
+    }
+    const color = SCHOOL_COLOR[this.school];
+    this.wandGlow.setFillStyle(color);
+    this.handGlow.setFillStyle(color);
+    this.castRing.setStrokeStyle(1.6, color, 0.9);
     this.update({ x: 0, y: 0 }, 0);
   }
 }

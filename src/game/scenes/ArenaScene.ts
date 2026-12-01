@@ -583,7 +583,7 @@ export class ArenaScene extends Phaser.Scene {
         const school = this.builds.snapshot.build.school;
         this.stats.recordCast('basic');
         this.audio.cast(school);
-        this.player.cast(attack, school);
+        this.player.cast(attack, school, 'basic');
         this.enemies.effects.muzzle(this.player.view.x, this.player.view.y, school, attack);
         this.movement.consumeAttack();
         this.publish();
@@ -691,7 +691,7 @@ export class ArenaScene extends Phaser.Scene {
     const aim = this.skillAim();
     if (!this.skill.cast(this.player.view.x, this.player.view.y, aim, this.enemies)) return false;
     this.stats.recordCast('skill');
-    this.player.cast(aim, this.builds.snapshot.build.school);
+    this.player.cast(aim, this.builds.snapshot.build.school, 'skill');
     if (this.won || this.builds.pendingChoice || this.pendingWaveClears.length > 0) this.movement.setEnabled(false);
     this.publish();
     return true;
@@ -702,7 +702,7 @@ export class ArenaScene extends Phaser.Scene {
     const aim=this.movement.readAttack() ?? this.touchAim() ?? this.player.aimDirection;
     if (!this.ultimate.cast(this.player.view.x, this.player.view.y, this.enemies, aim)) return false;
     this.stats.recordCast('ultimate');
-    this.player.cast(aim, this.builds.snapshot.build.school);
+    this.player.cast(aim, this.builds.snapshot.build.school, 'ultimate');
     if (this.won || this.builds.pendingChoice || this.pendingWaveClears.length > 0) this.movement.setEnabled(false);
     this.publish();
     return true;
