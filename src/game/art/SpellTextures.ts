@@ -333,33 +333,34 @@ export function prepareLightningTextures(scene: Phaser.Scene): void {
     c.fillStyle='#fff6c8';c.strokeStyle='#a8c4ff';c.lineWidth=1.2;c.lineJoin='round';
     c.beginPath();c.moveTo(35,9);c.lineTo(20,34);c.lineTo(31,31);c.lineTo(27,55);c.lineTo(44,26);c.lineTo(34,29);c.closePath();c.fill();c.stroke();
   });
-  // Three distinct discharge burst styles (0: 6-spike star, 1: broken crackle ring, 2: 4-way cross pulse).
+  // Three cohesive center-outward jagged lightning discharge bursts (no outer rings or geometric frames).
+  const dischargeSets:readonly (readonly [number,number,number,number])[][]=[
+    [[0.08,56,6,1],[1.12,48,-5,0],[2.18,58,7,1],[3.24,46,-6,0],[4.28,54,5,1],[5.36,50,-7,0]],
+    [[0.35,58,-6,1],[1.18,44,5,0],[1.98,55,-7,1],[2.92,48,6,0],[3.82,60,-5,1],[4.76,45,7,1],[5.62,52,-5,0]],
+    [[0.22,52,7,1],[1.32,59,-6,1],[2.38,45,6,0],[3.42,57,-7,1],[4.52,48,5,0],[5.58,55,-6,1]],
+  ];
   for(let v=0;v<SPELL_VARIANTS.lightningDischarge;v++)make(`lightning-discharge-detail-${v}`,128,128,c=>{
-    cloud(c,64,64,54,54,[[0,'#fff8dfaa'],[0.35,'#a6cbff48'],[0.75,'#8d68ff1c'],[1,'#6238cc00']]);
-    const passes=[[6,'#987aff38'],[3,'#9cc8ff90'],[1.6,'#fff9dc']] as const;
-    if(v===0){
-      c.strokeStyle='#b8d6ff70';c.lineWidth=1.5;c.beginPath();c.arc(64,64,45,0,Math.PI*2);c.stroke();
-      for(let i=0;i<6;i++){
-        const a=i*Math.PI/3+(i%2)*0.16,cs=Math.cos(a),sn=Math.sin(a),len=48+(i%2)*9;
-        strokePath(c,[64+10*cs,64+10*sn,64+26*cs-6*sn,64+26*sn+6*cs,64+36*cs+4*sn,64+36*sn-4*cs,64+len*cs,64+len*sn],passes);
+    cloud(c,64,64,48,48,[[0,'#fffce6cc'],[0.28,'#a8ceff58'],[0.65,'#8d68ff20'],[1,'#6238cc00']]);
+    const passes=[[6.5,'#987aff38'],[3.2,'#9cc8ff92'],[1.7,'#fffbe6']] as const;
+    const subPasses=[[3,'#94c4ff50'],[1.2,'#eef6ff']] as const;
+    const rays=dischargeSets[v%3];
+    for(let i=0;i<rays.length;i++){
+      const [a,len,bend,fork]=rays[i],cs=Math.cos(a),sn=Math.sin(a);
+      const r1=len*0.36,r2=len*0.68;
+      const p1x=64+r1*cs-bend*sn,p1y=64+r1*sn+bend*cs;
+      const p2x=64+r2*cs+bend*0.85*sn,p2y=64+r2*sn-bend*0.85*cs;
+      const p3x=64+len*cs,p3y=64+len*sn;
+      strokePath(c,[64+4*cs,64+4*sn,p1x,p1y,p2x,p2y,p3x,p3y],passes);
+      if(fork){
+        const fa=a+(i%2===0?0.46:-0.46),fl=14+(i%3)*4;
+        strokePath(c,[p2x,p2y,p2x+Math.cos(fa)*fl*0.55,p2y+Math.sin(fa)*fl*0.55,p2x+Math.cos(fa+(i%2?0.18:-0.18))*fl,p2y+Math.sin(fa+(i%2?0.18:-0.18))*fl],subPasses);
       }
-    }else if(v===1){
-      for(let i=0;i<4;i++){
-        const st=i*Math.PI/2+0.18,pts:number[]=[];
-        for(let k=0;k<=5;k++){
-          const a=st+k*0.24,r=43+(k%2?7:-6);
-          pts.push(64+Math.cos(a)*r,64+Math.sin(a)*r);
-        }
-        strokePath(c,pts,passes);
-      }
-      cloud(c,64,64,12,12,[[0,'#ffffff'],[0.6,'#d2e8ff99'],[1,'#9cbaff00']]);
-    }else{
-      for(let i=0;i<4;i++){
-        const a=i*Math.PI/2+Math.PI/4,cs=Math.cos(a),sn=Math.sin(a);
-        strokePath(c,[64+8*cs,64+8*sn,64+26*cs+7*sn,64+26*sn-7*cs,64+42*cs-5*sn,64+42*sn+5*cs,64+58*cs,64+58*sn],passes);
-      }
-      c.strokeStyle='#e2f0ffcc';c.lineWidth=1.8;c.beginPath();
-      c.moveTo(64,44);c.lineTo(84,64);c.lineTo(64,84);c.lineTo(44,64);c.closePath();c.stroke();
+    }
+    cloud(c,64,64,14,14,[[0,'#ffffff'],[0.5,'#fff4c2cc'],[1,'#9cbaff00']]);
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3+0.4+v*0.5,r=42+(i%3)*7;
+      c.fillStyle=i%2?'#fff8d6cc':'#b4d6ffaa';
+      c.beginPath();c.arc(64+Math.cos(a)*r,64+Math.sin(a)*r,1.5+(i%2)*0.6,0,Math.PI*2);c.fill();
     }
   });
   // Three distinct arc styles (0: sharp zigzag, 1: twin intertwined filaments, 2: rapid crackle + big mid fork).
