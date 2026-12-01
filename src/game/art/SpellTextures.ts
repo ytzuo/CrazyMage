@@ -50,76 +50,68 @@ function flameWisp(ctx:CanvasRenderingContext2D,x:number,y:number,angle:number,l
   ctx.bezierCurveTo(-w*0.8,len*0.28,-w,-len*0.1,0,-len*0.7);ctx.closePath();ctx.fill();
   ctx.restore();
 }
-/** Three distinct, restrained explosion silhouettes (0: cloud blossom, 1: 7-tongue star, 2: hollow blast ring). */
+/** Three cohesive, organically varied explosion puffs (shared fiery cloud silhouette with subtle lobe & flick differences). */
 function fireBurst(ctx:CanvasRenderingContext2D,variant:number,nova:boolean):void {
   const cx=96,cy=96,boost=nova?1.08:1;
-  cloud(ctx,cx,cy,78*boost,74*boost,[[0,'#ffcf7738'],[.52,'#eb622824'],[1,'#72251600']]);
-  if(variant===0){
-    for(let i=0;i<7;i++){
-      const a=i*Math.PI*2/7+0.3,r=22+(i%3)*11;
-      cloud(ctx,cx+Math.cos(a)*r,cy+Math.sin(a)*r,(27+(i%3)*7)*boost,(23+(i%2)*8)*boost,[[0,'#ffe8b0a0'],[.38,'#ff964280'],[.78,'#c43b1e2e'],[1,'#69241a00']]);
-    }
-    cloud(ctx,cx,cy,32*boost,30*boost,[[0,'#fffce8d8'],[.45,'#ffd588a4'],[.85,'#ff8c382c'],[1,'#ff7a2e00']]);
-  }else if(variant===1){
-    for(let i=0;i<7;i++){
-      const a=i*Math.PI*2/7+(i%2)*0.18,r=34+(i%3)*8;
-      flameWisp(ctx,cx+Math.cos(a)*r*0.55,cy+Math.sin(a)*r*0.55,a+Math.PI/2,(44+(i%3)*12)*boost,(11+(i%2)*3.5)*boost,0.88);
-    }
-    cloud(ctx,cx,cy,26*boost,26*boost,[[0,'#fffbe6e6'],[.45,'#ffbe6099'],[1,'#e85a2400']]);
-    if(nova){ctx.strokeStyle='#ffb96650';ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(cx,cy,72,0,Math.PI*2);ctx.stroke();}
-  }else{
-    ctx.strokeStyle='#ff8a3d80';ctx.lineWidth=nova?7.5:5.5;ctx.beginPath();ctx.arc(cx,cy,54*boost,0,Math.PI*2);ctx.stroke();
-    ctx.strokeStyle='#ffe6a6a0';ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(cx,cy,54*boost,0,Math.PI*2);ctx.stroke();
-    for(let i=0;i<5;i++){
-      const st=i*Math.PI*2/5+0.2;
-      ctx.strokeStyle='#ffb45499';ctx.lineWidth=4;ctx.lineCap='round';
-      ctx.beginPath();ctx.arc(cx,cy,(44+(i%2)*14)*boost,st,st+0.68);ctx.stroke();
-    }
-    cloud(ctx,cx,cy,20*boost,20*boost,[[0,'#fff7d8c2'],[.5,'#ffa64a4d'],[1,'#d9462000']]);
+  cloud(ctx,cx,cy,76*boost,72*boost,[[0,'#ffcf7738'],[.5,'#eb622826'],[1,'#72251600']]);
+  const lobeSets:readonly (readonly [number,number,number,number])[][]=[
+    [[0.15,24,30,25],[1.22,28,26,24],[2.35,23,29,23],[3.48,30,25,22],[4.62,25,28,25],[5.58,27,24,22]],
+    [[0.45,27,31,24],[1.55,21,27,25],[2.68,31,25,22],[3.72,24,29,24],[4.85,29,24,21],[5.82,22,27,24]],
+    [[0.05,29,26,23],[1.05,23,31,26],[2.12,28,25,23],[3.25,24,28,25],[4.32,31,26,22],[5.35,23,29,24]],
+  ];
+  const lobes=lobeSets[variant%3];
+  for(let i=0;i<lobes.length;i++){
+    const [a,r,rx,ry]=lobes[i];
+    cloud(ctx,cx+Math.cos(a)*r*boost,cy+Math.sin(a)*r*boost,rx*boost,ry*boost,[[0,'#ffe7ae9e'],[.36,'#ff943e80'],[.74,'#c93e1e30'],[1,'#69241a00']]);
   }
-  for(let i=0;i<(nova?12:8);i++){
-    const a=i*2.39996+variant,r=56+(i%4)*8;
-    ctx.fillStyle=i%2?'#ffe29acc':'#ff944ca0';
-    ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1.5+(i%2)*0.8,0,Math.PI*2);ctx.fill();
+  const flickCount=nova?6:5;
+  const phase=[0.18,0.62,1.05][variant%3];
+  for(let i=0;i<flickCount;i++){
+    const a=i*Math.PI*2/flickCount+phase+(i%2)*0.16;
+    const dist=(24+(i%3)*5)*boost;
+    const len=(28+((i+variant)%3)*7)*boost;
+    const w=(8+((i+variant)%2)*2.5)*boost;
+    flameWisp(ctx,cx+Math.cos(a)*dist,cy+Math.sin(a)*dist,a+Math.PI/2+(variant-1)*0.12,len,w,0.78);
+  }
+  const coreShift=[[-2,-1],[3,-2],[-1,3]][variant%3];
+  cloud(ctx,cx+coreShift[0],cy+coreShift[1],30*boost,28*boost,[[0,'#fffce8dc'],[.42,'#ffd486a2'],[.82,'#ff8a3630'],[1,'#ff7a2e00']]);
+  for(let i=0;i<(nova?11:7);i++){
+    const a=i*2.39996+variant*0.9,r=(54+(i%4)*8)*boost;
+    ctx.fillStyle=i%2?'#ffe29ac4':'#ff944c99';
+    ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1.4+(i%2)*0.8,0,Math.PI*2);ctx.fill();
   }
 }
-/** Three distinct, understated ground-fire patches (0: open ember ring, 1: 3-cluster embers, 2: twin crescent arcs). */
+/** Three cohesive, understated ground-fire patches (shared organic ember bed with subtle contour & flame-wisp variations). */
 function fireFieldVariant(ctx:CanvasRenderingContext2D,variant:number):void {
   const cx=96,cy=96;
-  if(variant===0){
-    cloud(ctx,cx,cy,82,80,[[0,'#ff96381c'],[.55,'#d94b1e26'],[.82,'#36140c22'],[1,'#180a0800']]);
-    ctx.strokeStyle='#f2783066';ctx.lineWidth=3.8;ctx.beginPath();ctx.arc(cx,cy,62,0,Math.PI*2);ctx.stroke();
-    ctx.strokeStyle='#ffd48866';ctx.lineWidth=1.4;ctx.setLineDash([12,14]);ctx.beginPath();ctx.arc(cx,cy,62,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
-    for(let i=0;i<6;i++){
-      const a=i*Math.PI/3+(i%2)*0.16;
-      flameWisp(ctx,cx+Math.cos(a)*58,cy+Math.sin(a)*58,a+Math.PI/2+0.25,22+(i%3)*4.5,7.5+(i%2)*2,0.72);
-    }
-  }else if(variant===1){
-    const clusters=[[cx-26,cy-18,32],[cx+29,cy-10,28],[cx-4,cy+27,30]];
-    for(let i=0;i<clusters.length;i++){
-      const [x,y,r]=clusters[i];
-      cloud(ctx,x,y,r*1.12,r,[[0,'#26100c3d'],[.7,'#1a0b0a1c'],[1,'#14080800']]);
-      cloud(ctx,x,y,r*0.88,r*0.8,[[0,'#ffc66a5e'],[.45,'#eb5e243e'],[1,'#96261200']]);
-      flameWisp(ctx,x-5,y-3,-0.25+i*0.3,21+i*2,7.5,0.74);
-      flameWisp(ctx,x+7,y+4,0.35-i*0.2,17,6,0.64);
-    }
-  }else{
-    cloud(ctx,cx,cy,78,76,[[0,'#ffb05222'],[.55,'#cc421c1c'],[1,'#240d0a00']]);
-    ctx.lineCap='round';
-    for(const st of [0.25,Math.PI+0.25]){
-      ctx.strokeStyle='#ea632860';ctx.lineWidth=6.5;ctx.beginPath();ctx.arc(cx,cy,55,st,st+1.82);ctx.stroke();
-      ctx.strokeStyle='#ffe19c7a';ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(cx,cy,55,st+0.15,st+1.62);ctx.stroke();
-    }
-    for(let i=0;i<4;i++){
-      const a=i*Math.PI/2+0.55;
-      flameWisp(ctx,cx+Math.cos(a)*47,cy+Math.sin(a)*47,a+Math.PI/2,20+(i%2)*4.5,7,0.7);
-    }
-    cloud(ctx,cx,cy,20,20,[[0,'#ffe7a850'],[.6,'#f0742c22'],[1,'#b8341600']]);
+  const rx=[80,84,77][variant%3],ry=[76,73,81][variant%3];
+  // Soft irregular ash/ember base so all 3 variants read as one unified ground-fire family.
+  cloud(ctx,cx,cy,rx,ry,[[0,'#30130c34'],[.55,'#240f0a28'],[.85,'#180a0812'],[1,'#14080800']]);
+  cloud(ctx,cx,cy,rx*0.86,ry*0.84,[[0,'#ffa64834'],[.48,'#e056222c'],[.82,'#9c281414'],[1,'#5e160c00']]);
+  const patchSets:readonly (readonly [number,number,number])[][]=[
+    [[0.2,30,30],[1.8,26,27],[3.4,31,29],[5.0,25,26]],
+    [[0.7,32,28],[2.4,24,31],[3.9,29,26],[5.5,28,28]],
+    [[0.0,25,31],[1.4,33,27],[3.0,26,29],[4.6,31,27]],
+  ];
+  for(const [a,r,sz] of patchSets[variant%3]){
+    cloud(ctx,cx+Math.cos(a)*r,cy+Math.sin(a)*r,sz,sz*0.88,[[0,'#ffc86e44'],[.5,'#e85e2428'],[1,'#96261200']]);
   }
-  for(let i=0;i<9;i++){
+  const wispCount=[5,6,5][variant%3];
+  const baseA=[0.2,0.55,0.95][variant%3];
+  for(let i=0;i<wispCount;i++){
+    const a=i*Math.PI*2/wispCount+baseA+(i%2)*0.15;
+    const dist=44+((i+variant)%3)*7;
+    flameWisp(ctx,cx+Math.cos(a)*dist,cy+Math.sin(a)*dist,a+Math.PI/2+Math.sin(i+variant)*0.22,20+((i+variant)%3)*4,6.5+((i+variant)%2)*1.8,0.66);
+  }
+  // Quiet warm center glow + a couple of inner ember licks.
+  const shift=[[-3,-2],[4,1],[-1,4]][variant%3];
+  cloud(ctx,cx+shift[0],cy+shift[1],24,22,[[0,'#ffe8a64c'],[.55,'#f27a2c24'],[1,'#b8341600']]);
+  flameWisp(ctx,cx+shift[0]-7,cy+shift[1],-0.2+variant*0.18,16,5.5,0.58);
+  flameWisp(ctx,cx+shift[0]+8,cy+shift[1]+3,0.28-variant*0.15,14,5,0.52);
+  for(let i=0;i<8;i++){
     const a=i*2.39996+variant*1.1,r=22+(i%5)*13;
-    ctx.fillStyle=i%2?'#ffd88890':'#ff8a3d80';
-    ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1.3+(i%2)*0.65,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=i%2?'#ffd88888':'#ff8a3d78';
+    ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1.3+(i%2)*0.6,0,Math.PI*2);ctx.fill();
   }
 }
 /** Layered frozen ground: translucent plates, branched fractures and edge frost. */
