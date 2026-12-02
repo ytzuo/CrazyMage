@@ -161,6 +161,18 @@ button:disabled { opacity: 0.45; cursor: default; }
 .minimap svg { display: block; width: 100%; height: 100%; }
 .minimap-boundary { fill: #2c3e304d; stroke: #8b9f7166; stroke-width: 16; }
 .minimap-center { fill: none; stroke: #8b9f714d; stroke-width: 14; }
+.minimap[data-map="foundry"] { border-color: #c9744d66; background: #1c1210d9; }
+.minimap[data-map="foundry"] .minimap-boundary { fill: #4528224d; stroke: #c9744d66; }
+.minimap[data-map="foundry"] .minimap-center { stroke: #c9744d4d; }
+.minimap[data-map="observatory"] { border-color: #7ba6d666; background: #0e1526d9; }
+.minimap[data-map="observatory"] .minimap-boundary { fill: #24345255; stroke: #7ba6d666; }
+.minimap[data-map="observatory"] .minimap-center { stroke: #7ba6d64d; }
+.minimap-crystal { fill: #7f8d8855; stroke: none; }
+.minimap-crystal.intact { fill: #b4e8d2; stroke: #22352c; stroke-width: 8; }
+.minimap[data-map="foundry"] .minimap-crystal.intact { fill: #ffb36e; stroke: #401f14; }
+.minimap[data-map="observatory"] .minimap-crystal.intact { fill: #9ce6ff; stroke: #172a45; }
+.minimap-altar-ring { fill: none; stroke-width: 18; opacity: 0.92; }
+.minimap-altar-core { opacity: 0.72; }
 .minimap-player-halo { fill: #c0e29b26; }
 .minimap-player-dot { fill: #e2f3bd; stroke: #b6d584; stroke-width: 14; }
 .minimap-enemy-dot { fill: #f07878; stroke: #ffc3ad; stroke-width: 6; }
@@ -214,6 +226,13 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 .shield-value { color: #9ad4f5; font: 12px ui-monospace, monospace; margin-top: 5px; }
 .upgrade-heading { display: flex; justify-content: space-between; margin-top: 9px; font-size: 11px; color: #b8e7d5; }
+.arena-buff { --buff-color: #7ff0d2; position: relative; display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 5px 9px 7px; border: 1px solid color-mix(in srgb, var(--buff-color) 55%, transparent); border-radius: 6px; background: #101b16cc; color: #eef5e6; font-size: 11px; overflow: hidden; }
+.arena-buff[hidden] { display: none; }
+#arena-buff-sym { color: var(--buff-color); font-size: 12px; }
+#arena-buff-name { font-weight: 600; letter-spacing: 0.5px; }
+#arena-buff-time { margin-left: auto; color: var(--buff-color); font: 11px ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.arena-buff-track { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #ffffff18; }
+#arena-buff-fill { display: block; width: 100%; height: 100%; background: var(--buff-color); transform-origin: left; }
 .build-overlay { position: absolute; inset: 0; padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); background: #08130ee8; backdrop-filter: blur(6px); display: grid; place-items: center; z-index: 6; }
 .build-overlay[hidden] { display: none; }
 .build-card { width: min(920px, 100%); max-height: 100%; overflow: auto; padding: 28px; background: #18291f; border: 1px solid #86a47460; border-radius: 12px; box-shadow: 0 20px 80px #0005; }

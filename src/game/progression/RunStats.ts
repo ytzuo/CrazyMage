@@ -1,3 +1,4 @@
+import { ARENA_MAP_SPECS, DEFAULT_MAP, type ArenaMapId } from '../arena/maps.ts';
 import { formatTime, MODE_NAMES, RACE_WAVES, type GameMode, type SchoolRecord } from '../modes.ts';
 import { SCHOOL_SKILLS } from '../spells/skillDefinitions.ts';
 import type { BuildState, EffectiveBuild } from '../upgrades/build.ts';
@@ -121,6 +122,7 @@ export interface SummaryUpgradeItem {
 
 export interface RunSummaryInput {
   readonly mode: GameMode;
+  readonly map?: ArenaMapId;
   readonly won: boolean;
   readonly gender: 'male' | 'female';
   readonly build: BuildState;
@@ -136,6 +138,9 @@ export interface RunSummaryInput {
 export interface RunSummaryData {
   readonly mode: GameMode;
   readonly modeName: string;
+  readonly map: ArenaMapId;
+  readonly mapName: string;
+  readonly mapSymbol: string;
   readonly outcome: 'victory' | 'defeat';
   readonly headline: string;
   readonly school: School;
@@ -304,6 +309,8 @@ function compileAttackSummary(effective: EffectiveBuild): string {
 /** Build the complete view-model for the Run Summary & Build Card from compiled runtime state. */
 export function summarizeRun(input: RunSummaryInput): RunSummaryData {
   const { mode, won, gender, build, effective, stats, elapsedTime, clearedWaves, reachedWave, record, isNewRecord } = input;
+  const map = input.map ?? DEFAULT_MAP;
+  const mapSpec = ARENA_MAP_SPECS[map];
   const school = build.school;
   const info = SCHOOL_INFO[school];
   const skill = SCHOOL_SKILLS[school];
@@ -379,6 +386,9 @@ export function summarizeRun(input: RunSummaryInput): RunSummaryData {
   return Object.freeze({
     mode,
     modeName: MODE_NAMES[mode],
+    map,
+    mapName: mapSpec.name,
+    mapSymbol: mapSpec.symbol,
     outcome,
     headline: won ? '20 波挑战完成' : '你倒下了',
     school,

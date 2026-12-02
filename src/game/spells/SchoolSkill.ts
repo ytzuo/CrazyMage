@@ -40,9 +40,14 @@ export class SchoolSkill {
     this.visuals.push({view,age:0,size,line,thickness,life});
     return view;
   }
-  update(delta:number):void {
+  refill():void {
     const wasReady=this.ready;
-    this.remaining=Math.max(0,this.remaining-delta);
+    this.remaining=0;
+    if(!wasReady)audioFor(this.scene)?.play('skill_ready',{priority:2,volume:0.4,gap:0.5});
+  }
+  update(delta:number,cooldownRate=1):void {
+    const wasReady=this.ready;
+    this.remaining=Math.max(0,this.remaining-delta*cooldownRate);
     if(!wasReady&&this.ready)audioFor(this.scene)?.play('skill_ready',{priority:2,volume:0.4,gap:0.5});
     if(this.iceZone&&!this.iceZone.update(delta))this.iceZone=null;
     const release=this.release;

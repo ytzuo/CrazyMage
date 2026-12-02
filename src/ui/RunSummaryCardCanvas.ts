@@ -92,7 +92,7 @@ export async function renderBuildCardCanvas(
   // Header strip
   ctx.fillStyle = '#c5b07e';
   ctx.font = `600 16px ${sans}`;
-  ctx.fillText(`✧ 失控法师 · ${data.modeName}流派卡`, 56, 68);
+  ctx.fillText(`✧ 失控法师 · ${data.modeName} · ${data.mapName}`, 56, 68);
 
   const badgeText = data.outcome === 'victory' ? '20 波通关' : '试验中止';
   ctx.font = `600 15px ${sans}`;

@@ -28,7 +28,7 @@ export class SpellRunner {
   readonly accumulateLightning:LightningChargeHit=(enemy,enemies,burstHits,source)=>{
     if(this.active instanceof LightningSpell)this.active.accumulateCharge(enemy,enemies,burstHits,source);
   };
-  update(delta:number,enemies:EnemySystem,origin?:Direction){if(this.active instanceof FireballSpell||this.active instanceof IceSpell)this.active.update(delta,enemies,origin);else this.active.update(delta,enemies);}
+  update(delta:number,enemies:EnemySystem,origin?:Direction,cooldownRate=1){if(this.active instanceof FireballSpell||this.active instanceof IceSpell)this.active.update(delta,enemies,origin,cooldownRate);else this.active.update(delta,enemies,cooldownRate);}
   cast(x:number,y:number,aim:Direction,enemies:EnemySystem){
     const cast=this.active instanceof FireballSpell?this.active.cast(x,y,aim):this.active.cast(x,this.active instanceof IceSpell?y-12:y,aim,enemies);
     if(cast)enemies.effects.cast(x,y,this.school,aim);

@@ -1,3 +1,4 @@
+import { ARENA_MAP_SPECS } from './game/arena/maps';
 import { RACE_WAVES, MODE_NAMES, saveRecord, readRecords } from './game/modes';
 import Phaser from 'phaser';
 import './style.css';
@@ -38,6 +39,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div id="health-bar" class="health-track" role="progressbar" aria-label="生命值" aria-valuemin="0" aria-valuemax="${PLAYER.health}" aria-valuenow="${PLAYER.health}"><div id="health-trail" aria-hidden="true"></div><div id="health-fill"></div></div>
       <div id="shield-value" class="shield-value" hidden></div>
       <div class="upgrade-heading"><span id="spell-level">火球 Lv.1</span><span id="wave-remaining">本波剩余 6</span></div>
+      <div id="arena-buff" class="arena-buff" hidden><span id="arena-buff-sym" aria-hidden="true"></span><strong id="arena-buff-name"></strong><small id="arena-buff-time"></small><span class="arena-buff-track" aria-hidden="true"><span id="arena-buff-fill"></span></span></div>
     </aside>
     <aside class="wave-status" aria-label="波次与本局时长"><span id="wave-number">第 1 波</span><div class="wave-timer">下一波 <b id="wave-countdown">30s</b></div><div class="run-timer">本局时长 <time id="run-time">00:00</time></div></aside>
     <aside id="boss-hud" class="boss-hud" aria-label="Boss 生命值" hidden>
@@ -60,6 +62,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <svg viewBox="0 0 ${ARENA.width} ${ARENA.height}" role="img" aria-label="亮点表示角色位置，红点表示怪物位置">
         <rect class="minimap-boundary" x="${ARENA.inset}" y="${ARENA.inset}" width="${ARENA.width - ARENA.inset * 2}" height="${ARENA.height - ARENA.inset * 2}" rx="36" />
         <circle class="minimap-center" cx="${ARENA.width / 2}" cy="${ARENA.height / 2}" r="180" />
+        <g id="minimap-crystals" aria-hidden="true"></g>
+        <g id="minimap-altar" aria-hidden="true"></g>
         <g id="minimap-enemies" aria-hidden="true"></g>
         <g id="minimap-player" transform="translate(${ARENA.width / 2} ${ARENA.height / 2})">
           <circle class="minimap-player-halo" r="105" />
@@ -148,9 +152,18 @@ let skillReadyFlip = false;
 let ultimateReadyFlip = false;
 const minimapPlayer = document.querySelector<SVGGElement>('#minimap-player')!;
 const minimapEnemies = document.querySelector<SVGGElement>('#minimap-enemies')!;
+const minimapCrystals = document.querySelector<SVGGElement>('#minimap-crystals')!;
+const minimapAltar = document.querySelector<SVGGElement>('#minimap-altar')!;
+const minimapEl = document.querySelector<HTMLElement>('.minimap')!;
 const enemyMarkers = new Map<number, SVGElement>();
 const markerTransforms = new Map<number, string>();
 const activeEnemyIds = new Set<number>();
+let lastMinimapMap = '';
+let lastCrystalState = '';
+let lastAltarState = '';
+let lastBuffState = '';
+let lastBuffId = '';
+let lastBuffRunId = -1;
 const notice = new BattleNotice(element('battle-notice'));
 let lastEnemyCount = 0;
 let minimapPosition = minimapPlayer.getAttribute('transform');
@@ -379,11 +392,11 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     recordRunId = state.progression.build.runId;
     runNewRecord = false;
   }
-  const scoreKey=`${state.progression.build.runId}/${state.mode}/${state.clearedWaves}/${state.won}`;
+  const scoreKey=`${state.progression.build.runId}/${state.mode}/${state.map}/${state.clearedWaves}/${state.won}`;
   if(!selectingSchool && scoreKey!==recordKey) {
     recordKey=scoreKey;
-    if(state.mode==='endless' && saveRecord('endless',state.progression.build.school,state.clearedWaves)) runNewRecord = true;
-    else if(state.mode==='race' && state.won && saveRecord('race',state.progression.build.school,state.elapsedTime)) runNewRecord = true;
+    if(state.mode==='endless' && saveRecord('endless',state.progression.build.school,state.clearedWaves,state.map)) runNewRecord = true;
+    else if(state.mode==='race' && state.won && saveRecord('race',state.progression.build.school,state.elapsedTime,state.map)) runNewRecord = true;
   }
   if (dead !== (state.dead || state.won)) {
     dead = state.dead || state.won;
@@ -394,6 +407,7 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
       element('pause-overlay').hidden = true;
       const summary = summarizeRun({
         mode: state.mode,
+        map: state.map,
         won: state.won,
         gender: state.gender,
         build: state.progression.build,
@@ -402,7 +416,7 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
         elapsedTime: state.elapsedTime,
         clearedWaves: state.clearedWaves,
         reachedWave: state.wave,
-        record: readRecords()[school],
+        record: readRecords(state.map)[school],
         isNewRecord: runNewRecord,
       });
       const artwork = scene.schoolArtwork(state.gender)?.[school] ?? null;
@@ -416,6 +430,55 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     }
     queueMicrotask(syncPause);
   }
+  // Sync arena map theme, crystal diamonds, active rune altar ring, and temporary buff pill.
+  if (state.map !== lastMinimapMap) {
+    lastMinimapMap = state.map;
+    minimapEl.dataset.map = state.map;
+    lastCrystalState = '';
+  }
+  const crystals = state.interactables.crystals;
+  const crystalStateKey = `${state.map}:${crystals.map(c => c.intact ? '1' : '0').join('')}`;
+  if (crystalStateKey !== lastCrystalState) {
+    lastCrystalState = crystalStateKey;
+    minimapCrystals.innerHTML = crystals.map(c =>
+      `<polygon class="minimap-crystal${c.intact ? ' intact' : ''}" points="${c.x},${c.y - 42} ${c.x + 34},${c.y} ${c.x},${c.y + 42} ${c.x - 34},${c.y}" />`,
+    ).join('');
+  }
+  const altar = state.interactables.altar;
+  const altarStateKey = altar ? `${altar.x},${altar.y},${altar.hex}` : '';
+  if (altarStateKey !== lastAltarState) {
+    lastAltarState = altarStateKey;
+    minimapAltar.innerHTML = altar
+      ? `<circle class="minimap-altar-ring" cx="${altar.x}" cy="${altar.y}" r="88" stroke="${altar.hex}" /><circle class="minimap-altar-core" cx="${altar.x}" cy="${altar.y}" r="30" fill="${altar.hex}" />`
+      : '';
+  }
+  const buff = state.interactables.buff;
+  if (state.progression.build.runId !== lastBuffRunId || selectingSchool) {
+    lastBuffRunId = state.progression.build.runId;
+    lastBuffId = buff?.id ?? '';
+  } else if (buff && buff.id !== lastBuffId) {
+    lastBuffId = buff.id;
+    notice.show(buff.name, '符文祭坛', buff.id === 'overcharge' ? 'fire' : buff.id === 'aegis' ? 'ice' : 'lightning');
+  } else if (!buff) {
+    lastBuffId = '';
+  }
+  const buffSec = buff ? Math.ceil(buff.remainingMs / 1000) : 0;
+  const buffKey = buff && !selectingSchool ? `${buff.id}/${buffSec}/${Math.round((buff.remainingMs / buff.durationMs) * 20)}` : '';
+  if (buffKey !== lastBuffState) {
+    lastBuffState = buffKey;
+    const buffEl = element('arena-buff');
+    if (buff && !selectingSchool) {
+      buffEl.hidden = false;
+      buffEl.style.setProperty('--buff-color', buff.hex);
+      element('arena-buff-sym').textContent = buff.symbol;
+      element('arena-buff-name').textContent = buff.name;
+      element('arena-buff-time').textContent = `${buffSec}s`;
+      element('arena-buff-fill').style.transform = `scaleX(${Math.max(0, Math.min(1, buff.remainingMs / buff.durationMs))})`;
+    } else {
+      buffEl.hidden = true;
+    }
+  }
+
   // Reuse the scene's throttled HUD updates; only move the marker when needed.
   const x = Math.round(Math.max(0, Math.min(ARENA.width, state.x)) / 10) * 10;
   const y = Math.round(Math.max(0, Math.min(ARENA.height, state.y)) / 10) * 10;
@@ -464,7 +527,7 @@ panel = new BuildPanel(element('build-overlay'), (batch, id) => {
 
 picker = new SchoolPicker(
   element('school-overlay'),
-  (school,mode,gender) => { if(scene.chooseSchool(school,mode,gender)) { paused = false; inspecting = false; notice.show(`${SCHOOL_INFO[school].name}流派`, `${SCHOOL_INFO[school].spell}已就绪`, school); syncPause(); } },
+  (school,mode,gender,map) => { if(scene.chooseSchool(school,mode,gender,map)) { paused = false; inspecting = false; notice.show(`${ARENA_MAP_SPECS[map].name}`, `${SCHOOL_INFO[school].name} · ${SCHOOL_INFO[school].spell}`, school); syncPause(); } },
   gender => scene.schoolArtwork(gender),
   (school, reaction) => {
     scene.audio?.unlock();

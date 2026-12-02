@@ -30,8 +30,8 @@ export class LightningSpell {
     if(this.cleared===enemies.waves.cleared)return;
     this.clearObjects();this.cleared=enemies.waves.cleared;
   }
-  update(delta:number,enemies:EnemySystem):void {
-    this.cooldown=Math.max(0,this.cooldown-delta);this.syncWave(enemies);
+  update(delta:number,enemies:EnemySystem,cooldownRate=1):void {
+    this.cooldown=Math.max(0,this.cooldown-delta*cooldownRate);this.syncWave(enemies);
     for(let i=this.arcs.length-1;i>=0;i--) {
       const arc=this.arcs[i];arc.age+=delta;
       if(arc.age>=arc.duration){arc.view.destroy();this.arcs.splice(i,1);}

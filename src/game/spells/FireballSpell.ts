@@ -36,8 +36,8 @@ export class FireballSpell {
     const view = this.scene.add.image(x, y, key).setDisplaySize(size, size).setRotation(Math.random() * Math.PI * 2).setFlipX(Math.random() < 0.5).setDepth(12);
     this.impacts.push({ view, radius, age: 0 });
   }
-  update(delta: number, enemies: EnemySystem, origin?: Direction): void {
-    this.cooldown = Math.max(0, this.cooldown - delta);
+  update(delta: number, enemies: EnemySystem, origin?: Direction, cooldownRate = 1): void {
+    this.cooldown = Math.max(0, this.cooldown - delta * cooldownRate);
     const cleared=enemies.waves.cleared;
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const projectile = this.projectiles[i], spec = projectile.context.spec;

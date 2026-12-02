@@ -1,3 +1,5 @@
+import type { ArenaInteractablesSnapshot } from './arena/ArenaInteractables';
+import type { ArenaMapId } from './arena/maps';
 import type { CharacterGender } from './art/CharacterTextures';
 import type { BossHudSnapshot } from './enemies/bossHud';
 import type { GameMode } from './modes';
@@ -23,7 +25,9 @@ export function stepStartCountdown(remainingMs: number, deltaMs: number): { rema
 
 export interface MovementState {
   mode: GameMode;
+  map: ArenaMapId;
   gender: CharacterGender;
+  interactables: ArenaInteractablesSnapshot;
   won: boolean;
   clearedWaves: number;
   selectingSchool: boolean;

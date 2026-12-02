@@ -91,6 +91,8 @@ export class RunSummaryPanel {
             <div class="summary-kicker">
               <span>${data.modeName}</span>
               <span>·</span>
+              <span>${data.mapSymbol} ${data.mapName}</span>
+              <span>·</span>
               <span>${data.schoolSymbol} ${data.schoolName}流派</span>
               ${data.isNewRecord ? '<span class="summary-record-badge">★ 新纪录</span>' : ''}
             </div>

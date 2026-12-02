@@ -16,10 +16,15 @@ export class Health {
     this.current = Math.min(this.maximum, this.current + amount);
     return this.current - previous;
   }
+  /** Temporary shield from arena altars; caps above base shield without altering passive max. */
+  grantBonusShield(amount: number): void {
+    if (this.dead || !Number.isFinite(amount) || amount <= 0) return;
+    this.shield = Math.min(this.shieldMaximum + 70, this.shield + amount);
+  }
   update(delta: number): void {
     this.protection = Math.max(0, this.protection - delta);
     this.sinceHit = Math.min(10000, this.sinceHit + delta);
-    if (!this.dead && this.sinceHit >= 10000) this.shield = this.shieldMaximum;
+    if (!this.dead && this.sinceHit >= 10000 && this.shield < this.shieldMaximum) this.shield = this.shieldMaximum;
   }
   configure(maximum: number, shieldMaximum: number): void {
     const addedHealth = Math.max(0, maximum - this.maximum);

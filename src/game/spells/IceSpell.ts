@@ -35,8 +35,8 @@ export class IceSpell {
     }
     this.cleared=enemies.waves.cleared;this.casts++;this.cooldown=this.spec.cooldown;return true;
   }
-  update(delta:number,enemies:EnemySystem,origin?:Direction):void {
-    this.cooldown=Math.max(0,this.cooldown-delta);
+  update(delta:number,enemies:EnemySystem,origin?:Direction,cooldownRate=1):void {
+    this.cooldown=Math.max(0,this.cooldown-delta*cooldownRate);
     if(enemies.waves.cleared!==this.cleared){this.clearObjects();this.cleared=enemies.waves.cleared;return;}
     if(this.fields.update(delta,enemies)){this.clearObjects();this.cleared=enemies.waves.cleared;return;}
     if(!this.lances.length)return;

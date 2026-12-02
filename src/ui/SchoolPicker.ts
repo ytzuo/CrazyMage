@@ -1,3 +1,4 @@
+import { ARENA_MAPS, ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../game/arena/maps';
 import { MODE_NAMES, isGameMode, readRecords, formatTime, type GameMode } from '../game/modes';
 import type { SchoolArtwork, CharacterGender } from '../game/art/CharacterTextures';
 import { SCHOOLS, SCHOOL_INFO, isSchool, type School } from '../game/upgrades/definitions';
@@ -22,6 +23,7 @@ const IDLE_QUIRK_MS: Record<IdleQuirk, number> = { glance: 1450, inspect: 1550, 
 export class SchoolPicker {
   private visible:boolean|null=null;
   private mode:GameMode='race';
+  private map:ArenaMapId=DEFAULT_MAP;
   private gender:CharacterGender='male';
   private school:School='fire';
   private reactIndex=0;
@@ -35,7 +37,7 @@ export class SchoolPicker {
   private abort=new AbortController();
   constructor(
     private host:HTMLElement,
-    choose:(school:School,mode:GameMode,gender:CharacterGender)=>void,
+    choose:(school:School,mode:GameMode,gender:CharacterGender,map:ArenaMapId)=>void,
     private artwork:(gender:CharacterGender)=>SchoolArtwork|null,
     private onInteract?:(school:School,reaction:LaunchReaction)=>void,
   ) {
@@ -62,6 +64,10 @@ export class SchoolPicker {
       </section>
       <section class="launch-settings" aria-label="本局选择">
         <div class="launch-mode-options" role="group" aria-label="游戏模式"><button data-mode="race" aria-pressed="true"><span>竞速</span><small>20 波</small></button><button data-mode="endless" aria-pressed="false"><span>无尽</span><small aria-hidden="true">∞</small></button></div>
+        <div class="launch-maps" role="group" aria-label="试验场地图">${ARENA_MAPS.map(id => {
+          const spec = ARENA_MAP_SPECS[id];
+          return `<button class="launch-map map-${id}" data-map="${id}" aria-pressed="${id === DEFAULT_MAP}" aria-label="选择${spec.name}"><span class="map-sym" aria-hidden="true">${spec.symbol}</span><span>${spec.shortName}</span></button>`;
+        }).join('')}</div>
         <div class="launch-genders" role="group" aria-label="玩家形象"><button data-gender="male" aria-pressed="true">男法师</button><span aria-hidden="true">/</span><button data-gender="female" aria-pressed="false">女法师</button></div>
         <div class="launch-schools" role="group" aria-label="法术流派">${SCHOOLS.map(school=>{
           const symbol=school==='fire'
@@ -93,11 +99,13 @@ export class SchoolPicker {
       if(mage){this.handleMageClick(event,mage);return;}
       const gender=target.closest<HTMLButtonElement>('[data-gender]')?.dataset.gender;
       if(gender==='male'||gender==='female'){this.gender=gender;this.refreshSelection();return;}
+      const map=target.closest<HTMLButtonElement>('[data-map]')?.dataset.map;
+      if(map&&isArenaMap(map)){this.map=map;this.refreshSelection();return;}
       const mode=target.closest<HTMLButtonElement>('[data-mode]')?.dataset.mode;
       if(mode&&isGameMode(mode)){this.mode=mode;this.refreshSelection();return;}
       const value=target.closest<HTMLButtonElement>('button[data-school]')?.dataset.school;
       if(value&&isSchool(value)){this.school=value;this.refreshSelection();return;}
-      if(target.closest('#start-run')&&!this.host.querySelector<HTMLButtonElement>('#start-run')!.disabled)choose(this.school,this.mode,this.gender);
+      if(target.closest('#start-run')&&!this.host.querySelector<HTMLButtonElement>('#start-run')!.disabled)choose(this.school,this.mode,this.gender,this.map);
     },{signal:this.abort.signal});
     host.addEventListener('keydown',event=>{
       if((event.key==='Enter'||event.key===' ')&&(event.target as Element).closest('[data-mage-interact]')){
@@ -196,32 +204,35 @@ export class SchoolPicker {
   }
   private refreshSelection():void {
     for(const button of this.host.querySelectorAll<HTMLButtonElement>('[data-gender]'))button.setAttribute('aria-pressed',String(button.dataset.gender===this.gender));
+    for(const button of this.host.querySelectorAll<HTMLButtonElement>('[data-map]'))button.setAttribute('aria-pressed',String(button.dataset.map===this.map));
     for(const button of this.host.querySelectorAll<HTMLButtonElement>('[data-school]'))button.setAttribute('aria-pressed',String(button.dataset.school===this.school));
     this.host.dataset.launchSchool=this.school;
+    this.host.dataset.launchMap=this.map;
     this.host.querySelector('#launch-appearance')!.textContent=this.gender==='male'?'男法师':'女法师';
     this.host.querySelector('#launch-school-name')!.textContent=SCHOOL_INFO[this.school].name+'法师';
     this.host.querySelector('#launch-spell')!.textContent=SCHOOL_INFO[this.school].spell;
-    this.host.querySelector('#launch-summary')!.textContent=`${MODE_NAMES[this.mode]} · ${this.gender==='male'?'男法师':'女法师'} · ${SCHOOL_INFO[this.school].name}`;
+    this.host.querySelector('#launch-summary')!.textContent=`${MODE_NAMES[this.mode]} · ${ARENA_MAP_SPECS[this.map].name} · ${this.gender==='male'?'男法师':'女法师'} · ${SCHOOL_INFO[this.school].name}`;
     this.refreshArtwork();this.refreshRecords();this.persist();
   }
   private restore():void {
     try {const saved=JSON.parse(sessionStorage.getItem('mage-launch-choices')??'null');
       if(saved&&isGameMode(saved.mode))this.mode=saved.mode;
+      if(saved&&isArenaMap(saved.map))this.map=saved.map;
       if(saved&&(saved.gender==='male'||saved.gender==='female'))this.gender=saved.gender;
       if(saved&&isSchool(saved.school))this.school=saved.school;
     }catch{/* Storage restrictions never block starting a run. */}
   }
   private persist():void {
-    try{sessionStorage.setItem('mage-launch-choices',JSON.stringify({mode:this.mode,gender:this.gender,school:this.school}));}catch{/* Optional interface preferences only. */}
+    try{sessionStorage.setItem('mage-launch-choices',JSON.stringify({mode:this.mode,map:this.map,gender:this.gender,school:this.school}));}catch{/* Optional interface preferences only. */}
   }
   private refreshRecords():void {
-    const records=readRecords();
+    const records=readRecords(this.map);
     for(const button of this.host.querySelectorAll<HTMLButtonElement>('[data-mode]')) button.setAttribute('aria-pressed',String(button.dataset.mode===this.mode));
-    this.host.setAttribute('aria-label',`启动页面，${MODE_NAMES[this.mode]}`);
+    this.host.setAttribute('aria-label',`启动页面，${MODE_NAMES[this.mode]}，${ARENA_MAP_SPECS[this.map].name}`);
     const record=records[this.school];
     this.host.querySelector<HTMLElement>('#launch-record')!.textContent=this.mode==='race'
-      ? `最快通关 ${record?.fastestMs ? formatTime(record.fastestMs) : '—'}`
-      : `最高完成 ${record?.mostWaves ?? 0} 波`;
+      ? `${ARENA_MAP_SPECS[this.map].name} · 最快通关 ${record?.fastestMs ? formatTime(record.fastestMs) : '—'}`
+      : `${ARENA_MAP_SPECS[this.map].name} · 最高完成 ${record?.mostWaves ?? 0} 波`;
   }
   destroy():void{this.clearReaction();this.stopIdleLoop();this.abort.abort();}
 }

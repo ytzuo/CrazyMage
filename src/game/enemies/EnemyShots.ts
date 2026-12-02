@@ -30,5 +30,19 @@ export class EnemyShots {
       }
     }
   }
+  clearWithin(x: number, y: number, radius: number): number {
+    const r2 = radius * radius;
+    let cleared = 0;
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const shot = this.shots[i];
+      const dx = shot.view.x - x, dy = shot.view.y - y;
+      if (dx * dx + dy * dy <= r2) {
+        shot.view.destroy();
+        this.shots.splice(i, 1);
+        cleared++;
+      }
+    }
+    return cleared;
+  }
   reset(): void { for(const shot of this.shots) shot.view.destroy();this.shots.length=0; }
 }

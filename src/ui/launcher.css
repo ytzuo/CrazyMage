@@ -12,6 +12,14 @@
 .launch-guides { display:flex; justify-content:center; gap:24px; }
 .launch-page[data-launch-school="ice"] { --launch-accent: #abdfea; --launch-glow: #63b7d0; }
 .launch-page[data-launch-school="lightning"] { --launch-accent: #ddd0ff; --launch-glow: #ac8de4; }
+.launch-page[data-launch-map="foundry"] {
+  background: radial-gradient(ellipse at 72% 45%, #552b1e58, transparent 48%), radial-gradient(ellipse at 50% 110%, #7d361d34, transparent 60%), #160f0e;
+}
+.launch-page[data-launch-map="foundry"] .sanctum-stone { stroke: #be7f62; opacity: .18; }
+.launch-page[data-launch-map="observatory"] {
+  background: radial-gradient(ellipse at 72% 45%, #243a6158, transparent 48%), radial-gradient(ellipse at 50% 110%, #2f518034, transparent 60%), #0b111e;
+}
+.launch-page[data-launch-map="observatory"] .sanctum-stone { stroke: #82a8d8; opacity: .18; }
 .launch-page::before {
   content: ''; position: absolute; inset: 18px; pointer-events: none;
   background: linear-gradient(#a58c5266, #a58c5266) left top / 52px 1px no-repeat, linear-gradient(#a58c5266, #a58c5266) left top / 1px 52px no-repeat,
@@ -34,7 +42,15 @@
 .launch-mode-options button[aria-pressed="true"]::before { content: '◆'; color: #cbb175; font-size: 6px; }
 .launch-mode-options button[aria-pressed="true"]::after { content: ''; position: absolute; height: 1px; bottom: -4px; left: 10%; right: 10%; background: linear-gradient(90deg, transparent, #cbb175, transparent); }
 .launch-mode-options button:hover { color: #f5e4bd; }
-.launch-genders { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 18px 0 12px; color: #667267; font-size: 12px; }
+.launch-maps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 4px; }
+.launch-map { --map-tone: #a7cfa0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 6px; border: 1px solid #8c987f2e; border-radius: 2px; background: #14201b66; color: #8c988d; font-size: 12px; letter-spacing: 1px; transition: border-color 160ms ease, color 160ms ease, background 160ms ease; }
+.launch-map.map-foundry { --map-tone: #f0945d; background: #21151366; }
+.launch-map.map-observatory { --map-tone: #94d9ff; background: #111b2d66; }
+.launch-map .map-sym { font-size: 11px; color: var(--map-tone); opacity: .7; }
+.launch-map[aria-pressed="true"] { border-color: color-mix(in srgb, var(--map-tone) 68%, transparent); color: #f4ead2; background: linear-gradient(180deg, color-mix(in srgb, var(--map-tone) 18%, transparent), color-mix(in srgb, var(--map-tone) 8%, transparent)); box-shadow: inset 0 0 12px color-mix(in srgb, var(--map-tone) 16%, transparent); }
+.launch-map[aria-pressed="true"] .map-sym { opacity: 1; }
+.launch-map:hover { color: #f2e4c2; border-color: color-mix(in srgb, var(--map-tone) 46%, transparent); }
+.launch-genders { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 12px 0 10px; color: #667267; font-size: 12px; }
 .launch-genders button { background: transparent; border: 0; border-radius: 0; color: #8b998e; padding: 8px 5px; font-size: 12px; letter-spacing: 2px; }
 .launch-genders button[aria-pressed="true"], .launch-genders button:hover { color: #efe0bb; }
 .launch-genders button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 8px; text-decoration-color: #bda36b; }
@@ -113,7 +129,9 @@
   .launch-model-label > span { font-size: 9px; letter-spacing: 1px; }
   .launch-settings { grid-column: 1; grid-row: 3; width: min(320px, 100%); }
   .launch-mode-options button { padding: 10px 8px; font-size: 15px; }
-  .launch-genders { margin: 10px 0 8px; }
+  .launch-maps { margin: 8px 0 2px; gap: 5px; }
+  .launch-map { padding: 6px 4px; font-size: 11px; }
+  .launch-genders { margin: 8px 0 6px; }
   .launch-genders button { padding: 7px 5px; }
   .launch-schools { gap: 15px; }
   .launch-school { gap: 10px; padding: 10px 5px 3px; min-width: 78px; font-size: 12px; }
@@ -129,7 +147,9 @@
   .launch-crest, .launch-title-rule { display: none; }
   .launch-title h1 { font-size: 34px; margin: 0 0 12px; }
   .launch-mode-options button { padding-block: 8px; font-size: 14px; }
-  .launch-genders { margin: 7px 0 0; }
+  .launch-maps { margin: 6px 0 0; gap: 5px; }
+  .launch-map { padding: 5px 4px; font-size: 11px; }
+  .launch-genders { margin: 5px 0 0; }
   .launch-school { padding-top: 8px; gap: 7px; font-size: 12px; }
   .launch-sigil { width: 44px; height: 44px; }
   .launch-sigil svg { width: 23px; height: 23px; }

@@ -1,3 +1,5 @@
+import { INTERACTABLES } from '../arena/maps';
+import type { ArenaInteractables } from '../arena/ArenaInteractables';
 import { audioFor } from '../audio/GameAudio';
 import type { DamageChannel } from '../progression/RunStats';
 import { IceShards } from '../effects/IceShards';
@@ -101,23 +103,40 @@ export class EnemySystem {
 
   constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.special = new SpecialEnemyCombat(scene); this.bosses = new BossCombat(scene); this.areaAttacks = new AreaAttacks(scene); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.effects = new CombatEffects(scene); this.defeats = new BossDefeatEffects(scene, this.effects); }
 
+  private interactables: ArenaInteractables | null = null;
+  playerDamageScale = 1;
+  attachInteractables(interactables: ArenaInteractables | null): void { this.interactables = interactables; }
   find(id: number): Enemy | undefined { return this.enemyById.get(id); }
   has(enemy: Enemy): boolean { return this.enemyById.get(enemy.id) === enemy; }
-  get anchorCount(): number { return this.bosses.astrolabes.anchorCount; }
+  get anchorCount(): number { return this.bosses.astrolabes.anchorCount + (this.interactables?.crystalTargetCount ?? 0); }
   fillAnchorTargets(out: { id: number; x: number; y: number }[], pool: { id: number; x: number; y: number }[], startIndex: number): number {
-    return this.bosses.astrolabes.fillAnchorTargets(out, pool, startIndex);
+    let count = this.bosses.astrolabes.fillAnchorTargets(out, pool, startIndex);
+    if (this.interactables) count = this.interactables.fillCrystalTargets(out, pool, count);
+    return count;
   }
   hitAnchor(id: number, damage: number): { id: number; x: number; y: number; shattered: boolean } | null {
+    if (id > INTERACTABLES.crystalIdBase && this.interactables) {
+      return this.interactables.hitCrystal(id, damage, this.effects);
+    }
     return this.bosses.astrolabes.hitAnchor(id, damage, this.effects);
   }
   damageAnchorsSegment(x1: number, y1: number, x2: number, y2: number, radius: number, damage: number, hitIds?: Set<number>) {
-    return this.bosses.astrolabes.damageAnchorsSegment(x1, y1, x2, y2, radius, damage, hitIds, this.effects);
+    const a = this.bosses.astrolabes.damageAnchorsSegment(x1, y1, x2, y2, radius, damage, hitIds, this.effects);
+    if (!this.interactables) return a;
+    const c = this.interactables.damageCrystalsSegment(x1, y1, x2, y2, radius, damage, hitIds, this.effects);
+    return a.length === 0 ? c : c.length === 0 ? a : [...a, ...c];
   }
   damageAnchorsCircle(cx: number, cy: number, radius: number, damage: number, fanAim?: Direction, cosHalfAngle?: number): number {
-    return this.bosses.astrolabes.damageAnchorsCircle(cx, cy, radius, damage, this.effects, fanAim, cosHalfAngle);
+    const a = this.bosses.astrolabes.damageAnchorsCircle(cx, cy, radius, damage, this.effects, fanAim, cosHalfAngle);
+    const c = this.interactables ? this.interactables.damageCrystalsCircle(cx, cy, radius, damage, this.effects, fanAim, cosHalfAngle) : 0;
+    return a + c;
   }
   earliestAnchorSegment(x1: number, y1: number, x2: number, y2: number, radius: number): number | null {
-    return this.bosses.astrolabes.earliestAnchorSegment(x1, y1, x2, y2, radius);
+    const a = this.bosses.astrolabes.earliestAnchorSegment(x1, y1, x2, y2, radius);
+    const c = this.interactables ? this.interactables.earliestCrystalSegment(x1, y1, x2, y2, radius) : null;
+    if (a === null) return c;
+    if (c === null) return a;
+    return Math.min(a, c);
   }
 
   private spawn(player: Player, wave: number, kind: EnemyKind): Enemy | null {
@@ -545,6 +564,7 @@ export class EnemySystem {
       // Contact is settled even without damage: consume pierce/splash once, allow ice control.
       return true;
     }
+    if (this.playerDamageScale !== 1) damage *= this.playerDamageScale;
     if (isBoss(enemy.spec.kind)) damage *= this.bosses.damageMultiplier(enemy.id);
     if(deriveEffects && ice)this.applyIce(enemy,ice);
     if(deriveEffects && burn) this.ignite(enemy,burn,true);

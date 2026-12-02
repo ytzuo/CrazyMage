@@ -1,3 +1,6 @@
+import { ArenaInteractables } from '../arena/ArenaInteractables';
+import { arenaFloorKey, arenaSigilKey, prepareArenaMapTextures } from '../arena/ArenaTextures';
+import { ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../arena/maps';
 import { GameAudio, attachAudio, detachAudio } from '../audio/GameAudio';
 import { soundUrls, themeUrl, battleMusicUrl } from '../audio/assets';
 import { isBoss } from '../enemies/roster';
@@ -35,7 +38,12 @@ export class ArenaScene extends Phaser.Scene {
   private paused = false;
   private won = false;
   private mode: GameMode = 'race';
+  private mapId: ArenaMapId = DEFAULT_MAP;
   private gender: CharacterGender = 'male';
+  private floorTile: Phaser.GameObjects.TileSprite | null = null;
+  private sigilImage: Phaser.GameObjects.Image | null = null;
+  private perimeterGraphics: Phaser.GameObjects.Graphics | null = null;
+  private interactables!: ArenaInteractables;
   private hudElapsed = 0;
   private enemies!: EnemySystem;
   private builds = new BuildStore();
@@ -64,7 +72,7 @@ export class ArenaScene extends Phaser.Scene {
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, disposeAudio);
     this.events.once(Phaser.Scenes.Events.DESTROY, disposeAudio);
-    this.drawArena();
+    this.drawArena(this.mapId);
     this.selectingSchool = true;
     this.won = false;
     this.builds.reset();
@@ -77,6 +85,9 @@ export class ArenaScene extends Phaser.Scene {
     this.spell.reset(this.builds.snapshot.build.runId);
     this.ultimate = new UltimateSpell(this,this.spell.accumulateLightning);
     this.skill = new SchoolSkill(this,this.spell.accumulateLightning);
+    this.interactables = new ArenaInteractables(this, {
+      onRefillSkill: () => this.skill?.refill(),
+    });
     this.enemies = new EnemySystem(this, (wave, bossDefeated) => {
       if (this.pendingWaveClears.length > 0) {
         this.pendingWaveClears.push({ wave, bossDefeated });
@@ -92,6 +103,7 @@ export class ArenaScene extends Phaser.Scene {
       else this.ultimate.charge.onKill(source);
       if (!ready && this.ultimate.charge.ready) this.audio.play('skill_ready', { priority: 2, volume: 0.4 });
     }, undefined, (id, x, y, source) => this.spell.enemyDefeated(id, x, y, this.enemies, source), (amount, channel) => this.stats.recordDamage(amount, channel), bosses => this.startBossEntrance(bosses));
+    this.enemies.attachInteractables(this.interactables);
     this.enemies.reset();
     this.aimIndicator = new AimIndicator(this);
     this.cameras.main.setBounds(0, 0, ARENA.width, ARENA.height);
@@ -107,7 +119,9 @@ export class ArenaScene extends Phaser.Scene {
       this.spell.reset();
       this.ultimate.reset();
       this.skill.reset();
+      this.enemies.attachInteractables(null);
       this.enemies.reset();
+      this.interactables?.destroy();
       this.enemyPositions.length = 0;
       this.aimIndicator.destroy();
     });
@@ -212,169 +226,39 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
-  private drawArena(): void {
-    const floorKey = 'arena-floor';
-    if (!this.textures.exists(floorKey)) {
-      // The five-tile pattern repeats on both axes. Bake 25 bevelled flagstones once rather than
-      // rebuilding and triangulating all 690 floor tiles on every render.
-      const size = ARENA.tile * 5;
-      const tileTex = this.textures.createCanvas(floorKey, size, size)!;
-      const c = tileTex.context;
-      c.fillStyle = '#121e19';
-      c.fillRect(0, 0, size, size);
-      const fills = ['#1b2b23', '#1e2e26', '#22332a', '#192821', '#1f3027'];
-      for (let row = 0; row < 5; row++) {
-        for (let column = 0; column < 5; column++) {
-          const x = column * ARENA.tile;
-          const y = row * ARENA.tile;
-          const variant = (column * 13 + row * 7) % 5;
-          const t = ARENA.tile;
-          // Recessed mortar shadow + bevelled stone slab
-          const grad = c.createLinearGradient(x, y, x + t, y + t);
-          grad.addColorStop(0, variant === 2 ? '#26382f' : '#213229');
-          grad.addColorStop(0.5, fills[variant]);
-          grad.addColorStop(1, '#14211b');
-          c.fillStyle = grad;
-          c.beginPath();
-          c.roundRect(x + 2, y + 2, t - 4, t - 4, 4);
-          c.fill();
-
-          // Subtle top-left bevel catchlight & bottom-right shadow edge
-          c.strokeStyle = 'rgba(160, 194, 166, 0.08)';
-          c.lineWidth = 1;
-          c.beginPath();
-          c.moveTo(x + 5, y + t - 6);
-          c.lineTo(x + 5, y + 5);
-          c.lineTo(x + t - 6, y + 5);
-          c.stroke();
-
-          c.strokeStyle = 'rgba(7, 14, 11, 0.42)';
-          c.beginPath();
-          c.moveTo(x + t - 5, y + 6);
-          c.lineTo(x + t - 5, y + t - 5);
-          c.lineTo(x + 6, y + t - 5);
-          c.stroke();
-
-          // Weathering details: stone fractures, subtle moss/wear spots, corner pegs
-          if (variant === 2) {
-            c.strokeStyle = 'rgba(10, 20, 15, 0.45)';
-            c.lineWidth = 1.2;
-            c.beginPath();
-            c.moveTo(x + 49, y + 4);
-            c.lineTo(x + 42, y + 19);
-            c.lineTo(x + 48, y + 31);
-            c.lineTo(x + 41, y + 43);
-            c.stroke();
-            c.strokeStyle = 'rgba(146, 178, 152, 0.07)';
-            c.beginPath();
-            c.moveTo(x + 50, y + 4);
-            c.lineTo(x + 43, y + 19);
-            c.stroke();
-          } else if (variant === 0) {
-            c.fillStyle = 'rgba(116, 152, 124, 0.045)';
-            c.beginPath();
-            c.ellipse(x + 24, y + 56, 13, 8, 0.3, 0, Math.PI * 2);
-            c.fill();
-          } else if (variant === 4) {
-            c.fillStyle = 'rgba(176, 198, 164, 0.06)';
-            c.fillRect(x + 12, y + 12, 2, 2);
-            c.fillRect(x + t - 14, y + t - 14, 2, 2);
-          }
-        }
-      }
-      tileTex.refresh();
-    }
-    this.add.tileSprite(0, 0, ARENA.width, ARENA.height, floorKey).setOrigin(0);
+  private drawArena(mapId: ArenaMapId): void {
+    prepareArenaMapTextures(this, mapId);
+    const spec = ARENA_MAP_SPECS[mapId];
+    const floorKey = arenaFloorKey(mapId);
+    const sigilKey = arenaSigilKey(mapId);
     const centerX = ARENA.width / 2;
     const centerY = ARENA.height / 2;
-    const sigilKey = 'arena-sigil';
-    if (!this.textures.exists(sigilKey)) {
-      const sigilTex = this.textures.createCanvas(sigilKey, 384, 384)!;
-      const c = sigilTex.context;
-      const cx = 192, cy = 192;
-      const aura = c.createRadialGradient(cx, cy, 18, cx, cy, 184);
-      aura.addColorStop(0, 'rgba(148, 196, 154, 0.08)');
-      aura.addColorStop(0.65, 'rgba(126, 168, 132, 0.04)');
-      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      c.fillStyle = aura;
-      c.fillRect(0, 0, 384, 384);
 
-      // Concentric alchemical rings
-      c.strokeStyle = 'rgba(172, 198, 148, 0.22)';
-      c.lineWidth = 2;
-      c.beginPath();
-      c.arc(cx, cy, 166, 0, Math.PI * 2);
-      c.stroke();
-      c.strokeStyle = 'rgba(140, 174, 132, 0.14)';
-      c.lineWidth = 1.5;
-      c.beginPath();
-      c.arc(cx, cy, 146, 0, Math.PI * 2);
-      c.stroke();
-      c.setLineDash([7, 9]);
-      c.beginPath();
-      c.arc(cx, cy, 114, 0, Math.PI * 2);
-      c.stroke();
-      c.setLineDash([]);
-      c.strokeStyle = 'rgba(196, 206, 154, 0.16)';
-      c.beginPath();
-      c.arc(cx, cy, 56, 0, Math.PI * 2);
-      c.stroke();
-
-      // Rotated twin squares (alchemical octagram)
-      for (const rot of [0, Math.PI / 4]) {
-        c.save();
-        c.translate(cx, cy);
-        c.rotate(rot);
-        c.strokeStyle = 'rgba(164, 194, 144, 0.12)';
-        c.lineWidth = 1.2;
-        c.strokeRect(-78, -78, 156, 156);
-        c.restore();
-      }
-
-      // 8 cardinal rune diamonds & 32 outer degree ticks
-      for (let i = 0; i < 32; i++) {
-        const a = (i * Math.PI) / 16;
-        const r1 = i % 4 === 0 ? 148 : 158;
-        c.strokeStyle = i % 4 === 0 ? 'rgba(202, 214, 158, 0.24)' : 'rgba(154, 182, 142, 0.12)';
-        c.lineWidth = i % 4 === 0 ? 1.6 : 1;
-        c.beginPath();
-        c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-        c.lineTo(cx + Math.cos(a) * 165, cy + Math.sin(a) * 165);
-        c.stroke();
-      }
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
-        const nx = cx + Math.cos(a) * 156;
-        const ny = cy + Math.sin(a) * 156;
-        c.save();
-        c.translate(nx, ny);
-        c.rotate(a);
-        c.fillStyle = 'rgba(198, 214, 162, 0.24)';
-        c.strokeStyle = 'rgba(222, 232, 184, 0.34)';
-        c.lineWidth = 1;
-        c.beginPath();
-        c.moveTo(6, 0);
-        c.lineTo(0, 4);
-        c.lineTo(-6, 0);
-        c.lineTo(0, -4);
-        c.closePath();
-        c.fill();
-        c.stroke();
-        c.restore();
-      }
-      sigilTex.refresh();
+    if (!this.floorTile) {
+      this.floorTile = this.add.tileSprite(0, 0, ARENA.width, ARENA.height, floorKey).setOrigin(0).setDepth(0);
+    } else {
+      this.floorTile.setTexture(floorKey);
     }
-    this.add.image(centerX, centerY, sigilKey);
+
+    if (!this.sigilImage) {
+      this.sigilImage = this.add.image(centerX, centerY, sigilKey).setDepth(1);
+    } else {
+      this.sigilImage.setTexture(sigilKey).clearTint().setAlpha(1);
+    }
 
     // Arena boundary stone parapet & arcane ward perimeter
-    const ground = this.add.graphics();
-    ground.fillStyle(0x0b1511, 0.78)
+    if (!this.perimeterGraphics) {
+      this.perimeterGraphics = this.add.graphics().setDepth(2);
+    } else {
+      this.perimeterGraphics.clear();
+    }
+    const ground = this.perimeterGraphics;
+    ground.fillStyle(spec.outerShadeColor, 0.8)
       .fillRect(0, 0, ARENA.width, ARENA.inset)
       .fillRect(0, ARENA.height - ARENA.inset, ARENA.width, ARENA.inset)
       .fillRect(0, 0, ARENA.inset, ARENA.height)
       .fillRect(ARENA.width - ARENA.inset, 0, ARENA.inset, ARENA.height);
-    // Subtle stone parapet blocks along the outer edge
-    ground.lineStyle(1, 0x4b6150, 0.22);
+    ground.lineStyle(1, spec.parapetColor, 0.28);
     for (let x = ARENA.inset; x < ARENA.width - ARENA.inset; x += 80) {
       ground.strokeRect(x + 2, ARENA.inset - 18, 76, 14);
       ground.strokeRect(x + 2, ARENA.height - ARENA.inset + 4, 76, 14);
@@ -383,101 +267,9 @@ export class ArenaScene extends Phaser.Scene {
       ground.strokeRect(ARENA.inset - 18, y + 2, 14, 76);
       ground.strokeRect(ARENA.width - ARENA.inset + 4, y + 2, 14, 76);
     }
-    // Double perimeter arcane boundary border
-    ground.lineStyle(3, 0x8ea87c, 0.5).strokeRect(ARENA.inset, ARENA.inset, ARENA.width - ARENA.inset * 2, ARENA.height - ARENA.inset * 2);
-    ground.lineStyle(1, 0xc9d6a0, 0.22).strokeRect(ARENA.inset + 6, ARENA.inset + 6, ARENA.width - (ARENA.inset + 6) * 2, ARENA.height - (ARENA.inset + 6) * 2);
-
-    const markers = [
-      { x: centerX - 350, y: centerY - 250, color: 0x8ab5a1 },
-      { x: centerX + 350, y: centerY - 250, color: 0xcab184 },
-      { x: centerX - 350, y: centerY + 250, color: 0x9a9dc0 },
-      { x: centerX + 350, y: centerY + 250, color: 0x8ab5a1 },
-      { x: 160, y: 160, color: 0xcab184 },
-      { x: ARENA.width - 160, y: ARENA.height - 160, color: 0x9a9dc0 },
-    ];
-    for (const { x, y, color } of markers) {
-      const key = `arena-crystal-${color}`;
-      if (!this.textures.exists(key)) {
-        const hexCol = `#${color.toString(16).padStart(6, '0')}`;
-        const obelisk = this.textures.createCanvas(key, 80, 96)!;
-        const c = obelisk.context;
-        c.lineJoin = 'round';
-        // Soft ground shadow & ambient crystal glow
-        c.fillStyle = 'rgba(0, 0, 0, 0.34)';
-        c.beginPath();
-        c.ellipse(40, 74, 28, 11, 0, 0, Math.PI * 2);
-        c.fill();
-        const aura = c.createRadialGradient(40, 34, 3, 40, 34, 36);
-        aura.addColorStop(0, `${hexCol}55`);
-        aura.addColorStop(0.55, `${hexCol}18`);
-        aura.addColorStop(1, `${hexCol}00`);
-        c.fillStyle = aura;
-        c.fillRect(0, 0, 80, 96);
-
-        // Stepped stone plinth with bronze rim
-        const baseG = c.createLinearGradient(16, 48, 64, 76);
-        baseG.addColorStop(0, '#5a6856');
-        baseG.addColorStop(0.5, '#3b483f');
-        baseG.addColorStop(1, '#222c27');
-        c.fillStyle = baseG;
-        c.strokeStyle = '#141e19';
-        c.lineWidth = 2;
-        c.beginPath();
-        c.roundRect(18, 52, 44, 22, 4);
-        c.fill();
-        c.stroke();
-
-        c.fillStyle = '#6f7c66';
-        c.beginPath();
-        c.roundRect(22, 46, 36, 13, 3);
-        c.fill();
-        c.stroke();
-
-        // Subtle bronze socket band & center rune
-        c.strokeStyle = '#c4ab7b';
-        c.lineWidth = 1.6;
-        c.beginPath();
-        c.moveTo(24, 52);
-        c.lineTo(56, 52);
-        c.stroke();
-        c.fillStyle = `${hexCol}aa`;
-        c.beginPath();
-        c.arc(40, 63, 3, 0, Math.PI * 2);
-        c.fill();
-
-        // Floating multi-faceted crystal spire
-        c.fillStyle = hexCol;
-        c.strokeStyle = '#18211e';
-        c.lineWidth = 1.8;
-        c.beginPath();
-        c.moveTo(40, 10);
-        c.lineTo(51, 32);
-        c.lineTo(46, 45);
-        c.lineTo(34, 45);
-        c.lineTo(29, 32);
-        c.closePath();
-        c.fill();
-        c.stroke();
-
-        c.fillStyle = 'rgba(246, 252, 238, 0.55)';
-        c.beginPath();
-        c.moveTo(40, 11);
-        c.lineTo(40, 44);
-        c.lineTo(34, 44);
-        c.lineTo(30, 32);
-        c.closePath();
-        c.fill();
-
-        c.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-        c.lineWidth = 1.2;
-        c.beginPath();
-        c.moveTo(39, 15);
-        c.lineTo(34, 29);
-        c.stroke();
-        obelisk.refresh();
-      }
-      this.add.image(x, y, key).setOrigin(40 / 80, 56 / 96);
-    }
+    ground.lineStyle(3, spec.borderColor, 0.56).strokeRect(ARENA.inset, ARENA.inset, ARENA.width - ARENA.inset * 2, ARENA.height - ARENA.inset * 2);
+    ground.lineStyle(1, spec.innerBorderColor, 0.26).strokeRect(ARENA.inset + 6, ARENA.inset + 6, ARENA.width - (ARENA.inset + 6) * 2, ARENA.height - (ARENA.inset + 6) * 2);
+    this.cameras?.main?.setBackgroundColor(spec.bgHex);
   }
 
   update(_time: number, delta: number): void {
@@ -557,11 +349,14 @@ export class ArenaScene extends Phaser.Scene {
       return;
     }
     const attack = this.movement.readAttack() ?? this.touchAim();
+    this.player.speed = this.builds.effectiveBuild.player.speed * this.interactables.speedMultiplier;
+    this.enemies.playerDamageScale = this.interactables.damageMultiplier;
+    const cooldownRate = this.interactables.cooldownRate;
     this.player.update(this.movement.read(), step, attack);
     const basicAim = attack ?? this.player.aimDirection;
     this.aimIndicator.update(this.player.view.x, this.player.view.y, this.builds.snapshot.build.school,
       basicAim);
-    this.skill.update(step);
+    this.skill.update(step, cooldownRate);
     if (this.won || this.builds.pendingChoice || this.pendingWaveClears.length > 0) { this.movement.setEnabled(false); this.publish(); return; }
     this.ultimate.update(step,{x:this.player.view.x,y:this.player.view.y});
     if (this.won || this.builds.pendingChoice || this.pendingWaveClears.length > 0) { this.movement.setEnabled(false); this.publish(); return; }
@@ -573,8 +368,21 @@ export class ArenaScene extends Phaser.Scene {
       this.castSkill();
       if (this.won || this.builds.pendingChoice || this.pendingWaveClears.length > 0) return;
     }
-    this.spell.update(step, this.enemies, {x:this.player.view.x,y:this.player.view.y-12});
+    this.spell.update(step, this.enemies, {x:this.player.view.x,y:this.player.view.y-12}, cooldownRate);
     if (this.won || this.builds.pendingChoice || this.pendingWaveClears.length > 0) { this.movement.setEnabled(false); this.publish(); return; }
+    let activeBossKind: BossKind | null = null;
+    let activeBossEnraged = false;
+    for (let i = 0; i < this.enemies.enemies.length; i++) {
+      const e = this.enemies.enemies[i];
+      if (!e.health.dead && isBoss(e.spec.kind)) {
+        activeBossKind = e.spec.kind as BossKind;
+        if (e.health.current <= e.health.maximum / 2) activeBossEnraged = true;
+        break;
+      }
+    }
+    this.interactables.update(step, this.player, this.enemies, this.enemies.waveClock.wave, this.sigilImage, activeBossKind, activeBossEnraged);
+    if (this.won || this.builds.pendingChoice || this.pendingWaveClears.length > 0) { this.movement.setEnabled(false); this.publish(); return; }
+    if (this.player.health.dead) { this.movement.setEnabled(false); this.publish(); return; }
     this.enemies.update(step, this.player);
     if (this.entrance.active || this.pendingWaveClears.length > 0) { this.publish(); return; }
     if(this.won || this.builds.pendingChoice) {this.movement.setEnabled(false);this.publish();return;}
@@ -624,7 +432,9 @@ export class ArenaScene extends Phaser.Scene {
     this.applyBuild();
     this.player.reset();
     this.spell.reset(this.builds.snapshot.build.runId);
+    this.enemies.playerDamageScale = 1;
     this.enemies.reset();
+    this.interactables?.reset();
     this.ultimate.reset();
     this.skill.reset();
     this.movement.setEnabled(false);
@@ -638,16 +448,21 @@ export class ArenaScene extends Phaser.Scene {
     const school = this.builds.snapshot.build.school;
     const mode = this.mode;
     const gender = this.gender;
+    const mapId = this.mapId;
     this.resetPosition();
-    return this.chooseSchool(school, mode, gender);
+    return this.chooseSchool(school, mode, gender, mapId);
   }
 
-  chooseSchool(school: School, mode: GameMode = 'race', gender: CharacterGender = 'male'): boolean {
+  chooseSchool(school: School, mode: GameMode = 'race', gender: CharacterGender = 'male', mapId: ArenaMapId = DEFAULT_MAP): boolean {
     if(!this.selectingSchool || !isSchool(school) || !this.player || this.player.health.dead) return false;
-    this.mode=mode; this.gender=gender; this.won=false;
+    const nextMap = isArenaMap(mapId) ? mapId : DEFAULT_MAP;
+    this.mode=mode; this.gender=gender; this.mapId=nextMap; this.won=false;
+    this.drawArena(nextMap);
+    this.interactables.setMap(nextMap);
     this.builds.reset(school,mode);
     this.stats.reset();
     this.enemies.mode=mode;
+    this.enemies.playerDamageScale=1;
     this.player.setGender(gender);
     this.applyBuild();
     this.spell.reset(this.builds.snapshot.build.runId);
@@ -806,6 +621,7 @@ export class ArenaScene extends Phaser.Scene {
     const boss: BossHudSnapshot | null = primaryBoss
       ? createBossHudSnapshot(primaryBoss.id, primaryBoss.spec.kind as BossKind, primaryBoss.health.current, primaryBoss.health.maximum, bossCount)
       : null;
-    this.onState({ mode:this.mode, gender:this.gender, won:this.won, clearedWaves:this.enemies.waves.cleared, countdown, skillEnergy: this.skill.energy, skillRemaining: this.skill.remainingMs, skillCasts: this.skill.casts, ultimateEnergy: this.ultimate.charge.energy, ultimateKills:this.ultimate.charge.kills, ultimateKillsRequired:this.ultimate.charge.requiredKills, ultimateCasts: this.ultimate.casts, ultimateEffects: this.ultimate.effectCount, stats: this.stats.snapshot, selectingSchool: this.selectingSchool, x: this.player.view.x, y: this.player.view.y, moving: this.player.moving && !locked, paused: this.paused, distance: this.player.distance, attacking: !locked && this.movement.readAttack() !== null, casts: this.spell.casts, health: this.player.health.current, maxHealth: this.player.health.maximum, shield: this.player.health.shield, waveRemaining: this.enemies.waves.remaining(this.enemies.waveClock.wave), progression: this.builds.snapshot, dead: this.player.health.dead, enemies: list.length, kills: this.enemies.kills, objects: this.children.list.length, projectiles: this.spell.projectileCount, impacts: this.spell.impactCount+this.enemies.fireFieldCount, boss, enemyPositions: this.enemyPositions, wave: this.enemies.waveClock.wave, nextWaveIn: this.enemies.waveClock.remaining, elapsedTime: this.enemies.waveClock.elapsedTime });
+    const interactables = this.interactables ? this.interactables.snapshot() : { crystals: [], altar: null, buff: null, onStarflow: false };
+    this.onState({ mode:this.mode, map:this.mapId, gender:this.gender, interactables, won:this.won, clearedWaves:this.enemies.waves.cleared, countdown, skillEnergy: this.skill.energy, skillRemaining: this.skill.remainingMs, skillCasts: this.skill.casts, ultimateEnergy: this.ultimate.charge.energy, ultimateKills:this.ultimate.charge.kills, ultimateKillsRequired:this.ultimate.charge.requiredKills, ultimateCasts: this.ultimate.casts, ultimateEffects: this.ultimate.effectCount, stats: this.stats.snapshot, selectingSchool: this.selectingSchool, x: this.player.view.x, y: this.player.view.y, moving: this.player.moving && !locked, paused: this.paused, distance: this.player.distance, attacking: !locked && this.movement.readAttack() !== null, casts: this.spell.casts, health: this.player.health.current, maxHealth: this.player.health.maximum, shield: this.player.health.shield, waveRemaining: this.enemies.waves.remaining(this.enemies.waveClock.wave), progression: this.builds.snapshot, dead: this.player.health.dead, enemies: list.length, kills: this.enemies.kills, objects: this.children.list.length, projectiles: this.spell.projectileCount, impacts: this.spell.impactCount+this.enemies.fireFieldCount, boss, enemyPositions: this.enemyPositions, wave: this.enemies.waveClock.wave, nextWaveIn: this.enemies.waveClock.remaining, elapsedTime: this.enemies.waveClock.elapsedTime });
   }
 }
