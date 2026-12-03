@@ -149,6 +149,7 @@ export class ArenaInteractables {
 
   get map(): ArenaMapId { return this.mapId; }
   get mapSpec(): ArenaMapSpec { return this.spec; }
+  get isOnStarflow(): boolean { return this.onStarflow; }
 
   get speedMultiplier(): number {
     let mult = 1;

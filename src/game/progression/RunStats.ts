@@ -13,6 +13,7 @@ export interface RunStatsSnapshot {
   readonly damage: Readonly<Record<DamageChannel, number>>;
   readonly kills: number;
   readonly bossKills: number;
+  readonly eliteKills: number;
   readonly damageTaken: number;
   readonly shieldAbsorbed: number;
   readonly basicCasts: number;
@@ -28,6 +29,7 @@ export class RunStats {
   private ultimate = 0;
   private kills = 0;
   private bossKills = 0;
+  private eliteKills = 0;
   private damageTaken = 0;
   private shieldAbsorbed = 0;
   private basicCasts = 0;
@@ -44,9 +46,10 @@ export class RunStats {
     this.cached = null;
   }
 
-  recordKill(boss: boolean): void {
+  recordKill(boss: boolean, elite = false): void {
     this.kills++;
     if (boss) this.bossKills++;
+    if (elite) this.eliteKills++;
     this.cached = null;
   }
 
@@ -68,7 +71,7 @@ export class RunStats {
 
   reset(): void {
     this.basic = this.derived = this.skill = this.ultimate = 0;
-    this.kills = this.bossKills = 0;
+    this.kills = this.bossKills = this.eliteKills = 0;
     this.damageTaken = this.shieldAbsorbed = 0;
     this.basicCasts = this.skillCasts = this.ultimateCasts = 0;
     this.cached = null;
@@ -87,6 +90,7 @@ export class RunStats {
         }),
         kills: this.kills,
         bossKills: this.bossKills,
+        eliteKills: this.eliteKills,
         damageTaken: this.damageTaken,
         shieldAbsorbed: this.shieldAbsorbed,
         basicCasts: this.basicCasts,
@@ -159,6 +163,7 @@ export interface RunSummaryData {
   readonly dps: number;
   readonly kills: number;
   readonly bossKills: number;
+  readonly eliteKills: number;
   readonly damageTaken: number;
   readonly shieldAbsorbed: number;
   readonly basicCasts: number;
@@ -407,6 +412,7 @@ export function summarizeRun(input: RunSummaryInput): RunSummaryData {
     dps,
     kills: stats.kills,
     bossKills: stats.bossKills,
+    eliteKills: stats.eliteKills,
     damageTaken: Math.round(stats.damageTaken),
     shieldAbsorbed: Math.round(stats.shieldAbsorbed),
     basicCasts: stats.basicCasts,

@@ -60,7 +60,7 @@ export interface MovementState {
   projectiles: number;
   impacts: number;
   boss: BossHudSnapshot | null;
-  enemyPositions: { id: number; x: number; y: number; boss: boolean }[];
+  enemyPositions: { id: number; x: number; y: number; boss: boolean; elite: boolean }[];
   wave: number;
   nextWaveIn: number;
   elapsedTime: number;

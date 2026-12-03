@@ -11,7 +11,7 @@ export function spellSummary(effective: EffectiveBuild): string {
   }
   if(effective.school === 'lightning') {
     const l=effective.lightning;
-    return `首击 ${number(l.damage)} 伤害 · ${number(l.cooldown)} ms · ${l.maxTargets} 个目标 · 首击 ${number(l.range)} / 跳跃 ${number(l.jumpRange)} · 每跳保留 ${number(l.falloff*100)}%`;
+    return `首击 ${number(l.damage)} 伤害 · ${l.cooldown} ms · ${l.maxTargets} 个目标 · 首击 ${number(l.range)} / 跳跃 ${number(l.jumpRange)} · 每跳保留 ${number(l.falloff*100)}%`;
   }
   const f = effective.fireball;
   return `${f.count} 枚 · 单枚 ${number(f.damage)} 伤害 · ${number(f.cooldown)} ms · 每枚 ${f.maxTargets} 个目标${f.explosion ? ` · 爆炸半径 ${f.explosion.radius}` : ''}`;
@@ -23,12 +23,22 @@ export class BuildPanel {
   private inspecting = false;
   private ritualBatch = '';
   private revealedBatch = '';
+  private skipNextRitual = false;
   private abort = new AbortController();
-  constructor(private host: HTMLElement, private choose: (batch: string, id: string) => void, private toggleDetails: () => void) {
+  constructor(
+    private host: HTMLElement,
+    private choose: (batch: string, id: string) => void,
+    private toggleDetails: () => void,
+    private reroll?: (batch: string) => boolean,
+  ) {
     host.addEventListener('click', event => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
-      if (!button) return;
+      if (!button || button.disabled) return;
       if (button.dataset.upgrade && button.dataset.batch) this.choose(button.dataset.batch, button.dataset.upgrade);
+      if (button.dataset.reroll && this.reroll) {
+        this.skipNextRitual = true;
+        if (!this.reroll(button.dataset.reroll)) this.skipNextRitual = false;
+      }
       if (button.dataset.close !== undefined || button.dataset.inspect !== undefined) this.toggleDetails();
     }, { signal: this.abort.signal });
     host.addEventListener('animationend', event => {
@@ -45,8 +55,18 @@ export class BuildPanel {
     }, { signal: this.abort.signal });
     host.classList.toggle('ritual-sleep', document.hidden);
     host.addEventListener('keydown', event => {
+      if (!this.inspecting && this.latest?.choice && !event.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(event.code)) {
+        const idx = Number(event.code.slice(5)) - 1;
+        const buttons = host.querySelectorAll<HTMLButtonElement>('[data-upgrade]');
+        const target = buttons[idx];
+        if (target?.dataset.upgrade && target.dataset.batch) {
+          event.preventDefault();
+          this.choose(target.dataset.batch, target.dataset.upgrade);
+          return;
+        }
+      }
       if (event.key !== 'Tab') return;
-      const buttons = [...host.querySelectorAll<HTMLElement>('button, summary')];
+      const buttons = [...host.querySelectorAll<HTMLElement>('button:not(:disabled), summary')];
       if (!buttons.length) { event.preventDefault(); return; }
       const current = buttons.indexOf(document.activeElement as HTMLElement);
       const next = (current + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
@@ -57,12 +77,16 @@ export class BuildPanel {
     this.latest = snapshot;
     this.inspecting = inspecting;
     const batch = snapshot.choice ? `${snapshot.build.runId}/${snapshot.choice.id}` : '';
+    if (this.skipNextRitual && batch) {
+      this.revealedBatch = batch;
+      this.skipNextRitual = false;
+    }
     // Inspecting a build during the ritual dismisses it, so returning does not replay it.
     if (inspecting && batch === this.ritualBatch) this.revealedBatch = batch;
     if (!snapshot.choice) this.ritualBatch = '';
     const visible = inspecting || !!snapshot.choice;
     this.host.hidden = !visible;
-    const key = `${snapshot.build.runId}/${snapshot.build.revision}/${snapshot.choice?.id}/${inspecting}`;
+    const key = `${snapshot.build.runId}/${snapshot.build.revision}/${snapshot.choice?.id}/${snapshot.rerolls}/${inspecting}`;
     if (!visible || key === this.key) return;
     this.key = key;
     if (!inspecting && snapshot.choice && this.revealedBatch !== batch) {
@@ -73,17 +97,23 @@ export class BuildPanel {
     }
     const details = inspecting;
     const ultimateReward = snapshot.choice?.kind === 'ultimate';
-    this.host.innerHTML = `<section class="build-card"><header><div><small class="wave-clear-label">${details ? '本局构筑' : `${snapshot.choice?.kind === 'ultimate' ? '♛ BOSS 战利品' : '✦'} 第 ${snapshot.choice?.wave} 波完成`}</small><h2>${details ? '你的法术组合' : snapshot.choice?.kind === 'ultimate' ? `选择一项${snapshot.effective.ultimate.name}强化` : '选择一项强化'}</h2></div>${details ? `<button data-close aria-label="${snapshot.choice ? '返回升级' : '关闭构筑'}">${snapshot.choice ? '返回升级' : '关闭'} ×</button>` : '<button data-inspect aria-label="查看已获取升级">查看构筑</button>'}</header>${details ? this.details(snapshot) : `<div class="level-route"><span>${SCHOOL_INFO[snapshot.build.school].symbol} ${SCHOOL_INFO[snapshot.build.school].name}</span>${ultimateReward ? `<b>${snapshot.effective.ultimate.name} · Q</b>` : `<div aria-label="法术等级 ${snapshot.build.spellLevel} / ${snapshot.build.mode==='endless'?'∞':SPELL_MAX_LEVEL}">${Array.from({length:snapshot.build.mode==='endless'?0:SPELL_MAX_LEVEL},(_,i)=>i+1).map(level=>`<i class="${level<=snapshot.build.spellLevel?'filled':''}"></i>`).join('')}</div><b>Lv.${snapshot.build.spellLevel}${snapshot.build.mode==='endless'?' / ∞':''}</b>`}</div>${this.options(snapshot)}`}</section>`;
+    const eliteReward = snapshot.choice?.kind === 'elite';
+    const badgeLabel = ultimateReward ? '♛ BOSS 战利品' : eliteReward ? '❖ 精英战利品 · 4选1' : '✦';
+    const headerButtons = details
+      ? `<button data-close aria-label="${snapshot.choice ? '返回升级' : '关闭构筑'}">${snapshot.choice ? '返回升级' : '关闭'} ×</button>`
+      : `<div class="build-header-actions">${this.reroll && snapshot.choice ? `<button class="reroll-button" data-reroll="${snapshot.choice.id}" ${snapshot.rerolls <= 0 ? 'disabled' : ''} aria-label="刷新强化选项，剩余 ${snapshot.rerolls} 次">↻ 刷新 <span>${snapshot.rerolls}</span></button>` : ''}<button data-inspect aria-label="查看已获取升级">查看构筑</button></div>`;
+    this.host.innerHTML = `<section class="build-card${eliteReward ? ' elite-trophy' : ''}"><header><div><small class="wave-clear-label">${details ? '本局构筑' : `${badgeLabel} 第 ${snapshot.choice?.wave} 波完成`}</small><h2>${details ? '你的法术组合' : ultimateReward ? `选择一项${snapshot.effective.ultimate.name}强化` : '选择一项强化'}</h2></div>${headerButtons}</header>${details ? this.details(snapshot) : `<div class="level-route"><span>${SCHOOL_INFO[snapshot.build.school].symbol} ${SCHOOL_INFO[snapshot.build.school].name}</span>${ultimateReward ? `<b>${snapshot.effective.ultimate.name} · Q</b>` : `<div aria-label="法术等级 ${snapshot.build.spellLevel} / ${snapshot.build.mode==='endless'?'∞':SPELL_MAX_LEVEL}">${Array.from({length:snapshot.build.mode==='endless'?0:SPELL_MAX_LEVEL},(_,i)=>i+1).map(level=>`<i class="${level<=snapshot.build.spellLevel?'filled':''}"></i>`).join('')}</div><b>Lv.${snapshot.build.spellLevel}${snapshot.build.mode==='endless'?' / ∞':''}</b>`}</div>${this.options(snapshot)}`}</section>`;
     (this.host.querySelector<HTMLButtonElement>('[data-upgrade]') ?? this.host.querySelector<HTMLButtonElement>('button'))?.focus({ preventScroll: true });
   }
   private ritual(snapshot: BuildSnapshot): string {
     const school = snapshot.build.school, info = SCHOOL_INFO[school];
-    const title = snapshot.choice?.kind === 'ultimate' ? '魔核觉醒' : {fire:'余烬凝聚', ice:'寒霜凝结', lightning:'雷光汇聚'}[school];
+    const title = snapshot.choice?.kind === 'ultimate' ? '魔核觉醒' : snapshot.choice?.kind === 'elite' ? '精英战利品' : {fire:'余烬凝聚', ice:'寒霜凝结', lightning:'雷光汇聚'}[school];
     return `<section class="wave-ritual ritual-${school}" tabindex="-1" role="status" aria-label="第 ${snapshot.choice!.wave} 波完成，${title}"><div class="ritual-art" aria-hidden="true"><i class="ritual-ring ring-outer"></i><i class="ritual-ring ring-inner"></i><b class="ritual-core">${info.symbol}</b>${Array.from({length:8},(_,i)=>`<span class="ritual-orbit" style="--orbit:${i}"><i class="ritual-mote"></i></span>`).join('')}${school==='lightning'?'<svg class="ritual-bolts" viewBox="0 0 240 240"><path d="M120 8L98 67L133 55L116 108M232 142L174 121L185 155L133 130M54 211L84 158L56 166L111 125"/></svg>':''}</div><small>第 ${snapshot.choice!.wave} 波 · 清理完成</small><h2>${title}</h2><div class="ritual-progress" aria-hidden="true"><i></i></div></section>`;
   }
 
   private options(snapshot: BuildSnapshot): string {
-    return `<div class="upgrade-options reward-options">${snapshot.choice!.options.map((id, index) => {
+    const four = snapshot.choice!.options.length >= 4;
+    return `<div class="upgrade-options reward-options${four ? ' four-cards' : ''}">${snapshot.choice!.options.map((id, index) => {
       const card = definition(id)!;
       const passive = card.effect.kind === 'passive';
       const symbol = UPGRADE_PRESENTATION[id]?.symbol ?? '✦';

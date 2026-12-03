@@ -120,7 +120,7 @@ export class RunSummaryPanel {
               <div class="summary-metric">
                 <span>击杀统计</span>
                 <strong>${formatNumber(data.kills)}</strong>
-                <small>击败 Boss ${data.bossKills} 次</small>
+                <small>Boss ${data.bossKills} · 精英 ${data.eliteKills}</small>
               </div>
               <div class="summary-metric">
                 <span>生存承伤</span>

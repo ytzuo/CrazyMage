@@ -164,6 +164,8 @@ let lastAltarState = '';
 let lastBuffState = '';
 let lastBuffId = '';
 let lastBuffRunId = -1;
+let lastRerolls = 0;
+let lastRerollRunId = -1;
 const notice = new BattleNotice(element('battle-notice'));
 let lastEnemyCount = 0;
 let minimapPosition = minimapPlayer.getAttribute('transform');
@@ -479,6 +481,16 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     }
   }
 
+  if (state.progression.build.runId !== lastRerollRunId || selectingSchool) {
+    lastRerollRunId = state.progression.build.runId;
+    lastRerolls = state.progression.rerolls;
+  } else if (state.progression.rerolls > lastRerolls) {
+    notice.show('精英击败', `获得选卡刷新 (${state.progression.rerolls})`, school);
+    lastRerolls = state.progression.rerolls;
+  } else {
+    lastRerolls = state.progression.rerolls;
+  }
+
   // Reuse the scene's throttled HUD updates; only move the marker when needed.
   const x = Math.round(Math.max(0, Math.min(ARENA.width, state.x)) / 10) * 10;
   const y = Math.round(Math.max(0, Math.min(ARENA.height, state.y)) / 10) * 10;
@@ -494,11 +506,13 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     activeEnemyIds.add(enemy.id);
     let marker = enemyMarkers.get(enemy.id);
     if (!marker) {
-      marker = document.createElementNS('http://www.w3.org/2000/svg', enemy.boss ? 'path' : 'circle');
-      marker.setAttribute('class', enemy.boss ? 'minimap-boss-skull' : 'minimap-enemy-dot');
+      marker = document.createElementNS('http://www.w3.org/2000/svg', enemy.boss || enemy.elite ? 'path' : 'circle');
+      marker.setAttribute('class', enemy.boss ? 'minimap-boss-skull' : enemy.elite ? 'minimap-elite-diamond' : 'minimap-enemy-dot');
       if (enemy.boss) {
         marker.setAttribute('fill-rule', 'evenodd');
         marker.setAttribute('d', 'M-66 0C-80-88 80-88 66 0L48 24V60H28V42H10V60H-10V42H-28V60H-48V24Z M-48-24V0H-18V-24Z M18-24V0H48V-24Z M0 2L-12 24H12Z');
+      } else if (enemy.elite) {
+        marker.setAttribute('d', 'M0 -54L46 0L0 54L-46 0Z');
       } else marker.setAttribute('r', '30');
       enemyMarkers.set(enemy.id, marker);
       minimapEnemies.append(marker);
@@ -523,7 +537,7 @@ panel = new BuildPanel(element('build-overlay'), (batch, id) => {
     notice.show('强化完成', definition(id)!.name, latestBuild!.build.school);
     syncPause();
   }
-}, inspectBuild);
+}, inspectBuild, batch => scene.rerollUpgrade(batch));
 
 picker = new SchoolPicker(
   element('school-overlay'),

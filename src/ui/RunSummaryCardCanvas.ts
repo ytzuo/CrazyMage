@@ -191,7 +191,7 @@ export async function renderBuildCardCanvas(
   const statW = (width - 112 - 36) / 4;
   const statItems = [
     { label: '活动时长', value: data.durationText, sub: data.recordLabel },
-    { label: '完成进度', value: data.waveLabel, sub: `击败 Boss ${data.bossKills} 次` },
+    { label: '完成进度', value: data.waveLabel, sub: `Boss ${data.bossKills} · 精英 ${data.eliteKills}` },
     { label: '总输出伤害', value: formatNumber(data.totalDamage), sub: `秒伤 ${formatNumber(data.dps)} DPS` },
     { label: '总击杀数', value: formatNumber(data.kills), sub: `施法 ${data.basicCasts} · E ${data.skillCasts} · Q ${data.ultimateCasts}` },
   ];

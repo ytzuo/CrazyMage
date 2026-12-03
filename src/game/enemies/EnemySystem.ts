@@ -1,5 +1,7 @@
-import { INTERACTABLES } from '../arena/maps';
+import { DEFAULT_MAP, INTERACTABLES, type ArenaMapId } from '../arena/maps';
 import type { ArenaInteractables } from '../arena/ArenaInteractables';
+import { EliteCombat } from './EliteCombat';
+import { ELITE_AFFIX_SPECS, ELITE_CONFIG, eliteBaseKind, eliteCountForWave, eliteSpec, fissionChildSpec, maxActiveElites, rollEliteAffix, type EliteAffix } from './eliteRules';
 import { audioFor } from '../audio/GameAudio';
 import type { DamageChannel } from '../progression/RunStats';
 import { IceShards } from '../effects/IceShards';
@@ -44,6 +46,7 @@ export interface Enemy {
   wave: number;
   spec: EnemySpec;
   variant: EnemyVariant;
+  elite: EliteAffix | null;
   dashTime: number;
   dashHit: boolean;
   burstRemaining: number;
@@ -84,6 +87,7 @@ export class EnemySystem {
   readonly effects: CombatEffects;
   readonly defeats: BossDefeatEffects;
   readonly special: SpecialEnemyCombat;
+  readonly elites: EliteCombat;
   get combatStopped(): boolean { return this.clearedDuringUpdate; }
   get bossDefeatActive(): boolean { return this.defeats.active; }
   get lastBossDefeat(): { kind: BossKind; x: number; y: number } | null { return this.defeats.latest; }
@@ -94,14 +98,17 @@ export class EnemySystem {
   get fireFieldCount():number {return this.fireFields.count;}
   private bossWaves = new Set<number>();
   mode: GameMode = 'race';
+  mapId: ArenaMapId = DEFAULT_MAP;
   get capacity(): number { return enemyCapacity(this.waveClock.wave); }
-  private pendingSpawns: {wave:number; index:number; remaining:number} | null = null;
+  private pendingSpawns: {wave:number; index:number; remaining:number; eliteIndex:number; eliteRemaining:number; eliteMapOnly:boolean} | null = null;
+  private lastEliteAffix: EliteAffix | null = null;
+  private lastPlayer: Player | null = null;
   private spawnIndex = 0;
   private nextId = 0;
   private clearedDuringUpdate = false;
   private entranceTriggered = false;
 
-  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.special = new SpecialEnemyCombat(scene); this.bosses = new BossCombat(scene); this.areaAttacks = new AreaAttacks(scene); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.effects = new CombatEffects(scene); this.defeats = new BossDefeatEffects(scene, this.effects); }
+  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean, elite: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.special = new SpecialEnemyCombat(scene); this.elites = new EliteCombat(scene, this.random); this.bosses = new BossCombat(scene); this.areaAttacks = new AreaAttacks(scene); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.effects = new CombatEffects(scene); this.defeats = new BossDefeatEffects(scene, this.effects); }
 
   private interactables: ArenaInteractables | null = null;
   playerDamageScale = 1;
@@ -139,13 +146,14 @@ export class EnemySystem {
     return Math.min(a, c);
   }
 
-  private spawn(player: Player, wave: number, kind: EnemyKind): Enemy | null {
+  private spawn(player: Player, wave: number, kind: EnemyKind, eliteAffix: EliteAffix | null = null): Enemy | null {
     const reserve = isBoss(kind) ? 0 : Math.max(1, bossSlots(this.waveClock.wave + 1));
     if (this.enemies.length >= this.capacity - reserve) return null;
     // A capped special slot becomes a chaser, retaining the registered wave size.
-    if ((kind === 'bomber' || kind === 'priest') && this.enemies.filter(enemy => enemy.spec.kind === kind).length >= SPECIAL_ENEMIES[kind].maximum) kind = 'chaser';
-    const spec = enemySpec(kind, wave, this.mode);
-    const variant = isBoss(kind) ? 'normal' : rollVariant(kind, this.random, wave);
+    if (!eliteAffix && (kind === 'bomber' || kind === 'priest') && this.enemies.filter(enemy => enemy.spec.kind === kind).length >= SPECIAL_ENEMIES[kind].maximum) kind = 'chaser';
+    const baseSpec = enemySpec(kind, wave, this.mode);
+    const spec = eliteAffix ? eliteSpec(baseSpec) : baseSpec;
+    const variant = isBoss(kind) || eliteAffix ? 'normal' : rollVariant(kind, this.random, wave);
     // Rotate through the arena's four edges, retaining a safe distance near walls.
     const firstEdge = this.spawnIndex++ % 4;
     for (let attempt = 0; attempt < 8; attempt++) {
@@ -154,12 +162,12 @@ export class EnemySystem {
       const x = edge === 0 ? ARENA.width - margin : edge === 2 ? margin : margin + this.random() * (ARENA.width - margin * 2);
       const y = edge === 1 ? ARENA.height - margin : edge === 3 ? margin : margin + this.random() * (ARENA.height - margin * 2);
       if (Phaser.Math.Distance.Squared(x, y, player.view.x, player.view.y) < 280 * 280) continue;
-      return this.createEnemy(x, y, wave, spec, variant);
+      return this.createEnemy(x, y, wave, spec, variant, ENEMY.spawnWarning, eliteAffix);
     }
     return null;
   }
 
-  private createEnemy(x: number, y: number, wave: number, spec: EnemySpec, variant: EnemyVariant, warningTime: number = ENEMY.spawnWarning): Enemy {
+  private createEnemy(x: number, y: number, wave: number, spec: EnemySpec, variant: EnemyVariant, warningTime: number = ENEMY.spawnWarning, elite: EliteAffix | null = null): Enemy {
     const view = this.scene.add.container(x, y).setDepth(9);
     const shadow = this.scene.add.ellipse(0, 12, spec.radius * 2.2, spec.radius * 0.8, 0x000000, 0.3);
     const warning = this.scene.add.image(0, 0, 'enemy-range-melee').setDisplaySize((spec.radius + 8) * 2, (spec.radius + 8) * 2);
@@ -175,11 +183,31 @@ export class EnemySystem {
       bossMark = this.scene.add.image(0, -spec.radius - 68, 'boss-skull-mark').setDisplaySize(28, 28);
       view.add(bossMark);
     }
-    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, dashTime: 0, dashHit: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, barBg: background, bossMark, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
+    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, elite, dashTime: 0, dashHit: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, barBg: background, bossMark, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
     this.enemies.push(enemy);
     this.enemyById.set(enemy.id, enemy);
     if (isBoss(spec.kind)) this.bosses.attach(enemy);
+    else if (elite) this.elites.attach(enemy);
     return enemy;
+  }
+
+  /** Spawn two weakened non-elite offspring for the Fission affix inside the 72 capacity cap. */
+  spawnFissionChildren(parent: Enemy): void {
+    if (this.enemies.length + 2 > this.capacity) return;
+    const spec = fissionChildSpec(parent.spec), margin = ARENA.inset + spec.radius;
+    const x = parent.view.x, y = parent.view.y;
+    for (const side of [-1, 1]) {
+      this.createEnemy(
+        Phaser.Math.Clamp(x + side * (spec.radius + 10), margin, ARENA.width - margin),
+        Phaser.Math.Clamp(y, margin, ARENA.height - margin),
+        parent.wave,
+        spec,
+        'normal',
+        VARIANTS.fragmentWarning,
+        null,
+      );
+    }
+    this.waves.add(parent.wave, 2);
   }
 
   private attackRange(enemy: Enemy): number { return enemy.variant === 'dasher' ? VARIANTS.dashRange : enemy.spec.range; }
@@ -197,7 +225,10 @@ export class EnemySystem {
   }
 
   reset(player?: Player): void {
+    this.lastPlayer = player ?? null;
     this.special.reset();
+    this.elites.reset();
+    this.lastEliteAffix = null;
     for (const enemy of this.enemies) enemy.view.destroy();
     this.enemies.length = 0;
     this.enemyById.clear();
@@ -261,9 +292,10 @@ export class EnemySystem {
     }
     if (spawnedBosses.length > 0) this.bossWaves.add(wave);
     const count = waveDifficulty(wave,this.mode).count;
+    const eliteTotal = eliteCountForWave(wave, this.mode);
     // Register the whole wave before replenishing; its final reserved spawn must also die.
-    this.waves.register(wave, count + spawnedBosses.length);
-    this.pendingSpawns = {wave,index:0,remaining:count};
+    this.waves.register(wave, count + eliteTotal + spawnedBosses.length);
+    this.pendingSpawns = { wave, index: 0, remaining: count, eliteIndex: 0, eliteRemaining: eliteTotal, eliteMapOnly: spawnedBosses.length > 0 };
     this.replenish(player);
     if (spawnedBosses.length > 0) {
       if (this.onBossSpawn) {
@@ -278,15 +310,25 @@ export class EnemySystem {
     const pending=this.pendingSpawns;
     if(!pending) return;
     const reserve = Math.max(1, bossSlots(this.waveClock.wave + 1));
+    const eliteCap = maxActiveElites(this.mode);
     let budget = 8;
+    while (pending.eliteRemaining > 0 && this.elites.activeCount < eliteCap && this.enemies.length < this.capacity - reserve && budget-- > 0) {
+      const affix = rollEliteAffix(this.mapId, this.random, this.lastEliteAffix, pending.eliteMapOnly);
+      const kind = eliteBaseKind(pending.wave, pending.eliteIndex + pending.wave);
+      if (!this.spawn(player, pending.wave, kind, affix)) break;
+      this.lastEliteAffix = affix;
+      pending.eliteIndex++;
+      pending.eliteRemaining--;
+    }
     while(pending.remaining > 0 && this.enemies.length < this.capacity - reserve && budget-- > 0) {
       if(!this.spawn(player,pending.wave,enemyKind(pending.wave,pending.index))) break;
       pending.index++; pending.remaining--;
     }
-    if(pending.remaining===0) this.pendingSpawns=null;
+    if(pending.remaining===0 && pending.eliteRemaining===0) this.pendingSpawns=null;
   }
 
   update(delta: number, player: Player): void {
+    this.lastPlayer = player;
     this.effects.update(delta);
     this.defeats.update(delta);
     this.iceShards.update(delta);
@@ -296,6 +338,8 @@ export class EnemySystem {
     this.updateBurns(delta);
     if(this.clearedDuringUpdate) return;
     this.special.update(delta, player, this);
+    if (this.clearedDuringUpdate || player.health.dead) return;
+    this.elites.update(delta, player, this);
     if (this.clearedDuringUpdate || player.health.dead) return;
     this.replenish(player);
     const nextReserve = Math.max(1, bossSlots(this.waveClock.wave + 1));
@@ -375,7 +419,8 @@ export class EnemySystem {
         enemy.warning.setAlpha(0.55 + 0.45 * (1 - enemy.windup / this.attackWindup(enemy)));
         if (enemy.windup === 0) {
           enemy.warning.setVisible(false);
-          enemy.cooldown = enemy.variant === 'dasher' ? VARIANTS.dashCooldown : spec.cooldown;
+          const cdMult = this.elites.allyCooldownMultiplier(enemy);
+          enemy.cooldown = Math.round((enemy.variant === 'dasher' ? VARIANTS.dashCooldown : spec.cooldown) * cdMult);
           enemy.attackTime = 230;
           enemy.aimLine.setVisible(false);
           this.effects.attack(enemy.view.x, enemy.view.y, enemy.aim, spec.kind === 'ranged' || spec.kind === 'artillery');
@@ -407,7 +452,7 @@ export class EnemySystem {
           .setRotation(Math.atan2(dy,dx)).setAlpha(1).setVisible(true);
       } else if (distance > 0) {
         const movement = spec.kind === 'ranged' || spec.kind === 'artillery' ? (distance < 180 ? -1 : distance > 320 ? 1 : 0) : Number(distance > spec.radius + 18);
-        const step = spec.speed * (1 - enemy.slow.strength) * delta / 1000 * movement;
+        const step = spec.speed * this.elites.allySpeedMultiplier(enemy) * (1 - enemy.slow.strength) * delta / 1000 * movement;
         enemy.view.x += dx / distance * step;
         enemy.view.y += dy / distance * step;
       }
@@ -463,6 +508,7 @@ export class EnemySystem {
     }
     enemy.icePrison?.setTint(enemy.frozenExecution?0xffffff:0xa8efff);
     this.special.frozen(enemy);
+    this.elites.onFrozen(enemy);
     if (enemy.spec.kind !== 'bomber') enemy.windup = 0;
     enemy.attackTime = enemy.dashTime = enemy.burstRemaining = enemy.burstWait = 0;
     enemy.knockback.x = enemy.knockback.y = 0;
@@ -481,7 +527,7 @@ export class EnemySystem {
     enemy.frostStacks+=gain;enemy.frostRemaining=4000;
     if(enemy.frostStacks>=3){
       enemy.frostStacks=0;enemy.frostRemaining=0;
-      const duration=freeze*(isBoss(enemy.spec.kind)?0.35:1);
+      const duration=freeze*(isBoss(enemy.spec.kind)?0.35:enemy.elite?ELITE_CONFIG.freezeMult:1);
       enemy.frostProtection=duration+2500;
       this.freeze(enemy,duration,false);
     }
@@ -566,6 +612,7 @@ export class EnemySystem {
     }
     if (this.playerDamageScale !== 1) damage *= this.playerDamageScale;
     if (isBoss(enemy.spec.kind)) damage *= this.bosses.damageMultiplier(enemy.id);
+    else if (enemy.elite) damage *= this.elites.damageTakenMultiplier(enemy);
     if(deriveEffects && ice)this.applyIce(enemy,ice);
     if(deriveEffects && burn) this.ignite(enemy,burn,true);
     const shatter=deriveEffects && enemy.frozen>0 && enemy.frozenExecution;
@@ -593,12 +640,15 @@ export class EnemySystem {
     enemy.aimLine.setVisible(false);
     }
     if (enemy.health.dead) this.defeat(enemy, source, ice, shard, deriveEffects);
-    else if (isBoss(enemy.spec.kind) && !enemy.enragedBurst && enemy.health.current <= enemy.health.maximum / 2) {
-      enemy.enragedBurst = true;
-      const burstColor = enemy.spec.kind === 'weaver' ? 0xeb7aff : enemy.spec.kind === 'astrolabe' ? 0xff7c57 : 0xff6b45;
-      this.effects.bossEnrage(enemy.view.x, enemy.view.y, burstColor, enemy.spec.radius);
-      this.effects.shake(140, 0.0038);
-      audioFor(this.scene)?.play('boss_arrival', { priority: 2, volume: 0.35, gap: 0.5 });
+    else {
+      if (enemy.elite && this.lastPlayer) this.elites.onHit(enemy, this.lastPlayer);
+      if (isBoss(enemy.spec.kind) && !enemy.enragedBurst && enemy.health.current <= enemy.health.maximum / 2) {
+        enemy.enragedBurst = true;
+        const burstColor = enemy.spec.kind === 'weaver' ? 0xeb7aff : enemy.spec.kind === 'astrolabe' ? 0xff7c57 : 0xff6b45;
+        this.effects.bossEnrage(enemy.view.x, enemy.view.y, burstColor, enemy.spec.radius);
+        this.effects.shake(140, 0.0038);
+        audioFor(this.scene)?.play('boss_arrival', { priority: 2, volume: 0.35, gap: 0.5 });
+      }
     }
     return true;
   }
@@ -613,27 +663,28 @@ export class EnemySystem {
   private defeat(enemy: Enemy, source: DamageSource | null, ice?: IceEffectsSpec | null, shard=false, deriveEffects=true): void {
     if(deriveEffects && source && enemy.burn?.spec.field) this.fireFields.add(enemy.view.x,enemy.view.y,enemy.burn.spec.field);
     if (deriveEffects && source) this.spreadBurn(enemy);
-    if (source) { this.kills++; this.onKill(source, isBoss(enemy.spec.kind)); }
+    if (source) { this.kills++; this.onKill(source, isBoss(enemy.spec.kind), !!enemy.elite); }
     this.special.onDeath(enemy, source);
     this.bosses.remove(enemy.id); this.areaAttacks.cancel(enemy.id);
     const x = enemy.view.x, y = enemy.view.y;
     if (isBoss(enemy.spec.kind)) {
       this.defeats.spawn(enemy.spec.kind as BossKind, x, y, enemy.spec.radius);
     } else {
-      const color = enemy.variant === 'splitter' ? 0x76dac6 : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79 }[enemy.spec.kind];
+      const color = enemy.elite ? ELITE_AFFIX_SPECS[enemy.elite].color : enemy.variant === 'splitter' ? 0x76dac6 : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79 }[enemy.spec.kind];
       this.effects.death(x, y, color, enemy.spec.radius);
     }
-    enemy.view.destroy();
     this.enemyById.delete(enemy.id);
     if (enemy.burn) this.removeBurning(enemy);
     const index = this.enemies.indexOf(enemy);
     if (index >= 0) this.enemies.splice(index, 1);
+    if (enemy.elite) this.elites.onDeath(enemy, this);
+    enemy.view.destroy();
     this.split(enemy, x, y);
     this.onDefeat(enemy.id,x,y,source);
     if(deriveEffects && source && !shard && enemy.iceShard && (enemy.slow.strength>0 || enemy.frozen>0 || !!ice?.shards))
       this.iceShards.burst(x,y,enemy.iceShard.spec,this);
     // Clearing the arena schedules the next wave even when upgrades are exhausted.
-    if (this.enemies.length === 0) { this.waveClock.scheduleNext(ENEMY.clearDelay); this.shots.reset(); this.areaAttacks.reset(); this.special.reset(); this.effects.clear(x, y); }
+    if (this.enemies.length === 0) { this.waveClock.scheduleNext(ENEMY.clearDelay); this.shots.reset(); this.areaAttacks.reset(); this.special.reset(); this.elites.reset(); this.effects.clear(x, y); }
     if (this.waves.defeat(enemy.wave)) {
       const bossDefeated = this.bossWaves.delete(enemy.wave);
       this.clearedDuringUpdate=true;

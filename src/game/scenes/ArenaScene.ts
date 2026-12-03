@@ -3,6 +3,7 @@ import { arenaFloorKey, arenaSigilKey, prepareArenaMapTextures } from '../arena/
 import { ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../arena/maps';
 import { GameAudio, attachAudio, detachAudio } from '../audio/GameAudio';
 import { soundUrls, themeUrl, battleMusicUrl } from '../audio/assets';
+import { ELITE_CONFIG, isEliteTrophyWave } from '../enemies/eliteRules';
 import { isBoss } from '../enemies/roster';
 import { BOSS_PORTRAIT_KEYS, createBossHudSnapshot, type BossHudSnapshot, type BossKind } from '../enemies/bossHud';
 import { BOSS_DEFEAT, BossDefeatFinaleCamera } from '../enemies/BossDefeat';
@@ -54,8 +55,8 @@ export class ArenaScene extends Phaser.Scene {
   private defeatCamera = new BossDefeatFinaleCamera();
   private defeatFocus = { x: ARENA.width / 2, y: ARENA.height / 2, zoomFactor: 1 };
   private pendingWaveClears: { wave: number; bossDefeated: boolean }[] = [];
-  private enemyPositions: { id: number; x: number; y: number; boss: boolean }[] = [];
-  private enemyPositionPool: { id: number; x: number; y: number; boss: boolean }[] = [];
+  private enemyPositions: { id: number; x: number; y: number; boss: boolean; elite: boolean }[] = [];
+  private enemyPositionPool: { id: number; x: number; y: number; boss: boolean; elite: boolean }[] = [];
 
   constructor(private movement: MovementInput, private onState: (state: MovementState) => void) {
     super('arena');
@@ -96,11 +97,19 @@ export class ArenaScene extends Phaser.Scene {
       } else {
         this.completeWaveClear(wave, bossDefeated);
       }
-    }, (source, boss) => {
-      this.stats.recordKill(boss);
+    }, (source, boss, elite) => {
+      this.stats.recordKill(boss, elite);
       const ready = this.ultimate.charge.ready;
       if (boss) this.ultimate.charge.fill();
-      else this.ultimate.charge.onKill(source);
+      else {
+        this.ultimate.charge.onKill(source);
+        if (elite) {
+          for (let k = 0; k < ELITE_CONFIG.killExtraUltimateKills; k++) this.ultimate.charge.onKill('spell');
+          this.player.health.heal(ELITE_CONFIG.killHeal);
+          this.skill.reduceCooldown(ELITE_CONFIG.killSkillCooldownCut);
+          this.builds.grantEliteKill();
+        }
+      }
       if (!ready && this.ultimate.charge.ready) this.audio.play('skill_ready', { priority: 2, volume: 0.4 });
     }, undefined, (id, x, y, source) => this.spell.enemyDefeated(id, x, y, this.enemies, source), (amount, channel) => this.stats.recordDamage(amount, channel), bosses => this.startBossEntrance(bosses));
     this.enemies.attachInteractables(this.interactables);
@@ -137,7 +146,7 @@ export class ArenaScene extends Phaser.Scene {
       this.movement.setEnabled(false);
     } else {
       this.audio.play('wave_clear', { combat: false, priority: 3 });
-      this.builds.completeWave(wave, bossDefeated);
+      this.builds.completeWave(wave, bossDefeated, isEliteTrophyWave(wave, this.mode));
     }
   }
 
@@ -349,7 +358,8 @@ export class ArenaScene extends Phaser.Scene {
       return;
     }
     const attack = this.movement.readAttack() ?? this.touchAim();
-    this.player.speed = this.builds.effectiveBuild.player.speed * this.interactables.speedMultiplier;
+    const frostSlow = this.enemies.elites.playerSlowFactor(this.player.view.x, this.player.view.y, this.interactables.isOnStarflow);
+    this.player.speed = this.builds.effectiveBuild.player.speed * this.interactables.speedMultiplier * frostSlow;
     this.enemies.playerDamageScale = this.interactables.damageMultiplier;
     const cooldownRate = this.interactables.cooldownRate;
     this.player.update(this.movement.read(), step, attack);
@@ -462,6 +472,7 @@ export class ArenaScene extends Phaser.Scene {
     this.builds.reset(school,mode);
     this.stats.reset();
     this.enemies.mode=mode;
+    this.enemies.mapId=nextMap;
     this.enemies.playerDamageScale=1;
     this.player.setGender(gender);
     this.applyBuild();
@@ -554,6 +565,14 @@ export class ArenaScene extends Phaser.Scene {
 
   previewUpgrade(id: string) { return this.builds.preview(id); }
 
+  rerollUpgrade(batchId: string): boolean {
+    if (!this.paused || this.won || this.player.health.dead) return false;
+    if (!this.builds.reroll(batchId)) return false;
+    this.audio.play('ui_select', { combat: false, priority: 3, volume: 0.45 });
+    this.publish();
+    return true;
+  }
+
   chooseUpgrade(batchId: string, id: string): boolean {
     if (!this.paused || this.won || this.player.health.dead) return false;
     if (!this.builds.choose(batchId, id, this.enemies.waveClock.elapsedTime)) return false;
@@ -602,19 +621,21 @@ export class ArenaScene extends Phaser.Scene {
     for (let i = 0; i < list.length; i++) {
       const enemy = list[i];
       const bossFlag = isBoss(enemy.spec.kind);
+      const eliteFlag = !bossFlag && !!enemy.elite;
       if (bossFlag && !enemy.health.dead) {
         bossCount++;
         if (!primaryBoss || enemy.id < primaryBoss.id) primaryBoss = enemy;
       }
       let slot = this.enemyPositionPool[i];
       if (!slot) {
-        slot = { id: enemy.id, x: enemy.view.x, y: enemy.view.y, boss: bossFlag };
+        slot = { id: enemy.id, x: enemy.view.x, y: enemy.view.y, boss: bossFlag, elite: eliteFlag };
         this.enemyPositionPool[i] = slot;
       } else {
         slot.id = enemy.id;
         slot.x = enemy.view.x;
         slot.y = enemy.view.y;
         slot.boss = bossFlag;
+        slot.elite = eliteFlag;
       }
       this.enemyPositions[i] = slot;
     }

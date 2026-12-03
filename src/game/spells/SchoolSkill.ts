@@ -45,6 +45,12 @@ export class SchoolSkill {
     this.remaining=0;
     if(!wasReady)audioFor(this.scene)?.play('skill_ready',{priority:2,volume:0.4,gap:0.5});
   }
+  reduceCooldown(fraction:number):void {
+    if(this.remaining<=0||fraction<=0)return;
+    const wasReady=this.ready;
+    this.remaining=Math.max(0,Math.round(this.remaining*(1-Math.min(1,fraction))));
+    if(!wasReady&&this.ready)audioFor(this.scene)?.play('skill_ready',{priority:2,volume:0.4,gap:0.5});
+  }
   update(delta:number,cooldownRate=1):void {
     const wasReady=this.ready;
     this.remaining=Math.max(0,this.remaining-delta*cooldownRate);
