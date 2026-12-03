@@ -16,7 +16,7 @@ export function installVerification(scene:PreviewScene,host:HTMLElement,restore:
   const write=(data:unknown)=>result.textContent=JSON.stringify(data,null,2);
   const begin=()=>{if(running||!scene.booted)return false;running=true;checkButton.disabled=sampleButton.disabled=stressButton.disabled=true;return true;};
   const end=(data:unknown)=>{running=false;scene.validating=false;write(data);checkButton.disabled=sampleButton.disabled=stressButton.disabled=false;scene.pause();restore();};
-  const bounded=()=>{const d=scene.diagnostics();return d.actors<=4&&d.shots<=32&&d.guardianZones<=24&&d.lines<=12&&d.orbs<=18&&d.ghosts<=6&&d.anchors<=24&&d.astroBeams<=24;};
+  const bounded=()=>{const d=scene.diagnostics();return d.actors<=4&&d.shots<=32&&d.guardianZones<=24&&d.lines<=12&&d.orbs<=18&&d.ghosts<=6&&d.anchors<=24&&d.astroBeams<=24&&d.elites<=4&&d.moltenTrails<=16&&d.frostFields<=3;};
   checkButton.onclick=()=>{
     if(!begin())return;scene.pause();scene.validating=true;scene.clearForCheck();const baseline=scene.diagnostics(),reports:string[]=[];
     try {
@@ -30,11 +30,12 @@ export function installVerification(scene:PreviewScene,host:HTMLElement,restore:
           }
           reports.push(form.name+'/'+demo+(move?'/'+move:''));
           scene.clearForCheck();const after=scene.diagnostics();
-          if(after.roots!==baseline.roots||after.rigs!==0||after.shots!==0||after.lines!==0||after.orbs!==0||after.anchors!==0||after.astroBeams!==0||after.textures!==baseline.textures)throw Error('Replay leaked resources / textures');
+          if(after.roots!==baseline.roots||after.rigs!==0||after.shots!==0||after.lines!==0||after.orbs!==0||after.anchors!==0||after.astroBeams!==0||after.elites!==0||after.moltenTrails!==0||after.frostFields!==0||after.textures!==baseline.textures)throw Error('Replay leaked resources / textures');
         }
       }
       for(let i=0;i<10;i++){
-        scene.configure({entry:CATALOG[8],form:CATALOG[8].forms[1],demo:'attack',move:'orbs',wave:20,growth:'race'});
+        const weaverEntry = CATALOG.find(e => e.kind === 'weaver')!;
+        scene.configure({entry:weaverEntry,form:weaverEntry.forms[1],demo:'attack',move:'orbs',wave:20,growth:'race'});
         scene.advance(50);scene.freeze();scene.clearForCheck();
         if(scene.diagnostics().roots!==baseline.roots)throw Error('Frozen reset leaked');
       }

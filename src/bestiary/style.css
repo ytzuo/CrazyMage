@@ -29,6 +29,7 @@ h2,h3{font-family:"Noto Serif SC","Songti SC",serif;font-weight:600}
 .enemy-link{border:1px solid transparent;background:transparent;color:inherit;width:100%;padding:6px 10px;border-radius:6px;display:flex;align-items:center;gap:10px;text-align:left;min-height:50px}
 .enemy-link:hover{background:#202c26}
 .enemy-link[aria-current=true]{border-color:#617052;background:#27342b}
+.enemy-link.is-elite[aria-current=true]{border-color:#c6a45988;background:#2d2a1f}
 .enemy-link img{width:38px;height:38px;object-fit:contain;filter:drop-shadow(0 3px 3px #0004)}
 .enemy-link strong{font-size:13px;font-weight:550;display:block}
 .enemy-link small{font-size:10px;color:var(--muted);display:block;margin-top:3px}
@@ -43,7 +44,7 @@ main{height:100%;min-width:0;min-height:0;overflow:hidden;padding:0;display:grid
 h2{margin:4px 0;font-size:28px;letter-spacing:.05em}
 .forms{display:flex;gap:4px;flex-shrink:0;background:#1c2621;border:1px solid var(--line);border-radius:6px;padding:4px}
 .forms button{background:transparent;border:0;color:var(--muted);padding:8px 11px;border-radius:3px;font-size:11px;white-space:nowrap}
-.forms button[aria-pressed=true]{background:#3a4433;color:#ecdec1}
+.forms button[aria-pressed=true]{background:#3a4433;color:var(--form-accent,#ecdec1)}
 
 .theatre{grid-area:theatre;min-height:0;display:flex;flex-direction:column;border:1px solid #44513e;border-radius:8px;overflow:hidden;background:#172321}
 .theatre-top,.theatre-bottom{flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#1d2923;padding:8px 12px}
