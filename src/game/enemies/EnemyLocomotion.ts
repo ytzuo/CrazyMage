@@ -95,7 +95,7 @@ export class EnemyLocomotion {
     this.dx = dx / distance;
     this.dy = dy / distance;
     if (Math.abs(this.dx) > 0.15) this.facing = this.dx < 0 ? -1 : 1;
-    const stride = this.kind === 'swift' ? 58 : this.kind === 'brute' ? 58 : this.kind === 'bomber' ? 46 : 60;
+    const stride = this.kind === 'swift' ? 58 : this.kind === 'brute' ? 58 : this.kind === 'whirlwind' ? 56 : this.kind === 'bomber' ? 46 : 60;
     this.phase = (this.phase + (distance / stride) * Math.PI * 2) % (Math.PI * 2);
   }
 

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enemyKind, enemySpec, ENEMY_TYPES } from '../src/game/enemies/roster.ts';
+import { enemyKind, enemySpec, ENEMY_TYPES, WHIRLWIND } from '../src/game/enemies/roster.ts';
+import { rollVariant } from '../src/game/enemies/variants.ts';
 import { waveDifficulty } from '../src/game/enemies/difficulty.ts';
 
 test('wave one retains the original encounter and later waves grow', () => {
@@ -32,7 +33,9 @@ test('new threats enter progressively and all normal types remain in later waves
   assert.deepEqual(kinds(2),new Set(['chaser','swift']));
   assert.ok(kinds(3).has('ranged'));assert.ok(!kinds(3).has('brute'));
   assert.deepEqual(kinds(4),new Set(['chaser','swift','ranged','brute','artillery']));
-  assert.equal(kinds(100).size,7);
+  assert.ok(!kinds(4).has('whirlwind'));
+  assert.ok(kinds(5).has('whirlwind'));
+  assert.equal(kinds(100).size,8);
 });
 test('fragile enemies trade health for range or speed; brutes retain size and power', () => {
   const {chaser,swift,ranged,brute}=ENEMY_TYPES;
@@ -48,4 +51,12 @@ test('fragile enemies trade health for range or speed; brutes retain size and po
     assert.equal(spec.speed,base.speed*growth.speed);assert.equal(spec.radius,base.radius);
     assert.ok(Object.isFrozen(spec));
   }
+});
+
+test('whirlwind melee enemy enters at wave five with gale variant and bounded spin parameters', () => {
+  assert.equal(WHIRLWIND.firstWave, 5);
+  assert.ok(WHIRLWIND.galeRadius > WHIRLWIND.radius && WHIRLWIND.galeDuration > WHIRLWIND.duration);
+  assert.ok(WHIRLWIND.galeSpeedScale > WHIRLWIND.spinSpeedScale && WHIRLWIND.spinKnockbackScale > 0 && WHIRLWIND.spinKnockbackScale < 1);
+  assert.equal(rollVariant('whirlwind', () => 0.1, 5), 'gale');
+  assert.equal(rollVariant('whirlwind', () => 0.99, 5), 'normal');
 });

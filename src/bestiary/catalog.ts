@@ -116,6 +116,16 @@ export const CATALOG: Entry[] = [
     ],
   },
   {
+    kind: 'whirlwind', group: 'normal', name: '旋风刃魔', role: '近战 · 旋风斩', firstWave: 5, forms: [
+      form('旋风刃魔',
+        ['进入 92 距离后蜷身蓄力 0.62 秒（橙环标示半径 84 范围），随后展开双刃高速旋转 1.1 秒。', '旋转期间以 72% 移速缓步追击，每 0.26 秒对范围内造成一次斩击；基础冷却 2.4 秒。'],
+        ['蓄力阶段受击会被打断；一旦开始旋转，普通命中不再打断且击退抗性提升（0.55×）。', '减速会同步放慢旋转追击与转速；冻结可立即中止旋风斩。']),
+      form('狂岚刃魔',
+        ['旋风斩半径扩大至 102、持续时间延长至 1.35 秒，双刃卷起青蓝刃岚。', '旋转期间保持 88% 移速持续压近，每 0.26 秒造成一次范围斩击。'],
+        ['蓄力阶段仍可被命中打断，旋转中不可被普通受击打断。', '拉开身位脱离刃岚外圈，或用冻结直接破除旋转。'], 'gale'),
+    ],
+  },
+  {
     kind: 'bomber', group: 'normal', name: '爆核傀儡', role: '近战 · 自爆', firstWave: 6, forms: [
       form('爆核傀儡',
         ['150 距离内开始 1.2 秒倒数，随后在自身位置引爆半径 110 的区域。', '开始倒数后不走路；普通受击不取消倒数，击退会移动爆心。'],
@@ -248,7 +258,7 @@ export function formHullKind(entry: Entry, item: Form): EnemyKind {
 /** Only offer distinct demonstrations; attack-like abilities share the mechanism view. */
 export function demoModes(entry: Entry, item: Form): DemoMode[] {
   if (item.elite) return ['movement', 'mechanic'];
-  if (entry.kind === 'priest' || ['dasher', 'volley', 'triple'].includes(item.variant)) return ['movement', 'mechanic'];
+  if (entry.kind === 'priest' || ['dasher', 'volley', 'triple', 'gale'].includes(item.variant)) return ['movement', 'mechanic'];
   if (entry.kind === 'bomber' || ['splitter', 'guardian'].includes(item.variant)) return ['movement', 'attack', 'mechanic'];
   return ['movement', 'attack'];
 }

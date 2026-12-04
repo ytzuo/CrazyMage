@@ -509,6 +509,7 @@ export class PreviewScene extends Phaser.Scene {
         label = s?.exposure ? '露核 · 所受伤害 ×1.3' : s?.phase === 'dash' ? '锁向冲撞' : s?.phase === 'attack' ? '预警 / 连续招式' : e.cooldown > 0 ? '休息 / 接近目标' : '准备攻击';
       }
     } else if (e?.windup) label = this.selection.entry.kind === 'bomber' ? '自爆倒数' : '蓄力预警';
+    else if (e?.spinTime) label = this.selection.form.variant === 'gale' ? '狂岚旋风 · 扩大范围追击' : '旋风斩 · 持续范围斩击';
     else if (e?.dashTime) label = '锁向突刺';
     else if (e?.burstRemaining) label = '三连发';
     else if (this.system.special.counts.wards) label = '固定结界 · 同伴减伤';

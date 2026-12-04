@@ -226,7 +226,7 @@ export function paintCoreEnemyFocusCanvas(
 /** Paint an articulated melee arm for chaser/splitter, swift/dasher, or brute/guardian in 128×128 logical space. */
 export function paintMeleeArmCanvas(
   c: Ctx,
-  kind: 'chaser' | 'swift' | 'brute',
+  kind: 'chaser' | 'swift' | 'brute' | 'whirlwind',
   variant: EnemyVariant,
   side: 'left' | 'right',
 ): void {
@@ -317,6 +317,66 @@ export function paintMeleeArmCanvas(
     return;
   }
 
+  if (kind === 'whirlwind') {
+    // Burnished iron forearm + sweeping curved twin-cleaver war-blade pivoted around (32, 64) / (96, 64)
+    const px = 64 + s * 32;
+    const isGale = variant === 'gale';
+    // Armored pauldrons & gauntlet forearm
+    const armGrad = c.createLinearGradient(px - s * 6, 56, px + s * 14, 82);
+    armGrad.addColorStop(0, isGale ? '#9bc9db' : '#969ead');
+    armGrad.addColorStop(0.55, isGale ? '#486c82' : '#535a6b');
+    armGrad.addColorStop(1, '#262936');
+    poly(c, [px - s * 6, 58, px + s * 9, 58, px + s * 14, 74, px + s * 8, 84, px - s * 4, 81, px - s * 7, 68], armGrad, INK, 1.8);
+    // Shoulder cap & bronze bracer band
+    c.fillStyle = isGale ? '#6696ad' : '#6f778a';
+    c.beginPath();
+    c.arc(px, 64, 6.2, 0, Math.PI * 2);
+    c.fill();
+    rivet(c, px + s * 3, 73, 1.7);
+
+    // Handle pommel + wide curved crescent war-cleaver blade extending outward & down
+    poly(c, [px + s * 4, 76, px + s * 12, 76, px + s * 11, 86, px + s * 5, 86], '#784830', INK, 1.3);
+    const bladePts = [
+      px + s * 10, 72,
+      px + s * 28, 76,
+      px + s * 31, 95,
+      px + s * 19, 108,
+      px + s * 7, 100,
+      px + s * 14, 90,
+      px + s * 8, 82,
+    ];
+    const bg = c.createLinearGradient(px + s * 8, 72, px + s * 31, 108);
+    bg.addColorStop(0, isGale ? '#e8ffff' : '#f7f9ff');
+    bg.addColorStop(0.42, isGale ? '#6ce0f5' : '#b2bccd');
+    bg.addColorStop(0.82, isGale ? '#2e6f8f' : '#586075');
+    bg.addColorStop(1, '#232736');
+    poly(c, bladePts, bg, INK, 1.85);
+
+    // Incandescent or storm-cyan razor cutting edge along outer curve
+    if (isGale) {
+      c.strokeStyle = 'rgba(116, 240, 255, 0.72)';
+      c.lineWidth = 5.4;
+      c.beginPath();
+      c.moveTo(px + s * 27, 77.5);
+      c.quadraticCurveTo(px + s * 32, 95, px + s * 19.5, 106.5);
+      c.stroke();
+    } else {
+      c.strokeStyle = 'rgba(255, 152, 72, 0.55)';
+      c.lineWidth = 4.2;
+      c.beginPath();
+      c.moveTo(px + s * 27, 77.5);
+      c.quadraticCurveTo(px + s * 32, 95, px + s * 19.5, 106.5);
+      c.stroke();
+    }
+    c.strokeStyle = isGale ? '#f0ffff' : '#fff5de';
+    c.lineWidth = 2.0;
+    c.beginPath();
+    c.moveTo(px + s * 27, 77.5);
+    c.quadraticCurveTo(px + s * 32, 95, px + s * 19.5, 106.5);
+    c.stroke();
+    return;
+  }
+
   // Brute / Guardian: colossal riveted siege gauntlets (and Frost-Steel Tower Shield on Guardian left arm)
   if (side === 'left') {
     const gg = c.createLinearGradient(12, 64, 42, 108);
@@ -366,7 +426,7 @@ export function paintMeleeArmCanvas(
 /** Paint upgraded supersampled body artwork for core enemies in 128×128 logical space. */
 export function paintCoreEnemyBodyCanvas(
   c: Ctx,
-  kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery',
+  kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery' | 'whirlwind',
   includeFocus = true,
 ): void {
   c.lineJoin = 'round';
@@ -750,6 +810,78 @@ export function paintCoreEnemyBodyCanvas(
     poly(c, [44, 83, 84, 83, 80, 106, 64, 111.5, 48, 106], '#594a3f', INK, 1.9);
     poly(c, [48, 86, 80, 86, 76, 102, 52, 102], '#c49b63', '#6b4e32', 1.25);
     jewel(c, 64, 95, 11.2, '#62ced9', '#dcfeff', 'rgba(118, 234, 250, 0.65)');
+  } else if (kind === 'whirlwind') {
+    // Compact armored blade-spinner mob: gunmetal-steel horned helm, burnt-orange war-sash,
+    // riveted iron greaves & separate twin curved war-cleaver arms.
+    // Legs kept cleanly inside ENEMY_LEGS.whirlwind (y>=98, left 31..61 pivot 46, right 67..97 pivot 82).
+    for (const [cx, flip] of [[46, -1], [82, 1]] as const) {
+      const lg = c.createLinearGradient(cx - 9, 95, cx + 9, 121);
+      lg.addColorStop(0, '#8590a3');
+      lg.addColorStop(0.55, '#464d5e');
+      lg.addColorStop(1, '#232633');
+      poly(c, [cx - 9, 95, cx + 9, 95, cx + 8.5, 113, cx + 11 * flip, 120, cx - 10 * flip, 120, cx - 8.5, 113], lg, INK, 1.85);
+      // Warm bronze boot cuff
+      poly(c, [cx - 7, 111, cx + 7, 111, cx + 7, 116, cx - 7, 116], '#c99459', INK, 1.2);
+    }
+
+    // Compact riveted iron-plate torso with fiery burnt-orange berserker sash
+    const torsoPts = [30, 56, 36, 40, 92, 40, 98, 56, 93, 89, 79, 99, 49, 99, 35, 89];
+    const tg = c.createLinearGradient(30, 40, 96, 98);
+    tg.addColorStop(0, '#8d97ab');
+    tg.addColorStop(0.45, '#52596b');
+    tg.addColorStop(0.85, '#313545');
+    tg.addColorStop(1, '#1e202c');
+    poly(c, torsoPts, tg, INK, 2.0);
+
+    clipPoly(c, torsoPts, () => {
+      // Diagonal crimson-orange war-tabard sash across chest
+      const sash = c.createLinearGradient(36, 54, 92, 92);
+      sash.addColorStop(0, '#ff8e4a');
+      sash.addColorStop(0.55, '#c94932');
+      sash.addColorStop(1, '#6e2124');
+      poly(c, [34, 62, 54, 56, 96, 82, 86, 96, 32, 74], sash, INK, 1.4);
+      c.strokeStyle = '#ffd599';
+      c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(38, 65); c.lineTo(90, 86); c.stroke();
+      // Cool metallic specular edge on left chest
+      poly(c, [35, 44, 52, 42, 48, 86, 34, 80], 'rgba(218, 232, 255, 0.22)', INK, 0);
+    });
+
+    // Forged steel belt buckle & shoulder collar bolts
+    poly(c, [44, 85, 84, 85, 81, 96, 47, 96], '#3a3442', INK, 1.6);
+    poly(c, [57, 84, 71, 84, 69, 97, 59, 97], '#e0b06e', INK, 1.3);
+    rivet(c, 39, 54, 1.9);
+    rivet(c, 89, 54, 1.9);
+
+    // Twin short iron battle horns flanking the domed steel war-helm
+    for (const side of [-1, 1] as const) {
+      const bx = 64 + side * 22;
+      const hg = c.createLinearGradient(bx, 34, bx + side * 18, 12);
+      hg.addColorStop(0, '#464d5e');
+      hg.addColorStop(0.5, '#b8c3d4');
+      hg.addColorStop(1, '#f4f8ff');
+      poly(c, [bx, 39, bx + side * 18, 14, bx + side * 6, 23, bx - side * 7, 30], hg, INK, 1.8);
+    }
+
+    // Domed burnished-steel berserker war-helm + glowing fiery visor slit
+    const helmPts = [34, 48, 41, 25, 64, 18, 87, 25, 94, 48, 85, 64, 43, 64];
+    const hdg = c.createRadialGradient(55, 30, 4, 64, 42, 34);
+    hdg.addColorStop(0, '#c4cedf');
+    hdg.addColorStop(0.45, '#6a7387');
+    hdg.addColorStop(0.85, '#3b4052');
+    hdg.addColorStop(1, '#232636');
+    poly(c, helmPts, hdg, INK, 2.0);
+    // Central bronze helm ridge
+    poly(c, [59, 19, 69, 19, 67, 41, 61, 41], '#e6b873', INK, 1.3);
+    // Recessed dark visor & blazing amber-orange berserker eyes
+    poly(c, [41, 44, 64, 48, 87, 44, 83, 57, 64, 60, 45, 57], '#191622', '#aeb9cc', 1.4);
+    glowEye(c, 52.5, 51, 4.6, 3.8, '#ffae4a', 'rgba(255, 144, 58, 0.8)', true);
+    glowEye(c, 75.5, 51, 4.6, 3.8, '#ffae4a', 'rgba(255, 144, 58, 0.8)', true);
+
+    if (includeFocus) {
+      paintMeleeArmCanvas(c, 'whirlwind', 'normal', 'left');
+      paintMeleeArmCanvas(c, 'whirlwind', 'normal', 'right');
+    }
   } else {
     // Artillery: levitating astral chronomancer with layered sapphire vestments & twin hand foci.
     c.fillStyle = 'rgba(20, 16, 36, 0.45)';
@@ -820,7 +952,7 @@ export function paintCoreEnemyBodyCanvas(
 }
 
 /** Paint full core enemy artwork (body + any static focus) for previews and portraits. */
-export function paintCoreEnemyCanvas(c: Ctx, kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery'): void {
+export function paintCoreEnemyCanvas(c: Ctx, kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery' | 'whirlwind'): void {
   paintCoreEnemyBodyCanvas(c, kind, true);
 }
 
@@ -1001,6 +1133,19 @@ export function paintVariantDetails(ctx: Ctx, variant: EnemyVariant, includeFocu
     ctx.moveTo(49, 14.5);
     ctx.lineTo(79, 14.5);
     ctx.stroke();
+  } else if (variant === 'gale') {
+    // Storm-cyan tempest crest crowning the helm + glowing gale chest rune
+    const cg = ctx.createLinearGradient(48, 3, 80, 26);
+    cg.addColorStop(0, '#ebffff');
+    cg.addColorStop(0.5, '#62e0f5');
+    cg.addColorStop(1, '#266987');
+    poly(ctx, [49, 23, 64, 3, 79, 23, 64, 28], cg, INK, 1.85);
+    poly(ctx, [56, 21, 64, 8, 72, 21], '#e6ffff', INK, 0);
+    jewel(ctx, 64, 74, 7.2, '#5ce0f5', '#ebffff', 'rgba(116, 240, 255, 0.78)');
+    if (includeFocus) {
+      paintMeleeArmCanvas(ctx, 'whirlwind', 'gale', 'left');
+      paintMeleeArmCanvas(ctx, 'whirlwind', 'gale', 'right');
+    }
   }
 }
 

@@ -1,6 +1,6 @@
 import type { ArenaMapId } from '../arena/maps.ts';
 import type { GameMode } from '../modes.ts';
-import type { EnemyKind, EnemySpec } from './roster.ts';
+import { WHIRLWIND, type EnemyKind, type EnemySpec } from './roster.ts';
 
 export type SharedEliteAffix = 'haste' | 'aegis' | 'fission';
 export type MapEliteAffix = 'vital' | 'resonant' | 'molten' | 'furnace' | 'frostbound' | 'astral';
@@ -233,6 +233,7 @@ export function eliteBaseKind(wave: number, index: number): EnemyKind {
   if (wave >= 2) pool.push('swift');
   if (wave >= 3) pool.push('ranged');
   if (wave >= 4) pool.push('brute', 'artillery');
+  if (wave >= WHIRLWIND.firstWave) pool.push('whirlwind');
   return pool[Math.abs(index) % pool.length];
 }
 

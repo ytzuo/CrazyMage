@@ -174,6 +174,17 @@ export class CombatEffects {
       for(let i=-1;i<=1;i++)this.add(sx,sy,i===0?0xfff8d8:color,10,220,direction.x*145-direction.y*i*54,direction.y*145+direction.x*i*54,-0.55);
       return;
     }
+    if(kind==='whirlwind') {
+      const gale=variant==='gale';
+      const color=gale?0x78efff:0xffa854;
+      this.add(x,y,color,gale?172:142,210,0,0,0.22,true,'enemy-whirlwind-vortex',angle,true);
+      for(let i=0;i<3;i++){
+        const a=angle+i*(Math.PI*2/3);
+        const r=gale?54:44;
+        this.add(x+Math.cos(a)*r,y+Math.sin(a)*r,i===0?0xfff6dc:color,9.5,200,-Math.sin(a)*135+Math.cos(a)*40,Math.cos(a)*135+Math.sin(a)*40,-0.55);
+      }
+      return;
+    }
     // Chaser / Splitter: fierce crescent claw swipe + ember or spore sparks
     const color=variant==='splitter'?0x72f5d4:0xff6e6e;
     const sx=x+direction.x*24, sy=y+direction.y*24;

@@ -9,7 +9,7 @@ test('bestiary catalog covers every regular enemy, every Boss, and all 9 map/sha
   const eliteEntries = CATALOG.filter(e => e.group === 'elite');
   const bossEntries = CATALOG.filter(e => e.group === 'boss');
 
-  assert.equal(normalEntries.length, 7);
+  assert.equal(normalEntries.length, 8);
   assert.equal(eliteEntries.length, 4);
   assert.equal(bossEntries.length, 3);
 
@@ -46,5 +46,5 @@ test('every bestiary entry and form has a unique display name and valid demo mod
       assert.ok(modes.includes('movement') && modes.length >= 2);
     }
   }
-  assert.equal(names.size, 29, '14 normal/variant + 9 elite + 6 boss forms = 29 total forms');
+  assert.equal(names.size, 31, '16 normal/variant + 9 elite + 6 boss forms = 31 total forms');
 });

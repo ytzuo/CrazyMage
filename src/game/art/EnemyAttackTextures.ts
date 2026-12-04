@@ -365,6 +365,83 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
     }
   });
 
+  // Spinning Double-Crescent Whirlwind Blade Cyclone (256×256, tinted warm amber or storm cyan)
+  paint('enemy-whirlwind-vortex', 256, 256, ctx => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const cx = 128, cy = 128;
+
+    // Translucent outer wind disc with hollow center so the spinning enemy stays clearly visible
+    const swirl = ctx.createRadialGradient(cx, cy, 34, cx, cy, 126);
+    swirl.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    swirl.addColorStop(0.35, 'rgba(255, 255, 255, 0.08)');
+    swirl.addColorStop(0.76, 'rgba(255, 255, 255, 0.28)');
+    swirl.addColorStop(0.94, 'rgba(255, 255, 255, 0.42)');
+    swirl.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = swirl;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 126, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Two opposing razor-tapered crescent blade wakes (180° symmetry for twin cleavers)
+    for (const base of [0, Math.PI]) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(base);
+
+      // Soft feathered motion blur ribbon
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.lineWidth = 26;
+      ctx.beginPath();
+      ctx.arc(0, 0, 102, -0.25, 1.95);
+      ctx.stroke();
+
+      // Bright razor-tapered sickle arc (sharp leading edge -> fading tail)
+      const bladeGrad = ctx.createLinearGradient(118, -12, -96, 88);
+      bladeGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+      bladeGrad.addColorStop(0.42, 'rgba(255, 250, 236, 0.72)');
+      bladeGrad.addColorStop(0.85, 'rgba(255, 255, 255, 0.14)');
+      bladeGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = bladeGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 118, -0.18, 2.08);
+      ctx.arc(0, 0, 92, 2.02, -0.1, true);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inner secondary wind shear filaments
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 114, -0.16, 1.45);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 74, 0.22, 1.75);
+      ctx.stroke();
+
+      // Crisp leading edge sparks
+      ctx.fillStyle = '#ffffff';
+      for (const [a, r, sr] of [[-0.08, 116, 3.6], [0.28, 121, 3.1], [0.68, 112, 2.6]] as const) {
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r, Math.sin(a) * r, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Crisp hazard boundary ring so the spin hitbox radius is readable
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 121, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
   // Supersampled Arcane Crystal Bolt Projectile (128×64, displayed at 64×32)
   paint('enemy-shot-detail', 128, 64, ctx => {
     ctx.lineJoin = 'round';

@@ -4,7 +4,7 @@ import { WEAVER } from './WeaverRules.ts';
 import type { GameMode } from '../modes';
 import { SPECIAL_ENEMIES } from './specialConfig.ts';
 import { waveDifficulty } from './difficulty.ts';
-export type EnemyKind = 'chaser' | 'ranged' | 'brute' | 'swift' | 'boss' | 'weaver' | 'astrolabe' | 'artillery' | 'bomber' | 'priest';
+export type EnemyKind = 'chaser' | 'ranged' | 'brute' | 'swift' | 'whirlwind' | 'boss' | 'weaver' | 'astrolabe' | 'artillery' | 'bomber' | 'priest';
 export const isBoss = (kind: EnemyKind): boolean => kind === 'boss' || kind === 'weaver' || kind === 'astrolabe';
 const BOSS_ROTATION: readonly EnemyKind[] = ['boss', 'weaver', 'astrolabe'];
 /** Rotate through Guardian, Weaver, and Astrolabe every five waves across both Race and Endless. */
@@ -45,11 +45,24 @@ export const ENEMY_TYPES: Readonly<Record<EnemyKind, EnemySpec>> = {
   swift: {kind:'swift',speed:160,radius:14,health:18,damage:6,range:40,windup:350,cooldown:1000,knockback:280},
   ranged: {kind:'ranged',speed:72,radius:16,health:24,damage:8,range:520,windup:700,cooldown:2000,knockback:260},
   brute: {kind:'brute',speed:58,radius:36,health:120,damage:24,range:74,windup:850,cooldown:1800,knockback:100},
+  whirlwind: {kind:'whirlwind',speed:96,radius:22,health:58,damage:11,range:92,windup:620,cooldown:2400,knockback:180},
 };
+export const WHIRLWIND = {
+  firstWave: 5,
+  radius: 84,
+  galeRadius: 102,
+  duration: 1100,
+  galeDuration: 1350,
+  tickInterval: 260,
+  spinSpeedScale: 0.72,
+  galeSpeedScale: 0.88,
+  spinKnockbackScale: 0.55,
+} as const;
 /** Introduce one threat at a time while retaining a mixed, deterministic roster. */
 export function enemyKind(wave: number, index: number): EnemyKind {
   if(wave>=SPECIAL_ENEMIES.priest.firstWave&&index%13===10) return 'priest';
   if(wave>=SPECIAL_ENEMIES.bomber.firstWave&&index%11===7) return 'bomber';
+  if(wave>=WHIRLWIND.firstWave&&index%9===8) return 'whirlwind';
   if(wave>=4&&index%7===6) return 'artillery';
   if(wave>=4&&index%6===5) return 'brute';
   if(wave>=3&&index%5===4) return 'ranged';

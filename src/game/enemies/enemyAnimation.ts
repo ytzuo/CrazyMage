@@ -9,6 +9,7 @@ export const ENEMY_LEGS = {
   swift: { y: 95, left: 20, right: 64, width: 44, pivotLeft: 44, pivotRight: 84 },
   brute: { y: 110, left: 34, right: 73, width: 26, pivotLeft: 46, pivotRight: 85 },
   bomber: { y: 104, left: 33, right: 72, width: 25, pivotLeft: 46, pivotRight: 84 },
+  whirlwind: { y: 98, left: 31, right: 67, width: 30, pivotLeft: 46, pivotRight: 82 },
 } as const;
 export const LEG_OVERLAP = 8;
 
@@ -19,10 +20,11 @@ export interface EnemyArmLayout {
   readonly rightPivotY: number;
 }
 
-export const ENEMY_ARMS: Readonly<Record<'chaser' | 'swift' | 'brute', EnemyArmLayout>> = {
+export const ENEMY_ARMS: Readonly<Record<'chaser' | 'swift' | 'brute' | 'whirlwind', EnemyArmLayout>> = {
   chaser: { leftPivotX: 31, leftPivotY: 66, rightPivotX: 97, rightPivotY: 66 },
   swift: { leftPivotX: 35, leftPivotY: 65, rightPivotX: 93, rightPivotY: 65 },
   brute: { leftPivotX: 28, leftPivotY: 68, rightPivotX: 100, rightPivotY: 68 },
+  whirlwind: { leftPivotX: 32, leftPivotY: 64, rightPivotX: 96, rightPivotY: 64 },
 };
 
 export interface EnemyFocusLayout {
@@ -32,11 +34,11 @@ export interface EnemyFocusLayout {
 }
 
 export function enemyLegLayout(kind: EnemyKind) {
-  return kind === 'chaser' || kind === 'swift' || kind === 'brute' || kind === 'bomber' ? ENEMY_LEGS[kind] : null;
+  return kind === 'chaser' || kind === 'swift' || kind === 'brute' || kind === 'bomber' || kind === 'whirlwind' ? ENEMY_LEGS[kind] : null;
 }
 
 export function enemyArmLayout(kind: EnemyKind): EnemyArmLayout | null {
-  return kind === 'chaser' || kind === 'swift' || kind === 'brute' ? ENEMY_ARMS[kind] : null;
+  return kind === 'chaser' || kind === 'swift' || kind === 'brute' || kind === 'whirlwind' ? ENEMY_ARMS[kind] : null;
 }
 
 export function enemyFocusLayout(kind: EnemyKind, variant: EnemyVariant = 'normal'): EnemyFocusLayout | null {
@@ -70,6 +72,8 @@ export interface EnemyPoseInput {
   charge: number;
   strike: number;
   dashing: boolean;
+  spinning?: boolean;
+  spinPhase?: number;
   flash: number;
   windupMs: number;
 }
@@ -110,14 +114,16 @@ export interface EnemyPoseOutput {
  * Affects display transforms only; collision bounds, speeds, and attack timings stay untouched.
  */
 export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
-  const { kind, variant, baseScale, facing, aimX, aimY, idlePhase, walkPhase, walkAmount, moveDx, charge, strike, dashing, flash, windupMs } = input;
-  const attacking = charge > 0 || strike > 0 || dashing;
+  const { kind, variant, baseScale, facing, aimX, aimY, idlePhase, walkPhase, walkAmount, moveDx, charge, strike, dashing, spinning = false, spinPhase = 0, flash, windupMs } = input;
+  const attacking = charge > 0 || strike > 0 || dashing || spinning;
   const activeWalk = attacking ? 0 : walkAmount;
-  const flipX = kind === 'bomber'
-    ? facing < 0
-    : attacking
-      ? aimX < 0
-      : facing < 0;
+  const flipX = kind === 'whirlwind' && spinning
+    ? Math.cos(spinPhase) < 0
+    : kind === 'bomber'
+      ? facing < 0
+      : attacking
+        ? aimX < 0
+        : facing < 0;
   const dirSign = flipX ? -1 : 1;
 
   const breath = Math.sin(idlePhase * 2.2);
@@ -319,6 +325,74 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
       armScaleY = 1 + strike * 0.14;
     }
     shadowScaleX = 1 + impact * activeWalk * 0.06 - charge * 0.06 + strike * 0.12;
+  } else if (kind === 'whirlwind') {
+    // Sturdy armored twin-blade spinner: energetic war-march -> coiled blade windup -> rapid full-body whirlwind spin!
+    legSwingScale = 0.25;
+    legLiftScale = 3.4;
+    legStrideX = 5.0;
+    legStrideY = 2.0;
+    if (activeWalk > 0) {
+      bob = bounce * activeWalk * 2.5;
+      bodyY -= bob;
+      rotation += step * activeWalk * 0.08 + moveDx * activeWalk * 0.05;
+      sx *= 1 + impact * activeWalk * 0.045;
+      sy *= 1 - impact * activeWalk * 0.04;
+      leftArmRotation = -step * activeWalk * 0.46;
+      rightArmRotation = step * activeWalk * 0.46;
+      leftArmY = -Math.max(0, step) * activeWalk * 3.0;
+      rightArmY = -Math.max(0, -step) * activeWalk * 3.0;
+    } else if (!attacking) {
+      sx *= 1 - breath * 0.025;
+      sy *= 1 + breath * 0.028;
+      leftArmRotation = breath * 0.08;
+      rightArmRotation = -breath * 0.08;
+    }
+    if (spinning) {
+      // Rapid 360-degree illusion: horizontal squash-turn + arms flung wide horizontally spinning!
+      const turn = Math.cos(spinPhase);
+      const wobble = Math.sin(spinPhase * 2);
+      bodyY -= 4 + Math.abs(wobble) * 2.5;
+      sx *= 0.88 + Math.abs(turn) * 0.24;
+      sy *= 0.96 + Math.abs(wobble) * 0.05;
+      rotation += Math.sin(spinPhase) * 0.16;
+      // Both curved twin-blades fling straight out horizontally (±1.52 rad) to form the spinning razor ring!
+      leftArmRotation = 1.48 + Math.sin(spinPhase) * 0.18;
+      rightArmRotation = -1.48 + Math.sin(spinPhase) * 0.18;
+      leftArmX = -8;
+      rightArmX = 8;
+      leftArmY = -4;
+      rightArmY = -4;
+      armScaleX = 1.18;
+      armScaleY = 1.12;
+      legSpread = 3.5;
+      shadowScaleX = 1.16;
+    } else if (charge > 0) {
+      // Coiled crouch before launching whirlwind: blades twist sharply to one side building torque!
+      const coil = Math.sin(charge * Math.PI * 0.5);
+      const jitter = Math.sin(windupMs * 0.08) * 1.4 * charge;
+      bodyX += jitter;
+      bodyY += coil * 3.5;
+      sx *= 1 + coil * 0.14;
+      sy *= 1 - coil * 0.14;
+      rotation += (aimX < 0 ? -1 : 1) * (-coil * 0.24);
+      leftArmRotation = coil * 1.55;
+      rightArmRotation = coil * 1.85;
+      leftArmX = -coil * 7;
+      rightArmX = -coil * 8;
+      leftArmY = -coil * 5;
+      rightArmY = -coil * 8;
+      legSpread = coil * 4;
+      shadowScaleX = 1 + coil * 0.12;
+    } else if (strike > 0) {
+      // Crisp spin follow-through deceleration
+      leftArmRotation = strike * 0.72;
+      rightArmRotation = -strike * 0.85;
+      leftArmX = -strike * 4;
+      rightArmX = strike * 5;
+      rotation += (aimX < 0 ? -1 : 1) * strike * 0.16;
+      sx *= 1 + strike * 0.08;
+      sy *= 1 - strike * 0.06;
+    }
   } else if (kind === 'bomber') {
     legSwingScale = 0.19;
     legLiftScale = 2.4;

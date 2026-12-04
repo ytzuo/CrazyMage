@@ -1,7 +1,7 @@
 import { SPECIAL_ENEMIES } from './specialConfig.ts';
 import type { EnemyKind, EnemySpec } from './roster.ts';
 
-export type EnemyVariant = 'normal' | 'splitter' | 'dasher' | 'volley' | 'guardian' | 'chain' | 'ward' | 'triple';
+export type EnemyVariant = 'normal' | 'splitter' | 'dasher' | 'volley' | 'guardian' | 'chain' | 'ward' | 'triple' | 'gale';
 export const VARIANTS = {
   chance: 0.25,
   chanceStep: 0.02,
@@ -19,7 +19,7 @@ export const VARIANTS = {
   sigilInterval: 450,
 } as const;
 const byKind: Record<EnemyKind, EnemyVariant> = {
-  bomber: 'chain', priest: 'ward', artillery: 'triple', boss: 'normal', weaver: 'normal', astrolabe: 'normal', chaser: 'splitter', swift: 'dasher', ranged: 'volley', brute: 'guardian',
+  bomber: 'chain', priest: 'ward', artillery: 'triple', whirlwind: 'gale', boss: 'normal', weaver: 'normal', astrolabe: 'normal', chaser: 'splitter', swift: 'dasher', ranged: 'volley', brute: 'guardian',
 };
 /** Roll once at spawn; offspring are explicitly normal and cannot recursively split. */
 export function variantChance(wave: number): number {

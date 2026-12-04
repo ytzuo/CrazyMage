@@ -45,13 +45,19 @@ export function prepareEnemyTextures(scene: Phaser.Scene): void {
     art.context.restore();
     art.refresh();
   };
-  for (const kind of ['chaser', 'swift', 'ranged', 'brute', 'artillery'] as const) {
+  for (const kind of ['chaser', 'swift', 'ranged', 'brute', 'artillery', 'whirlwind'] as const) {
     canvasTex(enemyTexture(kind), ctx => paintCoreEnemyCanvas(ctx, kind));
   }
   prepareGuardianTextures(scene);
   canvasTex(enemyTexture('artillery', 'triple'), ctx => paintTripleArtilleryCanvas(ctx));
   // Distinct silhouettes and insignia remain visible through hit/ice tinting.
-  const variants: [EnemyKind, EnemyVariant][] = [['chaser', 'splitter'], ['swift', 'dasher'], ['ranged', 'volley'], ['brute', 'guardian']];
+  const variants: [EnemyKind, EnemyVariant][] = [
+    ['chaser', 'splitter'],
+    ['swift', 'dasher'],
+    ['ranged', 'volley'],
+    ['brute', 'guardian'],
+    ['whirlwind', 'gale'],
+  ];
   for (const [kind, variant] of variants) {
     const key = enemyTexture(kind, variant);
     if (scene.textures.exists(key)) continue;

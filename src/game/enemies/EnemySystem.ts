@@ -23,7 +23,7 @@ import type { BossKind } from './bossHud';
 import { WaveClock } from './WaveClock';
 import { WaveTracker } from './WaveTracker';
 import { enemyCapacity, waveDifficulty } from './difficulty';
-import { bossKinds, bossSlots, isBoss, enemyKind, enemySpec, type EnemyKind, type EnemySpec } from './roster';
+import { bossKinds, bossSlots, isBoss, enemyKind, enemySpec, WHIRLWIND, type EnemyKind, type EnemySpec } from './roster';
 import { VARIANTS, rollVariant, fragmentSpec, type EnemyVariant } from './variants';
 import { prepareIcePrisonTexture, prepareFireTextures } from '../art/SpellTextures';
 import { segmentCircleHit } from '../combat/collision';
@@ -50,6 +50,10 @@ export interface Enemy {
   elite: EliteAffix | null;
   dashTime: number;
   dashHit: boolean;
+  spinTime: number;
+  spinTick: number;
+  spinPhase: number;
+  spinVortex: Phaser.GameObjects.Image | null;
   burstRemaining: number;
   burstWait: number;
   blockCooldown: number;
@@ -176,7 +180,18 @@ export class EnemySystem {
     const aimLine = this.scene.add.image(0, 0, 'enemy-aim-detail').setTint(0xd9a8ff).setOrigin(0, 0.5).setVisible(false);
     const background = this.scene.add.rectangle(0, -spec.radius - 18, spec.radius * 2, 5, 0x211d26).setStrokeStyle(1, 0x473843);
     const bar = this.scene.add.rectangle(-spec.radius, -spec.radius - 18, spec.radius * 2, 3, 0xe29a9c).setOrigin(0, 0.5);
-    view.add([shadow, warning, aimLine, body, background, bar]).setAlpha(0.45);
+    let spinVortex: Phaser.GameObjects.Image | null = null;
+    if (spec.kind === 'whirlwind') {
+      const spinRadius = variant === 'gale' ? WHIRLWIND.galeRadius : WHIRLWIND.radius;
+      spinVortex = this.scene.add.image(0, -2, 'enemy-whirlwind-vortex')
+        .setDisplaySize(spinRadius * 2, spinRadius * 2)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(variant === 'gale' ? 0x7ceeff : 0xffad66)
+        .setVisible(false);
+      view.add([shadow, warning, aimLine, body, spinVortex, background, bar]).setAlpha(0.45);
+    } else {
+      view.add([shadow, warning, aimLine, body, background, bar]).setAlpha(0.45);
+    }
     const motion = new EnemyLocomotion(this.scene, view, body, shadow, spec.kind, this.nextId, variant);
     let bossMark: Phaser.GameObjects.Image | null = null;
     if (isBoss(spec.kind)) {
@@ -184,7 +199,7 @@ export class EnemySystem {
       bossMark = this.scene.add.image(0, -spec.radius - 68, 'boss-skull-mark').setDisplaySize(28, 28);
       view.add(bossMark);
     }
-    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, elite, dashTime: 0, dashHit: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, barBg: background, bossMark, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
+    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, elite, dashTime: 0, dashHit: false, spinTime: 0, spinTick: 0, spinPhase: 0, spinVortex, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, barBg: background, bossMark, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
     this.enemies.push(enemy);
     this.enemyById.set(enemy.id, enemy);
     if (isBoss(spec.kind)) this.bosses.attach(enemy);
@@ -213,6 +228,8 @@ export class EnemySystem {
 
   private attackRange(enemy: Enemy): number { return enemy.variant === 'dasher' ? VARIANTS.dashRange : enemy.spec.range; }
   private attackWindup(enemy: Enemy): number { return enemy.variant === 'dasher' ? VARIANTS.dashWindup : enemy.spec.windup + (enemy.variant==='triple'?VARIANTS.sigilInterval*2:0); }
+  private whirlwindRadius(enemy: Enemy): number { return enemy.variant === 'gale' ? WHIRLWIND.galeRadius : WHIRLWIND.radius; }
+  private whirlwindDuration(enemy: Enemy): number { return enemy.variant === 'gale' ? WHIRLWIND.galeDuration : WHIRLWIND.duration; }
 
   private split(enemy: Enemy, x: number, y: number): void {
     // Spawn a complete pair or skip at capacity; never exceed the arena cap.
@@ -407,6 +424,30 @@ export class EnemySystem {
         enemy.view.setPosition(nx, ny);
         enemy.dashTime = Math.max(0, enemy.dashTime - delta);
         if (player.health.dead) { this.animate(enemy); break; }
+      } else if (enemy.spinTime > 0) {
+        const spinRadius = this.whirlwindRadius(enemy);
+        const speedScale = enemy.variant === 'gale' ? WHIRLWIND.galeSpeedScale : WHIRLWIND.spinSpeedScale;
+        const spinRate = enemy.variant === 'gale' ? 0.028 : 0.022;
+        enemy.spinTime = Math.max(0, enemy.spinTime - delta);
+        enemy.spinPhase = (enemy.spinPhase + delta * spinRate * (1 - enemy.slow.strength)) % (Math.PI * 200);
+        if (distance > spec.radius * 0.6) {
+          const step = spec.speed * speedScale * this.elites.allySpeedMultiplier(enemy) * (1 - enemy.slow.strength) * delta / 1000;
+          enemy.view.x += dx / distance * step;
+          enemy.view.y += dy / distance * step;
+        }
+        enemy.spinVortex?.setVisible(true).setRotation(enemy.spinPhase).setAlpha(0.75 + 0.2 * Math.min(1, enemy.spinTime / 200));
+        enemy.spinTick -= delta;
+        while (enemy.spinTick <= 0 && !player.health.dead) {
+          enemy.spinTick += WHIRLWIND.tickInterval;
+          this.effects.attack(enemy.view.x, enemy.view.y, { x: Math.cos(enemy.spinPhase), y: Math.sin(enemy.spinPhase) }, 'whirlwind', enemy.variant);
+          const curDist = Math.hypot(player.view.x - enemy.view.x, player.view.y - enemy.view.y);
+          if (curDist <= spinRadius + PLAYER.radius) player.hurt(spec.damage, enemy.view.x, enemy.view.y);
+        }
+        if (enemy.spinTime === 0) {
+          enemy.spinVortex?.setVisible(false);
+          enemy.attackTime = 160;
+        }
+        if (player.health.dead) { this.animate(enemy); break; }
       } else if (enemy.burstRemaining > 0) {
         enemy.burstWait = Math.max(0, enemy.burstWait - delta);
         if (enemy.burstWait === 0) {
@@ -422,7 +463,7 @@ export class EnemySystem {
           enemy.warning.setVisible(false);
           const cdMult = this.elites.allyCooldownMultiplier(enemy);
           enemy.cooldown = Math.round((enemy.variant === 'dasher' ? VARIANTS.dashCooldown : spec.cooldown) * cdMult);
-          enemy.attackTime = 230;
+          enemy.attackTime = spec.kind === 'whirlwind' ? 0 : 230;
           enemy.aimLine.setVisible(false);
           this.effects.attack(enemy.view.x, enemy.view.y, enemy.aim, spec.kind, enemy.variant);
           if (spec.kind === 'artillery') {
@@ -433,6 +474,17 @@ export class EnemySystem {
               enemy.burstRemaining = VARIANTS.volleyCount - 1; enemy.burstWait = VARIANTS.volleyInterval;
               enemy.aimLine.setAlpha(0.45).setVisible(true);
               enemy.cooldown += enemy.burstRemaining * VARIANTS.volleyInterval;
+            }
+          } else if (spec.kind === 'whirlwind') {
+            const spinDuration = this.whirlwindDuration(enemy);
+            const spinRadius = this.whirlwindRadius(enemy);
+            enemy.spinTime = spinDuration;
+            enemy.spinTick = WHIRLWIND.tickInterval;
+            enemy.spinPhase = Math.atan2(enemy.aim.y, enemy.aim.x);
+            enemy.cooldown += spinDuration;
+            enemy.spinVortex?.setVisible(true).setRotation(enemy.spinPhase).setAlpha(0.95);
+            if (distance <= spinRadius + PLAYER.radius && player.hurt(spec.damage, enemy.view.x, enemy.view.y)) {
+              if (player.health.dead) { this.animate(enemy); break; }
             }
           } else if (enemy.variant === 'dasher') {
             enemy.dashTime = VARIANTS.dashDuration; enemy.dashHit = false;
@@ -446,7 +498,7 @@ export class EnemySystem {
         const ranged = spec.kind === 'ranged' || spec.kind === 'artillery';
         enemy.aim.x = distance > 0 ? dx / distance : 1;
         enemy.aim.y = distance > 0 ? dy / distance : 0;
-        const warningRadius = ranged ? spec.radius + 10 : spec.range;
+        const warningRadius = ranged ? spec.radius + 10 : spec.kind === 'whirlwind' ? this.whirlwindRadius(enemy) : spec.range;
         enemy.warning.setTexture(ranged ? 'enemy-range-ranged' : 'enemy-range-melee').setDisplaySize(warningRadius * 2, warningRadius * 2).setAlpha(0.55).setVisible(true);
         if (spec.kind === 'ranged' || enemy.variant === 'dasher') enemy.aimLine.setDisplaySize(this.attackRange(enemy), enemy.variant === 'dasher' ? 24 : 12)
           .setTint(enemy.variant === 'dasher' ? 0xffad75 : enemy.variant === 'volley' ? 0xff94d5 : 0xd9a8ff)
@@ -461,7 +513,7 @@ export class EnemySystem {
       // Actual voluntary travel drives the feet; wall clamping and knockback never do.
       const travelX = Phaser.Math.Clamp(enemy.view.x, margin, ARENA.width - margin) - oldX;
       const travelY = Phaser.Math.Clamp(enemy.view.y, margin, ARENA.height - margin) - oldY;
-      const walking = !dashing && enemy.dashTime === 0 && enemy.windup === 0 && enemy.attackTime === 0;
+      const walking = !dashing && enemy.dashTime === 0 && enemy.spinTime === 0 && enemy.windup === 0 && enemy.attackTime === 0;
       enemy.motion.advance(actionDelta, walking ? travelX : 0, walking ? travelY : 0);
       enemy.view.x = Phaser.Math.Clamp(enemy.view.x + enemy.knockback.x * delta / 1000, margin, ARENA.width - margin);
       enemy.view.y = Phaser.Math.Clamp(enemy.view.y + enemy.knockback.y * delta / 1000, margin, ARENA.height - margin);
@@ -496,6 +548,8 @@ export class EnemySystem {
       charge,
       strike,
       dashing: enemy.dashTime > 0,
+      spinning: enemy.spinTime > 0,
+      spinPhase: enemy.spinPhase,
       flash: enemy.flash > 0 ? Math.min(1, enemy.flash / 110) : 0,
       windupMs: enemy.windup,
     });
@@ -515,9 +569,9 @@ export class EnemySystem {
     this.special.frozen(enemy);
     this.elites.onFrozen(enemy);
     if (enemy.spec.kind !== 'bomber') enemy.windup = 0;
-    enemy.attackTime = enemy.dashTime = enemy.burstRemaining = enemy.burstWait = 0;
+    enemy.attackTime = enemy.dashTime = enemy.spinTime = enemy.spinTick = enemy.burstRemaining = enemy.burstWait = 0;
     enemy.knockback.x = enemy.knockback.y = 0;
-    enemy.warning.setVisible(false); enemy.aimLine.setVisible(false);
+    enemy.warning.setVisible(false); enemy.aimLine.setVisible(false); enemy.spinVortex?.setVisible(false);
     this.animate(enemy); enemy.body.setTint(0x80dfff); enemy.motion.syncTint(enemy.body); this.bosses.syncTint(enemy);
   }
 
@@ -633,10 +687,11 @@ export class EnemySystem {
     if(!periodic) {
     enemy.body.setTintFill(0xfff1d6);
     enemy.flash = 95;
-    enemy.knockback.x = direction.x * enemy.spec.knockback;
-    enemy.knockback.y = direction.y * enemy.spec.knockback;
+    const kbScale = enemy.spinTime > 0 ? WHIRLWIND.spinKnockbackScale : 1;
+    enemy.knockback.x = direction.x * enemy.spec.knockback * kbScale;
+    enemy.knockback.y = direction.y * enemy.spec.knockback * kbScale;
     this.areaAttacks.cancel(enemy.id);
-    // A hit interrupts a pending contact attack, allowing a close-range escape.
+    // A hit interrupts a pending contact attack, allowing a close-range escape (an active whirlwind spin keeps momentum).
     if (!isBoss(enemy.spec.kind) && enemy.spec.kind !== 'bomber') enemy.windup = enemy.attackTime = enemy.dashTime = enemy.burstRemaining = enemy.burstWait = 0;
     enemy.motion.stop();
     this.animate(enemy);
@@ -675,7 +730,7 @@ export class EnemySystem {
     if (isBoss(enemy.spec.kind)) {
       this.defeats.spawn(enemy.spec.kind as BossKind, x, y, enemy.spec.radius);
     } else {
-      const color = enemy.elite ? ELITE_AFFIX_SPECS[enemy.elite].color : enemy.variant === 'splitter' ? 0x76dac6 : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79 }[enemy.spec.kind];
+      const color = enemy.elite ? ELITE_AFFIX_SPECS[enemy.elite].color : enemy.variant === 'splitter' ? 0x76dac6 : enemy.variant === 'gale' ? 0x76e8ff : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79, whirlwind:0x9aa8bf }[enemy.spec.kind];
       this.effects.death(x, y, color, enemy.spec.radius);
     }
     this.enemyById.delete(enemy.id);

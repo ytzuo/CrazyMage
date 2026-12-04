@@ -8,7 +8,7 @@ test('bombers enter on wave six, priests on wave eight, preserving the mixed ros
   assert.ok(!kinds(5).has('bomber'));
   assert.ok(kinds(6).has('bomber'));
   assert.ok(!kinds(7).has('priest'));
-  for(let wave=8;wave<=100;wave++)assert.deepEqual(kinds(wave),new Set(['chaser','swift','ranged','brute','artillery','bomber','priest']));
+  for(let wave=8;wave<=100;wave++)assert.deepEqual(kinds(wave),new Set(['chaser','swift','ranged','brute','artillery','whirlwind','bomber','priest']));
 });
 
 test('special variants remain rare even in endless waves while existing variants retain their growth', () => {

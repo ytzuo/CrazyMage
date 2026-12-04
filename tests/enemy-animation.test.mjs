@@ -40,8 +40,8 @@ test('regular enemies use 2x supersampled scale while Bosses keep 1x logical sca
   assert.equal(enemyArtScale('boss', 44), 44 / 40);
 });
 
-test('all seven regular enemy kinds partition cleanly into legged ground actors or articulated focus casters', () => {
-  for (const kind of ['chaser', 'swift', 'brute', 'bomber']) {
+test('all eight regular enemy kinds partition cleanly into legged ground actors or articulated focus casters', () => {
+  for (const kind of ['chaser', 'swift', 'brute', 'whirlwind', 'bomber']) {
     assert.ok(enemyLegLayout(kind), `${kind} should have leg layout`);
     assert.equal(enemyFocusLayout(kind), null);
     assert.equal(isFloatingCaster(kind), false);
@@ -63,7 +63,7 @@ test('all seven regular enemy kinds partition cleanly into legged ground actors 
 });
 
 test('grounded legged enemies settle bodyY at -3 when idle while breathing via scale', () => {
-  for (const kind of ['chaser', 'swift', 'brute', 'bomber']) {
+  for (const kind of ['chaser', 'swift', 'brute', 'whirlwind', 'bomber']) {
     const a = computeEnemyPose(baseInput({ kind, idlePhase: 0 }));
     const b = computeEnemyPose(baseInput({ kind, idlePhase: 0.65 }));
     assert.equal(a.bodyY, -3);
@@ -115,7 +115,7 @@ test('archetype attack, dash, bomber overload, and hit flinch produce distinct r
   assert.ok(hit.scaleX > neutral.scaleX && hit.scaleY < neutral.scaleY, 'hit flinch squashes cleanly');
 });
 
-test('all three melee enemies have articulated arm layouts and visibly swing arms on windup and strike', () => {
+test('all four melee enemies have articulated arm layouts and visibly swing arms on windup and strike/spin', () => {
   for (const kind of ['chaser', 'swift', 'brute']) {
     assert.ok(enemyArmLayout(kind), `${kind} should expose articulated melee arms`);
     const windup = computeEnemyPose(baseInput({ kind, charge: 0.9 }));
@@ -124,6 +124,15 @@ test('all three melee enemies have articulated arm layouts and visibly swing arm
     assert.ok(strike.rightArmRotation < -0.9, `${kind} leading arm should slash/slam forward on strike`);
     assert.ok(strike.rightArmX > windup.rightArmX, `${kind} leading arm should extend forward on strike`);
   }
+  assert.ok(enemyArmLayout('whirlwind'), 'whirlwind should expose articulated twin-blade arms');
+  const wwWindup = computeEnemyPose(baseInput({ kind: 'whirlwind', charge: 0.9 }));
+  assert.equal(wwWindup.legsLocked, true, 'whirlwind plants legs while coiling up');
+  assert.ok(wwWindup.rightArmRotation > 1.2 && wwWindup.leftArmRotation > 1.2, 'whirlwind coils both blades to build spin torque on windup');
+  const wwSpinA = computeEnemyPose(baseInput({ kind: 'whirlwind', spinning: true, spinPhase: 0 }));
+  const wwSpinB = computeEnemyPose(baseInput({ kind: 'whirlwind', spinning: true, spinPhase: Math.PI }));
+  assert.equal(wwSpinA.legsLocked, true, 'whirlwind locks walk stride during spin');
+  assert.notEqual(wwSpinA.flipX, wwSpinB.flipX, 'whirlwind flips facing smoothly across spin revolution');
+  assert.ok(Math.abs(wwSpinA.leftArmRotation) > 1.2 && Math.abs(wwSpinA.rightArmRotation) > 1.2, 'whirlwind flings both blades outward horizontally during spin');
   for (const kind of ['ranged', 'artillery', 'bomber', 'priest']) {
     assert.equal(enemyArmLayout(kind), null, `${kind} should not create melee arm layers`);
   }
