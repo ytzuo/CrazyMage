@@ -322,105 +322,94 @@ export function prepareGuardianTextures(scene: Phaser.Scene): void {
     });
   }
 
-  // Upgraded Sweep & Lane telegraphs/impacts (identical 256×256 and 256×64 geometry so hitboxes stay 1:1)
+  // Borderless feathered Sweep & Lane telegraphs/impacts (identical 256×256 and 256×64 geometry)
   for (const impact of [false, true]) {
     make(impact ? 'guardian-sweep-impact' : 'guardian-sweep-warning', 256, 256, (c) => {
       c.lineCap = 'round';
       c.lineJoin = 'round';
       const start = -Math.PI / 3, end = Math.PI / 3;
-      const grad = c.createRadialGradient(128, 128, 14, 128, 128, 125);
-      if (impact) {
-        grad.addColorStop(0, 'rgba(255, 118, 52, 0.25)');
-        grad.addColorStop(0.45, 'rgba(255, 146, 66, 0.52)');
-        grad.addColorStop(0.82, 'rgba(255, 212, 124, 0.85)');
-        grad.addColorStop(0.95, 'rgba(255, 248, 210, 0.96)');
-        grad.addColorStop(1, 'rgba(255, 180, 96, 0)');
-      } else {
-        grad.addColorStop(0, 'rgba(255, 116, 66, 0.06)');
-        grad.addColorStop(0.62, 'rgba(255, 138, 74, 0.16)');
-        grad.addColorStop(0.9, 'rgba(255, 182, 108, 0.42)');
-        grad.addColorStop(1, 'rgba(255, 182, 108, 0.08)');
-      }
-      c.fillStyle = grad;
-      c.beginPath();
-      c.moveTo(128, 128);
-      c.arc(128, 128, 124, start, end);
-      c.closePath();
-      c.fill();
 
-      if (impact) {
-        // Multi-layered heavy molten fist shock-arcs + incandescent leading wave
-        c.strokeStyle = 'rgba(255, 152, 68, 0.45)';
-        c.lineWidth = 22;
-        c.beginPath();
-        c.arc(128, 128, 110, start + 0.05, end - 0.05);
-        c.stroke();
-
-        // Tapered white-gold shockwave crescent along outer arc
-        c.fillStyle = '#fff6d8';
-        c.beginPath();
-        c.arc(128, 128, 122, start + 0.04, end - 0.04);
-        c.arc(122, 128, 108, end - 0.06, start + 0.06, true);
-        c.closePath();
-        c.fill();
-
-        // Three sweeping knuckle-rake pressure trails inside the sector
-        for (const [r, w, a] of [[96, 5.2, 0.88], [76, 3.6, 0.65], [56, 2.4, 0.45]] as const) {
-          c.strokeStyle = `rgba(255, 242, 200, ${a})`;
-          c.lineWidth = w;
-          c.beginPath();
-          c.arc(128, 128, r, start + 0.08, end - 0.08);
-          c.stroke();
+      // Build soft angularly-feathered sector glow (no hard pie-slice border!)
+      const layers: readonly [number, number, number][] = impact
+        ? [
+            [0.02, 0.24, 126],
+            [0.09, 0.45, 121],
+            [0.16, 0.65, 114],
+          ]
+        : [
+            [0.02, 0.14, 126],
+            [0.08, 0.24, 118],
+            [0.15, 0.3, 108],
+          ];
+      for (const [inset, alpha, rMax] of layers) {
+        const g = c.createRadialGradient(128, 128, 14, 128, 128, rMax);
+        if (impact) {
+          g.addColorStop(0, `rgba(255, 118, 48, 0)`);
+          g.addColorStop(0.28, `rgba(255, 134, 58, ${(alpha * 0.55).toFixed(2)})`);
+          g.addColorStop(0.72, `rgba(255, 206, 118, ${(alpha * 0.92).toFixed(2)})`);
+          g.addColorStop(0.9, `rgba(255, 246, 206, ${(alpha * 0.65).toFixed(2)})`);
+          g.addColorStop(1, `rgba(255, 168, 86, 0)`);
+        } else {
+          g.addColorStop(0, `rgba(255, 120, 66, 0)`);
+          g.addColorStop(0.35, `rgba(255, 138, 76, ${(alpha * 0.55).toFixed(2)})`);
+          g.addColorStop(0.76, `rgba(255, 184, 108, ${alpha.toFixed(2)})`);
+          g.addColorStop(1, `rgba(255, 168, 96, 0)`);
         }
-
-        // Radial magma shock fractures
-        for (let i = 0; i < 7; i++) {
-          const a = start + 0.16 + ((end - start - 0.32) * i) / 6;
-          const ca = Math.cos(a), sa = Math.sin(a);
-          const midA = a + (i % 2 ? 0.05 : -0.05);
-          c.strokeStyle = 'rgba(255, 134, 58, 0.62)';
-          c.lineWidth = 4.2;
-          c.beginPath();
-          c.moveTo(128 + ca * 26, 128 + sa * 26);
-          c.lineTo(128 + Math.cos(midA) * 74, 128 + Math.sin(midA) * 74);
-          c.lineTo(128 + ca * 118, 128 + sa * 118);
-          c.stroke();
-          c.strokeStyle = '#fff5d4';
-          c.lineWidth = 1.6;
-          c.stroke();
-        }
-      } else {
-        // Soft outer halo + crisp perimeter edge
-        c.strokeStyle = 'rgba(255, 148, 84, 0.38)';
-        c.lineWidth = 5;
+        c.fillStyle = g;
         c.beginPath();
         c.moveTo(128, 128);
-        c.arc(128, 128, 123, start, end);
+        c.arc(128, 128, rMax, start + inset, end - inset);
         c.closePath();
-        c.stroke();
+        c.fill();
+      }
 
-        c.strokeStyle = '#ffd6a6';
-        c.lineWidth = 2.2;
-        c.stroke();
+      if (impact) {
+        // Feathered multi-pass molten fist shockwave arcs (tapered, zero hard rim)
+        for (const [r, lw, col] of [
+          [102, 26, 'rgba(255, 138, 56, 0.34)'],
+          [104, 12, 'rgba(255, 218, 136, 0.72)'],
+          [106, 4.5, 'rgba(255, 250, 224, 0.92)'],
+          [80, 14, 'rgba(255, 172, 86, 0.32)'],
+          [80, 4, 'rgba(255, 242, 196, 0.65)'],
+        ] as const) {
+          c.strokeStyle = col;
+          c.lineWidth = lw;
+          c.beginPath();
+          c.arc(128, 128, r, start + 0.12, end - 0.12);
+          c.stroke();
+        }
 
-        // Inner dashed danger arcs + sweep direction chevrons
-        c.setLineDash([8, 7]);
-        c.strokeStyle = 'rgba(255, 198, 132, 0.78)';
-        c.lineWidth = 1.8;
+        // Soft glowing magma fracture streaks fading outward
+        for (let i = 0; i < 6; i++) {
+          const a = start + 0.22 + ((end - start - 0.44) * i) / 5;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const midA = a + (i % 2 ? 0.05 : -0.05);
+          const lg = c.createLinearGradient(128 + ca * 24, 128 + sa * 24, 128 + ca * 116, 128 + sa * 116);
+          lg.addColorStop(0, 'rgba(255, 180, 96, 0)');
+          lg.addColorStop(0.45, 'rgba(255, 232, 174, 0.85)');
+          lg.addColorStop(1, 'rgba(255, 142, 62, 0)');
+          c.strokeStyle = lg;
+          c.lineWidth = 4;
+          c.beginPath();
+          c.moveTo(128 + ca * 24, 128 + sa * 24);
+          c.lineTo(128 + Math.cos(midA) * 70, 128 + Math.sin(midA) * 70);
+          c.lineTo(128 + ca * 116, 128 + sa * 116);
+          c.stroke();
+        }
+      } else {
+        // Soft diffused directional heat ripples inside the sector (no crisp outlines)
+        c.strokeStyle = 'rgba(255, 206, 142, 0.26)';
+        c.lineWidth = 10;
         c.beginPath();
-        c.arc(128, 128, 104, start + 0.04, end - 0.04);
+        c.arc(128, 128, 96, start + 0.12, end - 0.12);
         c.stroke();
-        c.beginPath();
-        c.arc(128, 128, 70, start + 0.08, end - 0.08);
-        c.stroke();
-        c.setLineDash([]);
 
-        c.strokeStyle = 'rgba(255, 232, 188, 0.85)';
-        c.lineWidth = 2;
-        for (let i = 0; i < 5; i++) {
-          const a = start + 0.22 + ((end - start - 0.44) * i) / 4;
+        c.strokeStyle = 'rgba(255, 224, 174, 0.42)';
+        c.lineWidth = 3;
+        for (let i = 0; i < 4; i++) {
+          const a = start + 0.28 + ((end - start - 0.56) * i) / 3;
           const ca = Math.cos(a), sa = Math.sin(a), px = -sa, py = ca;
-          const r = 90;
+          const r = 84;
           c.beginPath();
           c.moveTo(128 + ca * (r - 8) - px * 6, 128 + sa * (r - 8) - py * 6);
           c.lineTo(128 + ca * r + px * 4, 128 + sa * r + py * 4);
@@ -433,84 +422,84 @@ export function prepareGuardianTextures(scene: Phaser.Scene): void {
     make(impact ? 'guardian-lane-impact' : 'guardian-lane-warning', 256, 64, (c) => {
       c.lineCap = 'round';
       c.lineJoin = 'round';
+      // Pure vertical feathered energy mist (zero capsule outline!)
       const grad = c.createLinearGradient(0, 0, 0, 64);
       if (impact) {
         grad.addColorStop(0, 'rgba(255, 92, 42, 0)');
-        grad.addColorStop(0.16, 'rgba(255, 108, 48, 0.58)');
-        grad.addColorStop(0.5, 'rgba(255, 240, 186, 0.96)');
-        grad.addColorStop(0.84, 'rgba(255, 108, 48, 0.58)');
+        grad.addColorStop(0.22, 'rgba(255, 118, 52, 0.46)');
+        grad.addColorStop(0.42, 'rgba(255, 206, 126, 0.85)');
+        grad.addColorStop(0.5, 'rgba(255, 248, 212, 0.98)');
+        grad.addColorStop(0.58, 'rgba(255, 206, 126, 0.85)');
+        grad.addColorStop(0.78, 'rgba(255, 118, 52, 0.46)');
         grad.addColorStop(1, 'rgba(255, 92, 42, 0)');
       } else {
-        grad.addColorStop(0, 'rgba(255, 132, 74, 0.08)');
-        grad.addColorStop(0.2, 'rgba(255, 152, 86, 0.24)');
-        grad.addColorStop(0.5, 'rgba(255, 198, 124, 0.34)');
-        grad.addColorStop(0.8, 'rgba(255, 152, 86, 0.24)');
-        grad.addColorStop(1, 'rgba(255, 132, 74, 0.08)');
+        grad.addColorStop(0, 'rgba(255, 132, 74, 0)');
+        grad.addColorStop(0.26, 'rgba(255, 148, 84, 0.2)');
+        grad.addColorStop(0.5, 'rgba(255, 206, 134, 0.42)');
+        grad.addColorStop(0.74, 'rgba(255, 148, 84, 0.2)');
+        grad.addColorStop(1, 'rgba(255, 132, 74, 0)');
       }
       c.fillStyle = grad;
-      c.beginPath();
-      c.roundRect(2, 2, 252, 60, 28);
-      c.fill();
-
-      c.strokeStyle = impact ? '#fff4cc' : '#ffc68e';
-      c.lineWidth = impact ? 2.6 : 2;
-      c.stroke();
+      c.fillRect(0, 0, 256, 64);
 
       if (impact) {
-        // Scorching magma trench centerline + branching lava fracture veins
-        c.strokeStyle = 'rgba(255, 138, 56, 0.72)';
-        c.lineWidth = 12;
+        // Organic glowing magma core & feathered lava branches
+        c.strokeStyle = 'rgba(255, 148, 64, 0.55)';
+        c.lineWidth = 14;
         c.beginPath();
-        c.moveTo(18, 32);
-        c.lineTo(238, 32);
+        c.moveTo(14, 32);
+        c.lineTo(242, 32);
         c.stroke();
 
-        c.strokeStyle = '#fff9e0';
-        c.lineWidth = 4.2;
+        c.strokeStyle = 'rgba(255, 250, 224, 0.92)';
+        c.lineWidth = 4;
         c.beginPath();
-        c.moveTo(18, 32);
+        c.moveTo(16, 32);
         for (let x = 36; x <= 228; x += 24) {
           c.lineTo(x, 32 + ((x / 24) % 2 === 0 ? -3.5 : 3.5));
         }
-        c.lineTo(238, 32);
+        c.lineTo(240, 32);
         c.stroke();
 
-        for (let x = 34; x < 226; x += 26) {
-          const dir = ((x - 34) / 26) % 2 === 0 ? 1 : -1;
-          c.strokeStyle = 'rgba(255, 118, 48, 0.75)';
-          c.lineWidth = 4.5;
+        for (let x = 36; x < 224; x += 28) {
+          const dir = ((x - 36) / 28) % 2 === 0 ? 1 : -1;
+          c.strokeStyle = 'rgba(255, 132, 58, 0.52)';
+          c.lineWidth = 5;
           c.beginPath();
           c.moveTo(x, 32);
-          c.lineTo(x + 8, 32 - 14 * dir);
-          c.lineTo(x + 16, 32 - 23 * dir);
+          c.lineTo(x + 8, 32 - 13 * dir);
+          c.lineTo(x + 15, 32 - 21 * dir);
           c.moveTo(x + 4, 32);
-          c.lineTo(x - 6, 32 + 16 * dir);
+          c.lineTo(x - 6, 32 + 15 * dir);
           c.stroke();
-          c.strokeStyle = '#fff0bf';
+          c.strokeStyle = 'rgba(255, 240, 194, 0.8)';
           c.lineWidth = 1.6;
           c.stroke();
         }
       } else {
-        // Crisp forward directional hazard chevrons + dashed spine
-        c.setLineDash([10, 7]);
-        c.lineWidth = 2;
-        c.strokeStyle = '#ffd7a3';
-        c.beginPath();
-        c.moveTo(22, 32);
-        c.lineTo(232, 32);
-        c.stroke();
-        c.setLineDash([]);
-
-        c.strokeStyle = 'rgba(255, 232, 188, 0.85)';
-        c.lineWidth = 2.2;
-        for (const cx of [48, 94, 140, 186, 224]) {
+        // Soft translucent forward flow chevrons (no crisp dashed line or border)
+        c.strokeStyle = 'rgba(255, 228, 178, 0.48)';
+        c.lineWidth = 3.2;
+        for (const cx of [52, 100, 148, 196]) {
           c.beginPath();
-          c.moveTo(cx - 10, 16);
+          c.moveTo(cx - 10, 19);
           c.lineTo(cx + 4, 32);
-          c.lineTo(cx - 10, 48);
+          c.lineTo(cx - 10, 45);
           c.stroke();
         }
       }
+
+      // Feather left & right ends cleanly to 0 alpha so no rectangular cap ever shows
+      c.save();
+      c.globalCompositeOperation = 'destination-in';
+      const endMask = c.createLinearGradient(0, 0, 256, 0);
+      endMask.addColorStop(0, 'rgba(255,255,255,0)');
+      endMask.addColorStop(0.14, 'rgba(255,255,255,1)');
+      endMask.addColorStop(0.86, 'rgba(255,255,255,1)');
+      endMask.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = endMask;
+      c.fillRect(0, 0, 256, 64);
+      c.restore();
     });
   }
 }

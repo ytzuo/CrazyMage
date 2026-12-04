@@ -29,12 +29,9 @@ export class CombatEffects {
       c.closePath();c.fill();
     });
     make('feedback-ring',64,64,c=>{
-      const g=c.createRadialGradient(32,32,19,32,32,31);
-      g.addColorStop(0,'#ffffff00');g.addColorStop(0.62,'#ffffff38');g.addColorStop(0.84,'#ffffffdd');g.addColorStop(0.95,'#ffffff66');g.addColorStop(1,'#ffffff00');
+      const g=c.createRadialGradient(32,32,12,32,32,32);
+      g.addColorStop(0,'#ffffff00');g.addColorStop(0.54,'#ffffff26');g.addColorStop(0.76,'#ffffffcc');g.addColorStop(0.9,'#ffffff44');g.addColorStop(1,'#ffffff00');
       c.fillStyle=g;c.fillRect(0,0,64,64);
-      c.strokeStyle='#ffffff';c.lineWidth=2;c.beginPath();c.arc(32,32,26,0,Math.PI*2);c.stroke();
-      c.strokeStyle='#ffffffaa';c.lineWidth=1.2;
-      for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.moveTo(32+Math.cos(a)*21,32+Math.sin(a)*21);c.lineTo(32+Math.cos(a)*26,32+Math.sin(a)*26);c.stroke();}
     });
     make('feedback-ember',32,32,c=>{
       const g=c.createRadialGradient(16,18,1,16,18,14);

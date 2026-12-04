@@ -10,7 +10,7 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
     texture.refresh();
   };
 
-  // Upgraded ground telegraph sigils (256×256): distinct arcane geometry per threat class.
+  // Borderless feathered ground telegraph auras (256×256): soft atmospheric mist fading cleanly to 0 alpha.
   for (const [kind, color, bright] of [
     ['melee', '#ff9d5c', '#ffe2b8'],
     ['ranged', '#c99aff', '#f0ddff'],
@@ -19,143 +19,109 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
     paint(`enemy-range-${kind}`, 256, 256, ctx => {
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      const fog = ctx.createRadialGradient(128, 128, 18, 128, 128, 128);
-      fog.addColorStop(0, `${color}08`);
-      fog.addColorStop(0.68, `${color}16`);
-      fog.addColorStop(0.92, `${color}48`);
+      // Smooth bell-shaped feathered radial glow peaking gently inside the danger zone and dissolving to 0 at rim
+      const fog = ctx.createRadialGradient(128, 128, 6, 128, 128, 128);
+      fog.addColorStop(0, `${color}10`);
+      fog.addColorStop(0.55, `${color}26`);
+      fog.addColorStop(0.78, `${color}48`);
+      fog.addColorStop(0.92, `${color}22`);
       fog.addColorStop(1, `${color}00`);
       ctx.fillStyle = fog;
       ctx.beginPath();
-      ctx.arc(128, 128, 127, 0, Math.PI * 2);
+      ctx.arc(128, 128, 128, 0, Math.PI * 2);
       ctx.fill();
 
-      // Soft outer halo + crisp perimeter rim
-      ctx.strokeStyle = `${color}55`;
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.arc(128, 128, 123, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = bright;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(128, 128, 124, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Inner dashed rhythm ring
-      ctx.save();
-      ctx.globalAlpha = 0.55;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([7, 9]);
-      ctx.beginPath();
-      ctx.arc(128, 128, 110, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
+      // Subtle diffused inner glow accents per threat class (zero crisp border circles!)
       if (kind === 'melee') {
-        // Eight inward directional hazard chevrons
-        ctx.strokeStyle = `${bright}cc`;
-        ctx.lineWidth = 2;
-        for (let i = 0; i < 8; i++) {
-          const a = i * Math.PI / 4;
-          const ca = Math.cos(a), sa = Math.sin(a);
-          const px = -sa, py = ca;
+        ctx.strokeStyle = `${bright}66`;
+        ctx.lineWidth = 2.6;
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3;
+          const ca = Math.cos(a), sa = Math.sin(a), px = -sa, py = ca;
           ctx.beginPath();
-          ctx.moveTo(128 + ca * 105 + px * 7, 128 + sa * 105 + py * 7);
-          ctx.lineTo(128 + ca * 95, 128 + sa * 95);
-          ctx.lineTo(128 + ca * 105 - px * 7, 128 + sa * 105 - py * 7);
+          ctx.moveTo(128 + ca * 98 + px * 7, 128 + sa * 98 + py * 7);
+          ctx.lineTo(128 + ca * 86, 128 + sa * 86);
+          ctx.lineTo(128 + ca * 98 - px * 7, 128 + sa * 98 - py * 7);
           ctx.stroke();
         }
       } else if (kind === 'ranged') {
-        // Inscribed arcane octagram + cardinal starlight pips
-        ctx.strokeStyle = `${color}66`;
-        ctx.lineWidth = 1.6;
-        for (const offset of [0, Math.PI / 4]) {
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3;
+          const px = 128 + Math.cos(a) * 86, py = 128 + Math.sin(a) * 86;
+          const pg = ctx.createRadialGradient(px, py, 1, px, py, 10);
+          pg.addColorStop(0, `${bright}99`);
+          pg.addColorStop(1, `${color}00`);
+          ctx.fillStyle = pg;
           ctx.beginPath();
-          for (let i = 0; i <= 4; i++) {
-            const a = offset + i * Math.PI / 2;
-            const x = 128 + Math.cos(a) * 96, y = 128 + Math.sin(a) * 96;
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
-        }
-        ctx.fillStyle = bright;
-        for (let i = 0; i < 8; i++) {
-          const a = i * Math.PI / 4;
-          ctx.beginPath();
-          ctx.arc(128 + Math.cos(a) * 116, 128 + Math.sin(a) * 116, 2.6, 0, Math.PI * 2);
+          ctx.arc(px, py, 10, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
-        // Boss crimson ritual hexagram, perimeter teeth & center reticle
-        ctx.strokeStyle = `${bright}88`;
-        ctx.lineWidth = 1.8;
-        for (const offset of [0, Math.PI / 3]) {
-          ctx.beginPath();
-          for (let i = 0; i <= 3; i++) {
-            const a = offset + i * Math.PI * 2 / 3;
-            const x = 128 + Math.cos(a) * 94, y = 128 + Math.sin(a) * 94;
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
-        }
-        for (let i = 0; i < 12; i++) {
-          const a = i * Math.PI / 6;
-          ctx.beginPath();
-          ctx.moveTo(128 + Math.cos(a) * 106, 128 + Math.sin(a) * 106);
-          ctx.lineTo(128 + Math.cos(a) * 121, 128 + Math.sin(a) * 121);
-          ctx.stroke();
-        }
-        ctx.strokeStyle = `${bright}aa`;
-        ctx.lineWidth = 2;
+        // Boss: soft warm center flare + faint feathered radial energy wisps
+        const core = ctx.createRadialGradient(128, 128, 2, 128, 128, 42);
+        core.addColorStop(0, `${bright}66`);
+        core.addColorStop(1, `${color}00`);
+        ctx.fillStyle = core;
         ctx.beginPath();
-        ctx.moveTo(110, 128); ctx.lineTo(146, 128);
-        ctx.moveTo(128, 110); ctx.lineTo(128, 146);
-        ctx.stroke();
+        ctx.arc(128, 128, 42, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let i = 0; i < 8; i++) {
+          const a = i * Math.PI / 4;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const lg = ctx.createLinearGradient(128 + ca * 42, 128 + sa * 42, 128 + ca * 116, 128 + sa * 116);
+          lg.addColorStop(0, `${bright}00`);
+          lg.addColorStop(0.5, `${bright}58`);
+          lg.addColorStop(1, `${color}00`);
+          ctx.strokeStyle = lg;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(128 + ca * 42, 128 + sa * 42);
+          ctx.lineTo(128 + ca * 116, 128 + sa * 116);
+          ctx.stroke();
+        }
       }
     });
   }
 
-  // Chain bomber molten blast annulus (telegraph & impact)
+  // Borderless feathered Chain bomber molten blast annulus (telegraph & impact)
   for (const impact of [false, true]) {
     paint(impact ? 'enemy-bomb-ring-impact' : 'enemy-bomb-ring', 256, 256, ctx => {
       const inner = 128 * SPECIAL_ENEMIES.bomber.ringInner / SPECIAL_ENEMIES.bomber.ringOuter;
-      const mid = (inner + 126) * 0.5;
-      const glow = ctx.createRadialGradient(128, 128, inner, 128, 128, 128);
+      const startR = Math.max(8, inner - 10);
+      const glow = ctx.createRadialGradient(128, 128, startR, 128, 128, 128);
       if (impact) {
-        glow.addColorStop(0, '#fff4c8dd');
-        glow.addColorStop(0.35, '#ffae54cc');
-        glow.addColorStop(0.75, '#e85226aa');
-        glow.addColorStop(1, '#ff763300');
+        glow.addColorStop(0, 'rgba(255, 168, 84, 0)');
+        glow.addColorStop(0.24, 'rgba(255, 240, 196, 0.88)');
+        glow.addColorStop(0.55, 'rgba(255, 162, 76, 0.78)');
+        glow.addColorStop(0.84, 'rgba(232, 82, 38, 0.42)');
+        glow.addColorStop(1, 'rgba(255, 118, 51, 0)');
       } else {
-        glow.addColorStop(0, '#ffae5c55');
-        glow.addColorStop(0.5, '#ff863d1e');
-        glow.addColorStop(0.92, '#ffb66855');
-        glow.addColorStop(1, '#ff984800');
+        glow.addColorStop(0, 'rgba(255, 152, 84, 0)');
+        glow.addColorStop(0.25, 'rgba(255, 174, 96, 0.34)');
+        glow.addColorStop(0.58, 'rgba(255, 146, 72, 0.36)');
+        glow.addColorStop(0.86, 'rgba(255, 182, 108, 0.22)');
+        glow.addColorStop(1, 'rgba(255, 152, 72, 0)');
       }
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(128, 128, 127, 0, Math.PI * 2);
-      ctx.arc(128, 128, inner, 0, Math.PI * 2, true);
+      ctx.arc(128, 128, 128, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = impact ? '#fff3c4' : '#ffb86e';
-      ctx.lineWidth = impact ? 3.5 : 2.6;
-      for (const radius of [inner, 125]) {
-        ctx.beginPath();
-        ctx.arc(128, 128, radius, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      // Radial blast flares / hazard notches
+      // Soft feathered radial blast flares (no hard inner/outer border rings)
       ctx.lineCap = 'round';
-      for (let i = 0; i < 16; i++) {
-        const a = i * Math.PI / 8;
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
         const c = Math.cos(a), s = Math.sin(a);
-        ctx.strokeStyle = impact ? (i % 2 ? '#fff8dc' : '#ffcf7a') : '#ffcf96aa';
-        ctx.lineWidth = impact ? (i % 2 ? 3.2 : 2) : 1.8;
+        const rg = ctx.createLinearGradient(128 + c * inner, 128 + s * inner, 128 + c * 124, 128 + s * 124);
+        rg.addColorStop(0, 'rgba(255, 224, 156, 0)');
+        rg.addColorStop(0.45, impact ? 'rgba(255, 244, 206, 0.85)' : 'rgba(255, 212, 152, 0.45)');
+        rg.addColorStop(1, 'rgba(255, 142, 68, 0)');
+        ctx.strokeStyle = rg;
+        ctx.lineWidth = impact ? 3.5 : 2.2;
         ctx.beginPath();
-        ctx.moveTo(128 + c * (inner + 4), 128 + s * (inner + 4));
-        ctx.lineTo(128 + c * (impact ? 123 : mid + 9), 128 + s * (impact ? 123 : mid + 9));
+        ctx.moveTo(128 + c * inner, 128 + s * inner);
+        ctx.lineTo(128 + c * 124, 128 + s * 124);
         ctx.stroke();
       }
     });
@@ -422,24 +388,15 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
       ctx.arc(0, 0, 74, 0.22, 1.75);
       ctx.stroke();
 
-      // Crisp leading edge sparks
+      // Soft leading edge sparks
       ctx.fillStyle = '#ffffff';
-      for (const [a, r, sr] of [[-0.08, 116, 3.6], [0.28, 121, 3.1], [0.68, 112, 2.6]] as const) {
+      for (const [a, r, sr] of [[-0.08, 112, 3.4], [0.28, 116, 2.9], [0.68, 108, 2.4]] as const) {
         ctx.beginPath();
         ctx.arc(Math.cos(a) * r, Math.sin(a) * r, sr, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
-
-    // Crisp hazard boundary ring so the spin hitbox radius is readable
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([12, 10]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, 121, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
   });
 
   // Supersampled Arcane Crystal Bolt Projectile (128×64, displayed at 64×32)
@@ -512,47 +469,36 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
     ctx.fill();
   });
 
-  // Dramatic Radial Shockwave & Fracture Impact Burst (256×256)
+  // Borderless Feathered Radial Energy & Fracture Impact Burst (256×256)
   paint('enemy-impact-detail', 256, 256, ctx => {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    const glow = ctx.createRadialGradient(128, 128, 6, 128, 128, 126);
-    glow.addColorStop(0, '#fffaf0f2');
-    glow.addColorStop(0.22, '#ffd68ecc');
-    glow.addColorStop(0.58, '#f0784666');
-    glow.addColorStop(0.88, '#d94c3824');
-    glow.addColorStop(1, '#d94c3800');
+    const glow = ctx.createRadialGradient(128, 128, 4, 128, 128, 128);
+    glow.addColorStop(0, 'rgba(255, 250, 240, 0.96)');
+    glow.addColorStop(0.24, 'rgba(255, 214, 142, 0.82)');
+    glow.addColorStop(0.56, 'rgba(240, 120, 70, 0.44)');
+    glow.addColorStop(0.84, 'rgba(217, 76, 56, 0.14)');
+    glow.addColorStop(1, 'rgba(217, 76, 56, 0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(128, 128, 126, 0, Math.PI * 2);
+    ctx.arc(128, 128, 128, 0, Math.PI * 2);
     ctx.fill();
 
-    // Jagged radial energy fractures with feathered glow halos
-    for (let i = 0; i < 16; i++) {
-      const a = i * (Math.PI * 2 / 16) + (i % 2) * 0.08;
-      const r1 = 20, r2 = 64 + (i % 3) * 12, r3 = 114 + (i % 2) * 8;
+    // Jagged radial energy fractures fading smoothly to 0 alpha at tips (zero hard rings!)
+    for (let i = 0; i < 14; i++) {
+      const a = i * (Math.PI * 2 / 14) + (i % 2) * 0.08;
+      const r1 = 18, r2 = 62 + (i % 3) * 12, r3 = 112 + (i % 2) * 8;
       const x1 = 128 + Math.cos(a) * r1, y1 = 128 + Math.sin(a) * r1;
       const x2 = 128 + Math.cos(a + (i % 2 ? 0.12 : -0.1)) * r2, y2 = 128 + Math.sin(a + (i % 2 ? 0.12 : -0.1)) * r2;
       const x3 = 128 + Math.cos(a) * r3, y3 = 128 + Math.sin(a) * r3;
-      ctx.strokeStyle = 'rgba(255, 180, 108, 0.45)';
-      ctx.lineWidth = 5;
+      const rg = ctx.createLinearGradient(x1, y1, x3, y3);
+      rg.addColorStop(0, 'rgba(255, 248, 224, 0.9)');
+      rg.addColorStop(0.55, 'rgba(255, 198, 124, 0.65)');
+      rg.addColorStop(1, 'rgba(255, 138, 68, 0)');
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = i % 2 ? 4.2 : 2.6;
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
-      ctx.strokeStyle = i % 2 ? '#fff4d4' : '#ffcf92';
-      ctx.lineWidth = i % 2 ? 2.2 : 1.5;
-      ctx.stroke();
     }
-
-    // Double shockwave perimeter rings
-    ctx.strokeStyle = 'rgba(255, 224, 168, 0.85)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(128, 128, 120, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 248, 224, 0.6)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(128, 128, 92, 0, Math.PI * 2);
-    ctx.stroke();
   });
 
   paint('boss-skull-mark', 48, 48, ctx => {

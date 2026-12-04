@@ -249,53 +249,41 @@ export function prepareWeaverTextures(scene: Phaser.Scene): void {
     });
   }
 
-  // Upgraded rift sigil (96×96), dimensional cut line (256×64), and 2× supersampled boomerang orb (96×96)
+  // Borderless feathered rift sigil (96×96), dimensional cut mist (256×64), and star-core orb (96×96)
   make('weaver-sigil', 96, 96, (c) => {
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    const g = c.createRadialGradient(48, 48, 4, 48, 48, 44);
-    g.addColorStop(0, 'rgba(255, 240, 255, 0.85)');
-    g.addColorStop(0.32, 'rgba(214, 146, 255, 0.45)');
-    g.addColorStop(0.7, 'rgba(154, 86, 255, 0.16)');
+    const g = c.createRadialGradient(48, 48, 2, 48, 48, 46);
+    g.addColorStop(0, 'rgba(255, 244, 255, 0.92)');
+    g.addColorStop(0.26, 'rgba(222, 152, 255, 0.58)');
+    g.addColorStop(0.62, 'rgba(154, 86, 255, 0.2)');
     g.addColorStop(1, 'rgba(140, 72, 255, 0)');
     c.fillStyle = g;
     c.beginPath();
-    c.arc(48, 48, 44, 0, Math.PI * 2);
+    c.arc(48, 48, 46, 0, Math.PI * 2);
     c.fill();
 
-    c.strokeStyle = '#ebd4ff';
-    c.lineWidth = 2.4;
-    c.beginPath();
-    c.arc(48, 48, 34, 0, Math.PI * 2);
-    c.stroke();
-
-    c.strokeStyle = 'rgba(218, 168, 255, 0.72)';
-    c.lineWidth = 1.6;
-    c.setLineDash([7, 6]);
-    c.beginPath();
-    c.arc(48, 48, 24, 0, Math.PI * 2);
-    c.stroke();
-    c.setLineDash([]);
-
+    // Soft feathered 4-point starlight wisps (no hard outer circle)
     c.save();
     c.translate(48, 48);
     for (let i = 0; i < 4; i++) {
       c.rotate(Math.PI / 2);
-      shard(c, [0, -43, 6.5, -27, 0, -14, -6.5, -27], 'rgba(226, 178, 255, 0.78)', '#fff2ff', 1.8);
-    }
-    for (let i = 0; i < 4; i++) {
-      c.rotate(Math.PI / 2);
-      const a = Math.PI / 4;
-      c.strokeStyle = '#ffd4ff';
-      c.lineWidth = 1.6;
+      const wg = c.createLinearGradient(0, -6, 0, -44);
+      wg.addColorStop(0, 'rgba(255, 246, 255, 0.9)');
+      wg.addColorStop(0.55, 'rgba(218, 154, 255, 0.45)');
+      wg.addColorStop(1, 'rgba(180, 108, 255, 0)');
+      c.fillStyle = wg;
       c.beginPath();
-      c.moveTo(Math.cos(a) * 14, Math.sin(a) * 14);
-      c.lineTo(Math.cos(a) * 32, Math.sin(a) * 32);
-      c.stroke();
+      c.moveTo(0, -44);
+      c.lineTo(5.5, -18);
+      c.lineTo(0, -6);
+      c.lineTo(-5.5, -18);
+      c.closePath();
+      c.fill();
     }
     c.fillStyle = '#ffffff';
     c.beginPath();
-    c.arc(0, 0, 5.5, 0, Math.PI * 2);
+    c.arc(0, 0, 6, 0, Math.PI * 2);
     c.fill();
     c.restore();
   });
@@ -305,95 +293,84 @@ export function prepareWeaverTextures(scene: Phaser.Scene): void {
       c.lineCap = 'round';
       c.lineJoin = 'round';
       if (active) {
+        // Pure soft Gaussian vertical aura + organic void lightning (zero side rail borders!)
         const g = c.createLinearGradient(0, 0, 0, 64);
         g.addColorStop(0, 'rgba(166, 92, 255, 0)');
-        g.addColorStop(0.18, 'rgba(186, 102, 255, 0.56)');
-        g.addColorStop(0.38, 'rgba(240, 178, 255, 0.88)');
+        g.addColorStop(0.22, 'rgba(186, 102, 255, 0.44)');
+        g.addColorStop(0.4, 'rgba(240, 178, 255, 0.85)');
         g.addColorStop(0.5, 'rgba(255, 250, 255, 1)');
-        g.addColorStop(0.62, 'rgba(240, 178, 255, 0.88)');
-        g.addColorStop(0.82, 'rgba(186, 102, 255, 0.56)');
+        g.addColorStop(0.6, 'rgba(240, 178, 255, 0.85)');
+        g.addColorStop(0.78, 'rgba(186, 102, 255, 0.44)');
         g.addColorStop(1, 'rgba(166, 92, 255, 0)');
         c.fillStyle = g;
         c.fillRect(0, 0, 256, 64);
 
-        // Searing incandescent core seam
-        c.strokeStyle = '#ffffff';
-        c.lineWidth = 5;
+        c.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+        c.lineWidth = 4.6;
         c.beginPath();
         c.moveTo(0, 32);
         c.lineTo(256, 32);
         c.stroke();
 
-        // Twin crackling void-lightning arcs weaving along the dimensional cut
-        c.strokeStyle = 'rgba(255, 178, 252, 0.88)';
+        // Twin crackling void-lightning filaments floating inside soft mist
+        c.strokeStyle = 'rgba(255, 178, 252, 0.78)';
         c.lineWidth = 2.4;
         c.beginPath();
         for (let x = 0; x <= 256; x += 16) {
-          const y = 32 + Math.sin(x * 0.14) * 14 + ((x / 16) % 2 ? -4 : 4);
+          const y = 32 + Math.sin(x * 0.14) * 13 + ((x / 16) % 2 ? -3.5 : 3.5);
           if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
         }
         c.stroke();
 
-        c.strokeStyle = 'rgba(218, 172, 255, 0.72)';
+        c.strokeStyle = 'rgba(218, 172, 255, 0.56)';
         c.lineWidth = 1.8;
         c.beginPath();
         for (let x = 0; x <= 256; x += 20) {
-          const y = 32 - Math.sin(x * 0.12 + 1.2) * 16;
+          const y = 32 - Math.sin(x * 0.12 + 1.2) * 14;
           if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
         }
         c.stroke();
-
-        // Crisp outer tear borders & diagonal void shears
-        c.strokeStyle = 'rgba(235, 194, 255, 0.8)';
-        c.lineWidth = 1.8;
-        c.beginPath();
-        c.moveTo(0, 7); c.lineTo(256, 7);
-        c.moveTo(0, 57); c.lineTo(256, 57);
-        c.stroke();
-
-        c.strokeStyle = 'rgba(255, 232, 255, 0.65)';
-        c.lineWidth = 1.6;
-        for (let x = 8; x < 252; x += 28) {
-          c.beginPath();
-          c.moveTo(x, 15);
-          c.lineTo(x + 14, 49);
-          c.stroke();
-        }
       } else {
+        // Pure soft ethereal warning haze + faint luminous rift thread (no rail borders!)
         const bg = c.createLinearGradient(0, 0, 0, 64);
         bg.addColorStop(0, 'rgba(186, 133, 255, 0)');
-        bg.addColorStop(0.22, 'rgba(186, 133, 255, 0.22)');
-        bg.addColorStop(0.5, 'rgba(222, 176, 255, 0.34)');
-        bg.addColorStop(0.78, 'rgba(186, 133, 255, 0.22)');
+        bg.addColorStop(0.28, 'rgba(186, 133, 255, 0.18)');
+        bg.addColorStop(0.5, 'rgba(232, 186, 255, 0.44)');
+        bg.addColorStop(0.72, 'rgba(186, 133, 255, 0.18)');
         bg.addColorStop(1, 'rgba(186, 133, 255, 0)');
         c.fillStyle = bg;
         c.fillRect(0, 0, 256, 64);
 
-        c.strokeStyle = 'rgba(218, 180, 255, 0.65)';
-        c.lineWidth = 1.6;
-        c.beginPath();
-        c.moveTo(0, 11); c.lineTo(256, 11);
-        c.moveTo(0, 53); c.lineTo(256, 53);
-        c.stroke();
-
-        c.strokeStyle = '#ebd4ff';
-        c.lineWidth = 2.4;
-        c.setLineDash([12, 8]);
+        c.strokeStyle = 'rgba(244, 218, 255, 0.55)';
+        c.lineWidth = 2.2;
         c.beginPath();
         c.moveTo(0, 32);
         c.lineTo(256, 32);
         c.stroke();
-        c.setLineDash([]);
 
-        // Diamond rift anchor pips along the warning thread
-        c.fillStyle = '#fff0ff';
-        for (let x = 24; x < 248; x += 48) {
+        // Soft glowing diamond wisps
+        for (let x = 32; x < 240; x += 48) {
+          const dg = c.createRadialGradient(x, 32, 1, x, 32, 9);
+          dg.addColorStop(0, 'rgba(255, 245, 255, 0.85)');
+          dg.addColorStop(1, 'rgba(218, 166, 255, 0)');
+          c.fillStyle = dg;
           c.beginPath();
-          c.moveTo(x, 26); c.lineTo(x + 6, 32); c.lineTo(x, 38); c.lineTo(x - 6, 32);
-          c.closePath();
+          c.arc(x, 32, 9, 0, Math.PI * 2);
           c.fill();
         }
       }
+
+      // Smoothly feather both horizontal ends into the sigils
+      c.save();
+      c.globalCompositeOperation = 'destination-in';
+      const mask = c.createLinearGradient(0, 0, 256, 0);
+      mask.addColorStop(0, 'rgba(255,255,255,0)');
+      mask.addColorStop(0.08, 'rgba(255,255,255,1)');
+      mask.addColorStop(0.92, 'rgba(255,255,255,1)');
+      mask.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = mask;
+      c.fillRect(0, 0, 256, 64);
+      c.restore();
     });
   }
 
@@ -402,35 +379,35 @@ export function prepareWeaverTextures(scene: Phaser.Scene): void {
     c.lineJoin = 'round';
     const glow = c.createRadialGradient(48, 48, 4, 48, 48, 46);
     glow.addColorStop(0, '#ffffff');
-    glow.addColorStop(0.28, 'rgba(244, 198, 255, 0.95)');
-    glow.addColorStop(0.58, 'rgba(176, 102, 255, 0.68)');
-    glow.addColorStop(0.84, 'rgba(136, 62, 240, 0.22)');
+    glow.addColorStop(0.28, 'rgba(244, 198, 255, 0.92)');
+    glow.addColorStop(0.58, 'rgba(176, 102, 255, 0.56)');
+    glow.addColorStop(0.84, 'rgba(136, 62, 240, 0.16)');
     glow.addColorStop(1, 'rgba(136, 62, 240, 0)');
     c.fillStyle = glow;
     c.beginPath();
     c.arc(48, 48, 46, 0, Math.PI * 2);
     c.fill();
 
-    // Twin spinning orbital crescent blades around the core
+    // Soft feathered twin orbital wakes
     for (const base of [0, Math.PI]) {
       c.save();
       c.translate(48, 48);
       c.rotate(base);
-      c.strokeStyle = 'rgba(255, 224, 255, 0.9)';
-      c.lineWidth = 4.2;
+      c.strokeStyle = 'rgba(202, 134, 255, 0.34)';
+      c.lineWidth = 10;
       c.beginPath();
-      c.arc(0, 0, 32, -0.35, 1.65);
+      c.arc(0, 0, 31, -0.25, 1.45);
       c.stroke();
-      c.strokeStyle = 'rgba(202, 134, 255, 0.55)';
-      c.lineWidth = 8;
+      c.strokeStyle = 'rgba(255, 232, 255, 0.78)';
+      c.lineWidth = 3.2;
       c.beginPath();
-      c.arc(0, 0, 32, -0.2, 1.45);
+      c.arc(0, 0, 31, -0.3, 1.5);
       c.stroke();
       c.restore();
     }
 
-    // Faceted star-crystal core
-    shard(c, [48, 18, 62, 42, 76, 48, 62, 54, 48, 78, 34, 54, 20, 48, 34, 42], '#cfa0ff', '#fff2ff', 2);
-    shard(c, [48, 26, 58, 48, 48, 70, 38, 48], '#ffffff', '#e6b8ff', 1.2);
+    // Radiant borderless star-crystal heart
+    shard(c, [48, 18, 62, 42, 76, 48, 62, 54, 48, 78, 34, 54, 20, 48, 34, 42], 'rgba(218, 168, 255, 0.85)', '#fff2ff', 0);
+    shard(c, [48, 25, 58, 48, 48, 71, 38, 48], '#ffffff', '#ffffff', 0);
   });
 }

@@ -318,92 +318,62 @@ export function prepareAstrolabeTextures(scene: Phaser.Scene): void {
     });
   }
 
-  // Upgraded Ring Tide annulus textures (256×256; inner safe ratio ~ 170 / 420 ≈ 0.405)
+  // Borderless feathered Ring Tide annulus textures (256×256; inner safe ratio ~ 170 / 420 ≈ 0.405)
   for (const impact of [false, true]) {
     make(impact ? 'astro-annulus-impact' : 'astro-annulus-warning', 256, 256, (c) => {
       c.lineCap = 'round';
       c.lineJoin = 'round';
-      const cx = 128, cy = 128, rOut = 124, rIn = 51, rMid = (rOut + rIn) * 0.5;
-      const g = c.createRadialGradient(cx, cy, rIn, cx, cy, rOut);
+      const cx = 128, cy = 128, rIn = 51, rMid = 88;
+      // Continuous smooth radial gradient: 0 in safe center -> soft glow band -> 0 at outer rim
+      const g = c.createRadialGradient(cx, cy, 38, cx, cy, 128);
       if (impact) {
-        g.addColorStop(0, 'rgba(255, 245, 206, 0.96)');
-        g.addColorStop(0.28, 'rgba(255, 162, 92, 0.85)');
-        g.addColorStop(0.72, 'rgba(255, 92, 68, 0.72)');
-        g.addColorStop(0.94, 'rgba(255, 232, 174, 0.94)');
-        g.addColorStop(1, 'rgba(255, 168, 102, 0)');
+        g.addColorStop(0, 'rgba(255, 168, 102, 0)');
+        g.addColorStop(0.18, 'rgba(255, 224, 152, 0.72)');
+        g.addColorStop(0.48, 'rgba(255, 246, 206, 0.94)');
+        g.addColorStop(0.76, 'rgba(255, 118, 76, 0.72)');
+        g.addColorStop(1, 'rgba(255, 92, 68, 0)');
       } else {
-        g.addColorStop(0, 'rgba(126, 247, 207, 0.24)');
-        g.addColorStop(0.16, 'rgba(255, 112, 92, 0.28)');
-        g.addColorStop(0.58, 'rgba(232, 74, 74, 0.16)');
-        g.addColorStop(0.92, 'rgba(255, 148, 112, 0.44)');
+        g.addColorStop(0, 'rgba(126, 247, 207, 0)');
+        g.addColorStop(0.14, 'rgba(126, 247, 207, 0.24)');
+        g.addColorStop(0.32, 'rgba(255, 122, 92, 0.32)');
+        g.addColorStop(0.68, 'rgba(255, 138, 102, 0.36)');
+        g.addColorStop(0.88, 'rgba(255, 168, 122, 0.2)');
         g.addColorStop(1, 'rgba(255, 148, 112, 0)');
       }
       c.fillStyle = g;
       c.beginPath();
-      c.arc(cx, cy, rOut, 0, Math.PI * 2);
-      c.arc(cx, cy, rIn, 0, Math.PI * 2, true);
-      c.fill('evenodd');
+      c.arc(cx, cy, 128, 0, Math.PI * 2);
+      c.fill();
 
-      // Outer crimson/gold astrolabe rim with soft halo
-      c.strokeStyle = impact ? 'rgba(255, 182, 102, 0.5)' : 'rgba(255, 126, 102, 0.35)';
-      c.lineWidth = impact ? 10 : 6;
-      c.beginPath();
-      c.arc(cx, cy, rOut - 2, 0, Math.PI * 2);
-      c.stroke();
-
-      c.strokeStyle = impact ? '#fff6d8' : '#ffa68c';
-      c.lineWidth = impact ? 3.8 : 2.6;
-      c.beginPath();
-      c.arc(cx, cy, rOut - 1.5, 0, Math.PI * 2);
-      c.stroke();
-
-      // Inner safe pocket boundary rim (crisp jade sanctuary glow on warning, golden flash on impact)
-      c.strokeStyle = impact ? 'rgba(255, 224, 152, 0.55)' : 'rgba(126, 247, 207, 0.38)';
-      c.lineWidth = 7;
-      c.beginPath();
-      c.arc(cx, cy, rIn, 0, Math.PI * 2);
-      c.stroke();
-
-      c.strokeStyle = impact ? '#fff0c2' : '#96ffe0';
-      c.lineWidth = impact ? 3.2 : 2.6;
-      c.setLineDash(impact ? [] : [9, 6]);
-      c.beginPath();
-      c.arc(cx, cy, rIn, 0, Math.PI * 2);
-      c.stroke();
-      c.setLineDash([]);
-
-      // Mid orbital geometry track
-      c.strokeStyle = impact ? 'rgba(255, 248, 220, 0.85)' : 'rgba(255, 190, 154, 0.45)';
-      c.lineWidth = impact ? 3.2 : 1.5;
-      c.setLineDash(impact ? [] : [14, 10]);
-      c.beginPath();
-      c.arc(cx, cy, rMid, 0, Math.PI * 2);
-      c.stroke();
-      c.setLineDash([]);
-
-      // Astrometry radial flares & compass pips
-      for (let i = 0; i < 16; i++) {
-        const a = (i * Math.PI) / 8;
-        const major = i % 2 === 0;
-        const r1 = impact ? rIn + 3 : major ? rIn + 7 : rOut - 18;
-        const r2 = rOut - 4;
-        c.strokeStyle = impact ? (major ? '#fff8de' : 'rgba(255, 214, 154, 0.72)') : (major ? 'rgba(255, 210, 178, 0.75)' : 'rgba(255, 170, 146, 0.45)');
-        c.lineWidth = impact ? (major ? 3.2 : 1.8) : (major ? 2 : 1.3);
+      // Soft feathered radial starlight rays inside the ring band (zero hard boundary strokes!)
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const rg = c.createLinearGradient(cx + ca * (rIn + 2), cy + sa * (rIn + 2), cx + ca * 122, cy + sa * 122);
+        rg.addColorStop(0, 'rgba(255, 240, 200, 0)');
+        rg.addColorStop(0.5, impact ? 'rgba(255, 248, 220, 0.75)' : 'rgba(255, 214, 182, 0.36)');
+        rg.addColorStop(1, 'rgba(255, 180, 134, 0)');
+        c.strokeStyle = rg;
+        c.lineWidth = impact ? 3.5 : 2.2;
         c.beginPath();
-        c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-        c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+        c.moveTo(cx + ca * (rIn + 2), cy + sa * (rIn + 2));
+        c.lineTo(cx + ca * 122, cy + sa * 122);
         c.stroke();
-        if (major) {
-          c.fillStyle = impact ? '#ffffff' : '#ffe2c2';
-          c.beginPath();
-          c.arc(cx + Math.cos(a) * rMid, cy + Math.sin(a) * rMid, impact ? 4.2 : 2.6, 0, Math.PI * 2);
-          c.fill();
-        }
+
+        // Soft glowing orbital motes along the mid-ring
+        const px = cx + ca * rMid, py = cy + sa * rMid;
+        const mg = c.createRadialGradient(px, py, 1, px, py, impact ? 9 : 6);
+        mg.addColorStop(0, impact ? 'rgba(255, 255, 240, 0.92)' : 'rgba(255, 232, 198, 0.65)');
+        mg.addColorStop(1, 'rgba(255, 196, 146, 0)');
+        c.fillStyle = mg;
+        c.beginPath();
+        c.arc(px, py, impact ? 9 : 6, 0, Math.PI * 2);
+        c.fill();
       }
     });
   }
 
-  // Upgraded Orbital Sweep & Prism Refraction beam textures (256×64 pair)
+  // Borderless feathered Orbital Sweep & Prism Refraction beam textures (256×64 pair)
   for (const active of [false, true]) {
     make(active ? 'astro-beam-active' : 'astro-beam-warning', 256, 64, (c) => {
       c.lineCap = 'round';
@@ -411,89 +381,77 @@ export function prepareAstrolabeTextures(scene: Phaser.Scene): void {
       if (active) {
         const g = c.createLinearGradient(0, 0, 0, 64);
         g.addColorStop(0, 'rgba(255, 104, 77, 0)');
-        g.addColorStop(0.16, 'rgba(255, 108, 78, 0.56)');
-        g.addColorStop(0.36, 'rgba(255, 204, 128, 0.86)');
+        g.addColorStop(0.22, 'rgba(255, 118, 84, 0.45)');
+        g.addColorStop(0.4, 'rgba(255, 214, 138, 0.85)');
         g.addColorStop(0.5, 'rgba(255, 252, 236, 1)');
-        g.addColorStop(0.64, 'rgba(255, 204, 128, 0.86)');
-        g.addColorStop(0.84, 'rgba(255, 108, 78, 0.56)');
+        g.addColorStop(0.6, 'rgba(255, 214, 138, 0.85)');
+        g.addColorStop(0.78, 'rgba(255, 118, 84, 0.45)');
         g.addColorStop(1, 'rgba(255, 104, 77, 0)');
         c.fillStyle = g;
         c.fillRect(0, 0, 256, 64);
 
-        // Blazing optical laser core
-        c.strokeStyle = '#ffffff';
-        c.lineWidth = 6;
+        // Luminous laser spine
+        c.strokeStyle = 'rgba(255, 255, 245, 0.95)';
+        c.lineWidth = 5;
         c.beginPath();
         c.moveTo(0, 32);
         c.lineTo(256, 32);
         c.stroke();
 
-        // Braided sinusoidal celestial energy helices
+        // Soft braided celestial energy helices (no outer rail borders!)
         for (const [phase, color, lw] of [
-          [0, 'rgba(138, 255, 224, 0.82)', 2.4],
-          [Math.PI, 'rgba(255, 224, 152, 0.88)', 2.4],
+          [0, 'rgba(138, 255, 224, 0.72)', 2.4],
+          [Math.PI, 'rgba(255, 224, 152, 0.78)', 2.4],
         ] as const) {
           c.strokeStyle = color;
           c.lineWidth = lw;
           c.beginPath();
           for (let x = 0; x <= 256; x += 8) {
-            const y = 32 + Math.sin(x * 0.098 + phase) * 14;
+            const y = 32 + Math.sin(x * 0.098 + phase) * 13;
             if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
           }
           c.stroke();
         }
-
-        // Crisp outer containment rails
-        c.strokeStyle = 'rgba(255, 184, 134, 0.85)';
-        c.lineWidth = 2;
-        c.beginPath();
-        c.moveTo(0, 9); c.lineTo(256, 9);
-        c.moveTo(0, 55); c.lineTo(256, 55);
-        c.stroke();
       } else {
+        // Pure soft atmospheric light corridor + translucent forward chevrons (no outer rails!)
         const bg = c.createLinearGradient(0, 0, 0, 64);
         bg.addColorStop(0, 'rgba(255, 114, 92, 0)');
-        bg.addColorStop(0.2, 'rgba(255, 114, 92, 0.22)');
-        bg.addColorStop(0.5, 'rgba(255, 182, 134, 0.34)');
-        bg.addColorStop(0.8, 'rgba(255, 114, 92, 0.22)');
+        bg.addColorStop(0.28, 'rgba(255, 128, 96, 0.18)');
+        bg.addColorStop(0.5, 'rgba(255, 204, 148, 0.42)');
+        bg.addColorStop(0.72, 'rgba(255, 128, 96, 0.18)');
         bg.addColorStop(1, 'rgba(255, 114, 92, 0)');
         c.fillStyle = bg;
         c.fillRect(0, 0, 256, 64);
 
-        c.strokeStyle = 'rgba(255, 168, 134, 0.72)';
-        c.lineWidth = 1.6;
-        c.beginPath();
-        c.moveTo(0, 10); c.lineTo(256, 10);
-        c.moveTo(0, 54); c.lineTo(256, 54);
-        c.stroke();
-
-        c.strokeStyle = '#ffd6b0';
-        c.lineWidth = 2.4;
-        c.setLineDash([12, 8]);
-        c.beginPath();
-        c.moveTo(0, 32);
-        c.lineTo(256, 32);
-        c.stroke();
-        c.setLineDash([]);
-
-        // Forward optical refraction chevrons
-        c.strokeStyle = 'rgba(255, 240, 206, 0.85)';
-        c.lineWidth = 2;
-        for (const cx of [44, 104, 164, 224]) {
+        c.strokeStyle = 'rgba(255, 232, 192, 0.5)';
+        c.lineWidth = 2.6;
+        for (const cx of [48, 108, 168, 220]) {
           c.beginPath();
-          c.moveTo(cx - 8, 19);
+          c.moveTo(cx - 8, 21);
           c.lineTo(cx + 4, 32);
-          c.lineTo(cx - 8, 45);
+          c.lineTo(cx - 8, 43);
           c.stroke();
         }
       }
+
+      // Feather far tip softly to 0 alpha
+      c.save();
+      c.globalCompositeOperation = 'destination-in';
+      const tipMask = c.createLinearGradient(0, 0, 256, 0);
+      tipMask.addColorStop(0, 'rgba(255,255,255,0)');
+      tipMask.addColorStop(0.05, 'rgba(255,255,255,1)');
+      tipMask.addColorStop(0.92, 'rgba(255,255,255,1)');
+      tipMask.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = tipMask;
+      c.fillRect(0, 0, 256, 64);
+      c.restore();
     });
   }
 
-  // Glowing curved sweep direction arrow indicator (64×64)
+  // Borderless glowing curved sweep direction indicator (64×64)
   make('astro-turn-cue', 64, 64, (c) => {
     const glow = c.createRadialGradient(32, 32, 6, 32, 32, 30);
-    glow.addColorStop(0, 'rgba(255, 224, 146, 0.32)');
+    glow.addColorStop(0, 'rgba(255, 224, 146, 0.34)');
     glow.addColorStop(1, 'rgba(255, 224, 146, 0)');
     c.fillStyle = glow;
     c.beginPath();
@@ -501,18 +459,18 @@ export function prepareAstrolabeTextures(scene: Phaser.Scene): void {
     c.fill();
 
     c.lineCap = 'round';
-    c.strokeStyle = 'rgba(255, 178, 96, 0.55)';
-    c.lineWidth = 8;
+    c.strokeStyle = 'rgba(255, 178, 96, 0.45)';
+    c.lineWidth = 9;
     c.beginPath();
     c.arc(32, 32, 20, -Math.PI * 0.72, Math.PI * 0.35);
     c.stroke();
 
     c.strokeStyle = '#fff0be';
-    c.lineWidth = 3.6;
+    c.lineWidth = 3.2;
     c.stroke();
 
     const ax = 32 + Math.cos(Math.PI * 0.35) * 20;
     const ay = 32 + Math.sin(Math.PI * 0.35) * 20;
-    poly(c, [ax + 6, ay - 8, ax - 9, ay + 6, ax + 8, ay + 8], '#fff2c4', '#201f2d', 1.8);
+    poly(c, [ax + 6, ay - 8, ax - 9, ay + 6, ax + 8, ay + 8], '#fff2c4', '#fff2c4', 0);
   });
 }
