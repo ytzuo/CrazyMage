@@ -188,12 +188,12 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     }
     lastCountdown = countdownKey;
   }
-  const skillKey = `${school}/${state.skillEnergy}/${Math.ceil(state.skillRemaining/1000)}/${state.paused}/${selectingSchool}/${state.countdown > 0}/${state.dead}/${state.won}/${state.progression.choice?.id}`;
+  const skillKey = `${school}/${state.skillEnergy}/${Math.ceil(state.skillRemaining/1000)}/${state.paused}/${selectingSchool}/${state.countdown > 0}/${state.waveClearPending}/${state.dead}/${state.won}/${state.progression.choice?.id}`;
   if (skillKey !== lastSkill) {
     const spec = SCHOOL_SKILLS[school], ready = state.skillRemaining === 0;
     const button = element<HTMLButtonElement>('skill');
     button.hidden = selectingSchool;
-    button.disabled = !ready || state.paused || selectingSchool || state.countdown > 0 || state.dead || state.won || !!state.progression.choice;
+    button.disabled = !ready || state.paused || selectingSchool || state.countdown > 0 || state.waveClearPending || state.dead || state.won || !!state.progression.choice;
     button.dataset.schoolTone = school;
     button.classList.toggle('ready', ready);
     button.title = spec.description;
@@ -206,13 +206,13 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     element('skill-fill').style.transform = `scaleX(${state.skillEnergy/100})`;
     lastSkill = skillKey;
   }
-  const ultimateKey = `${school}/${state.progression.build.revision}/${state.ultimateKills}/${state.ultimateKillsRequired}/${state.paused}/${selectingSchool}/${state.countdown > 0}/${state.dead}/${state.won}/${state.progression.choice?.id}`;
+  const ultimateKey = `${school}/${state.progression.build.revision}/${state.ultimateKills}/${state.ultimateKillsRequired}/${state.paused}/${selectingSchool}/${state.countdown > 0}/${state.waveClearPending}/${state.dead}/${state.won}/${state.progression.choice?.id}`;
   if (ultimateKey !== lastUltimate) {
     const spec = state.progression.effective.ultimate;
     const ready = state.ultimateKills === state.ultimateKillsRequired;
     const button = element<HTMLButtonElement>('ultimate');
     button.hidden = selectingSchool;
-    button.disabled = !ready || state.paused || selectingSchool || state.countdown > 0 || state.dead || state.won || !!state.progression.choice;
+    button.disabled = !ready || state.paused || selectingSchool || state.countdown > 0 || state.waveClearPending || state.dead || state.won || !!state.progression.choice;
     button.dataset.schoolTone = school;
     button.classList.toggle('ready', ready);
     const chargeRule = school === 'fire' ? '普通法术和火墙爆炸击杀可充能，火墙直接击杀不回充' : '普通法术击杀可充能，大招击杀不回充';
@@ -260,7 +260,7 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
   ultimateEnergy = state.ultimateEnergy; ultimateCasts = state.ultimateCasts;
   skillCasts = state.skillCasts; skillReadyBefore = skillReadyNow;
   if(selectingSchool) notice.clear();
-  if(!selectingSchool && lastEnemyCount > 0 && state.enemies === 0 && !state.dead && !state.won && !state.progression.choice) notice.show('场上已清空', '下一波即将到来');
+  if(!selectingSchool && lastEnemyCount > 0 && state.enemies === 0 && !state.dead && !state.won && !state.waveClearPending && !state.progression.choice) notice.show('场上已清空', '下一波即将到来');
   lastEnemyCount = state.enemies;
   const waveStatus = document.querySelector('.wave-status')!;
   waveStatus.classList.toggle('cleared', !selectingSchool && state.enemies === 0);

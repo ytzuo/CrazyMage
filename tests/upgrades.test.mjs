@@ -92,6 +92,8 @@ test('fully upgraded offers stop without fourth passive or empty choice panel', 
     if(batch){assert.ok(batch.options.every(id=>canAcquire(store.snapshot.build,definition(id))));store.choose(batch.id,batch.options[0],0);choices++;}
   }
   assert.equal(choices,25);assert.equal(store.snapshot.exhausted,true);
+  assert.equal(store.hasAvailableReward(false),false);
+  assert.equal(store.hasAvailableReward(true),true);
   assert.equal(store.snapshot.choice,null);assert.equal(store.snapshot.pendingRewards,0);
   assert.equal(Object.keys(store.snapshot.build.passives).length,3);
 });

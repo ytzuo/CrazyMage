@@ -10,7 +10,7 @@ import { BOSS_DEFEAT, BossDefeatFinaleCamera } from '../enemies/BossDefeat';
 import { BOSS_ENTRANCE, BossEntranceDirector, type EntranceTarget } from '../enemies/BossEntrance';
 import { RACE_WAVES, type GameMode } from '../modes';
 import Phaser from 'phaser';
-import { ARENA, FIREBALL, PLAYER, START_COUNTDOWN_MS, stepStartCountdown, type Direction, type MovementState } from '../config';
+import { ARENA, FIREBALL, PLAYER, START_COUNTDOWN_MS, stepStartCountdown, stepWaveClearDelay, waveClearDelayMs, type Direction, type MovementState } from '../config';
 import { Player } from '../entities/Player';
 import type { MovementInput } from '../input/MovementInput';
 import { SpellRunner } from '../spells/SpellRunner';
@@ -53,8 +53,10 @@ export class ArenaScene extends Phaser.Scene {
   private entranceBossIds: number[] = [];
   private entranceFocus = { x: ARENA.width / 2, y: ARENA.height / 2, zoomFactor: 1 };
   private defeatCamera = new BossDefeatFinaleCamera();
+  private defeatCameraUsed = false;
   private defeatFocus = { x: ARENA.width / 2, y: ARENA.height / 2, zoomFactor: 1 };
   private pendingWaveClears: { wave: number; bossDefeated: boolean }[] = [];
+  private waveClearDelayMs = 0;
   private enemyPositions: { id: number; x: number; y: number; boss: boolean; elite: boolean }[] = [];
   private enemyPositionPool: { id: number; x: number; y: number; boss: boolean; elite: boolean }[] = [];
 
@@ -90,10 +92,16 @@ export class ArenaScene extends Phaser.Scene {
       onRefillSkill: () => this.skill?.refill(),
     });
     this.enemies = new EnemySystem(this, (wave, bossDefeated) => {
+      const willWin = this.mode === 'race' && this.enemies.waves.cleared === RACE_WAVES;
       if (this.pendingWaveClears.length > 0) {
         this.pendingWaveClears.push({ wave, bossDefeated });
+        if (bossDefeated && this.enemies.bossDefeatActive && this.enemies.lastBossDefeat && !this.defeatCamera.active) {
+          this.attachBossDefeatCamera(this.enemies.lastBossDefeat);
+        }
       } else if (bossDefeated && this.enemies.bossDefeatActive && this.enemies.lastBossDefeat) {
         this.startBossDefeatFinale(wave, bossDefeated, this.enemies.lastBossDefeat);
+      } else if (willWin || this.builds.hasAvailableReward(bossDefeated)) {
+        this.startWaveClearDelay(wave, bossDefeated);
       } else {
         this.completeWaveClear(wave, bossDefeated);
       }
@@ -124,7 +132,9 @@ export class ArenaScene extends Phaser.Scene {
       this.entrance.reset();
       this.entranceBossIds.length = 0;
       this.defeatCamera.reset();
+      this.defeatCameraUsed = false;
       this.pendingWaveClears.length = 0;
+      this.waveClearDelayMs = 0;
       this.spell.reset();
       this.ultimate.reset();
       this.skill.reset();
@@ -150,8 +160,15 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
-  private startBossDefeatFinale(wave: number, bossDefeated: boolean, target: { x: number; y: number }): void {
+  private startWaveClearDelay(wave: number, bossDefeated: boolean): void {
     this.pendingWaveClears.push({ wave, bossDefeated });
+    const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.waveClearDelayMs = waveClearDelayMs(reducedMotion);
+    this.movement.setEnabled(false);
+    this.aimIndicator?.hide();
+  }
+
+  private attachBossDefeatCamera(target: { x: number; y: number }): void {
     const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const baseZoom = this.baseCameraZoom();
     const focusZoom = baseZoom * (reducedMotion ? 1 : BOSS_DEFEAT.finaleZoom);
@@ -160,10 +177,16 @@ export class ArenaScene extends Phaser.Scene {
     const focusCenter = this.clampCameraCenter(target.x, target.y, focusZoom);
     const returnCenter = this.clampCameraCenter(this.player.view.x, this.player.view.y, baseZoom);
     this.defeatCamera.start(startCenter.x, startCenter.y, focusCenter.x, focusCenter.y, returnCenter.x, returnCenter.y, reducedMotion);
+    this.defeatCameraUsed = true;
     this.defeatFocus = { x: startCenter.x, y: startCenter.y, zoomFactor: 1 };
     this.movement.setEnabled(false);
     this.aimIndicator?.hide();
     this.cameras.main.stopFollow();
+  }
+
+  private startBossDefeatFinale(wave: number, bossDefeated: boolean, target: { x: number; y: number }): void {
+    this.pendingWaveClears.push({ wave, bossDefeated });
+    this.attachBossDefeatCamera(target);
   }
 
   private baseCameraZoom(): number {
@@ -224,7 +247,7 @@ export class ArenaScene extends Phaser.Scene {
         this.cameras.main.centerOn(this.entranceFocus.x, this.entranceFocus.y);
         return;
       }
-      if (this.pendingWaveClears.length > 0) {
+      if (this.defeatCameraUsed) {
         this.cameras.main.setZoom(baseZoom * this.defeatFocus.zoomFactor);
         this.cameras.main.centerOn(this.defeatFocus.x, this.defeatFocus.y);
         return;
@@ -335,6 +358,12 @@ export class ArenaScene extends Phaser.Scene {
     if (this.pendingWaveClears.length > 0) {
       this.enemies.effects.update(step);
       this.enemies.defeats.update(step);
+      this.spell.updateVisuals(step);
+      this.skill.updateVisuals(step, true);
+      this.ultimate.updateVisuals(step);
+      if (this.waveClearDelayMs > 0) {
+        this.waveClearDelayMs = stepWaveClearDelay(this.waveClearDelayMs, step);
+      }
       const baseZoom = this.baseCameraZoom();
       const frame = this.defeatCamera.step(step);
       if (frame) {
@@ -344,10 +373,13 @@ export class ArenaScene extends Phaser.Scene {
         this.cameras.main.setZoom(baseZoom * frame.zoomFactor);
         this.cameras.main.centerOn(frame.cameraX, frame.cameraY);
       }
-      if (!this.defeatCamera.active && !this.enemies.bossDefeatActive) {
+      if (this.waveClearDelayMs <= 0 && !this.defeatCamera.active && !this.enemies.bossDefeatActive) {
         const clears = this.pendingWaveClears.splice(0);
-        this.cameras.main.setZoom(baseZoom);
-        this.cameras.main.startFollow(this.player.view, true, 0.12, 0.12);
+        if (this.defeatCameraUsed) {
+          this.defeatCameraUsed = false;
+          this.cameras.main.setZoom(baseZoom);
+          this.cameras.main.startFollow(this.player.view, true, 0.12, 0.12);
+        }
         for (const clear of clears) {
           this.completeWaveClear(clear.wave, clear.bossDefeated);
           if (this.won) break;
@@ -432,7 +464,9 @@ export class ArenaScene extends Phaser.Scene {
     this.entrance.reset();
     this.entranceBossIds.length = 0;
     this.defeatCamera.reset();
+    this.defeatCameraUsed = false;
     this.pendingWaveClears.length = 0;
+    this.waveClearDelayMs = 0;
     this.selectingSchool = true;
     this.countdownMs = 0;
     this.audio.setHomeMusic(true);
@@ -643,6 +677,6 @@ export class ArenaScene extends Phaser.Scene {
       ? createBossHudSnapshot(primaryBoss.id, primaryBoss.spec.kind as BossKind, primaryBoss.health.current, primaryBoss.health.maximum, bossCount)
       : null;
     const interactables = this.interactables ? this.interactables.snapshot() : { crystals: [], altar: null, buff: null, onStarflow: false };
-    this.onState({ mode:this.mode, map:this.mapId, gender:this.gender, interactables, won:this.won, clearedWaves:this.enemies.waves.cleared, countdown, skillEnergy: this.skill.energy, skillRemaining: this.skill.remainingMs, skillCasts: this.skill.casts, ultimateEnergy: this.ultimate.charge.energy, ultimateKills:this.ultimate.charge.kills, ultimateKillsRequired:this.ultimate.charge.requiredKills, ultimateCasts: this.ultimate.casts, ultimateEffects: this.ultimate.effectCount, stats: this.stats.snapshot, selectingSchool: this.selectingSchool, x: this.player.view.x, y: this.player.view.y, moving: this.player.moving && !locked, paused: this.paused, distance: this.player.distance, attacking: !locked && this.movement.readAttack() !== null, casts: this.spell.casts, health: this.player.health.current, maxHealth: this.player.health.maximum, shield: this.player.health.shield, waveRemaining: this.enemies.waves.remaining(this.enemies.waveClock.wave), progression: this.builds.snapshot, dead: this.player.health.dead, enemies: list.length, kills: this.enemies.kills, objects: this.children.list.length, projectiles: this.spell.projectileCount, impacts: this.spell.impactCount+this.enemies.fireFieldCount, boss, enemyPositions: this.enemyPositions, wave: this.enemies.waveClock.wave, nextWaveIn: this.enemies.waveClock.remaining, elapsedTime: this.enemies.waveClock.elapsedTime });
+    this.onState({ mode:this.mode, map:this.mapId, gender:this.gender, interactables, won:this.won, waveClearPending:this.pendingWaveClears.length>0, clearedWaves:this.enemies.waves.cleared, countdown, skillEnergy: this.skill.energy, skillRemaining: this.skill.remainingMs, skillCasts: this.skill.casts, ultimateEnergy: this.ultimate.charge.energy, ultimateKills:this.ultimate.charge.kills, ultimateKillsRequired:this.ultimate.charge.requiredKills, ultimateCasts: this.ultimate.casts, ultimateEffects: this.ultimate.effectCount, stats: this.stats.snapshot, selectingSchool: this.selectingSchool, x: this.player.view.x, y: this.player.view.y, moving: this.player.moving && !locked, paused: this.paused, distance: this.player.distance, attacking: !locked && this.movement.readAttack() !== null, casts: this.spell.casts, health: this.player.health.current, maxHealth: this.player.health.maximum, shield: this.player.health.shield, waveRemaining: this.enemies.waves.remaining(this.enemies.waveClock.wave), progression: this.builds.snapshot, dead: this.player.health.dead, enemies: list.length, kills: this.enemies.kills, objects: this.children.list.length, projectiles: this.spell.projectileCount, impacts: this.spell.impactCount+this.enemies.fireFieldCount, boss, enemyPositions: this.enemyPositions, wave: this.enemies.waveClock.wave, nextWaveIn: this.enemies.waveClock.remaining, elapsedTime: this.enemies.waveClock.elapsedTime });
   }
 }

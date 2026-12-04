@@ -24,6 +24,9 @@ export class BuildStore {
   get effectiveBuild(): EffectiveBuild { return this.effective; }
   get pendingChoice(): ChoiceBatch | null { return this.choice; }
   get rerollCount(): number { return this.rerolls; }
+  hasAvailableReward(bossDefeated = false): boolean {
+    return !this.snapshot.exhausted || (bossDefeated && ULTIMATE_UPGRADES.some(card => canAcquire(this.build, card)));
+  }
   get snapshot(): BuildSnapshot { return { build: this.build, effective: this.effective, history: this.history, choice: this.choice, completedWaves: this.clearedCount, pendingRewards: this.rewards.length, rerolls: this.rerolls, exhausted: !UPGRADES.some(card => canAcquire(this.build, card)) }; }
   reset(school: School = 'fire', mode: GameMode = 'race'): void {
     this.build = initialBuild(++this.runId, school, mode); this.effective = compileBuild(this.build);

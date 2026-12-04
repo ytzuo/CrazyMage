@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Health } from '../src/game/combat/Health.ts';
 import { segmentCircleHit } from '../src/game/combat/collision.ts';
 import { WaveClock } from '../src/game/enemies/WaveClock.ts';
-import { START_COUNTDOWN_MS, stepStartCountdown } from '../src/game/config.ts';
+import { START_COUNTDOWN_MS, WAVE_CLEAR_DELAY, stepStartCountdown, stepWaveClearDelay, waveClearDelayMs } from '../src/game/config.ts';
 
 test('waves arrive at 30 seconds, reset next countdown, and restart at wave one', () => {
   const clock = new WaveClock(30000);
@@ -109,4 +109,21 @@ test('start countdown ticks 3 -> 2 -> 1 -> 0 in bounded active-time steps', () =
   }
   assert.deepEqual(steps, [2, 1, 0]);
   assert.equal(remaining, 0);
+});
+
+test('wave clear settle delay respects reduced-motion and advances in bounded active-time steps', () => {
+  assert.equal(waveClearDelayMs(false), WAVE_CLEAR_DELAY.durationMs);
+  assert.equal(waveClearDelayMs(true), WAVE_CLEAR_DELAY.reducedMotionMs);
+  assert.ok(WAVE_CLEAR_DELAY.durationMs > WAVE_CLEAR_DELAY.reducedMotionMs);
+  let remaining = waveClearDelayMs(false);
+  remaining = stepWaveClearDelay(remaining, 500);
+  assert.equal(remaining, WAVE_CLEAR_DELAY.durationMs - 50);
+  assert.equal(stepWaveClearDelay(remaining, -20), remaining);
+  let ticks = 1;
+  while (remaining > 0) {
+    remaining = stepWaveClearDelay(remaining, 50);
+    ticks++;
+  }
+  assert.equal(remaining, 0);
+  assert.equal(ticks, Math.ceil(WAVE_CLEAR_DELAY.durationMs / 50));
 });

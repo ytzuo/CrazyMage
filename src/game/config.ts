@@ -12,7 +12,18 @@ export const ICE = { cooldown: 1000 } as const;
 export const LIGHTNING = { cooldown: 900 } as const;
 export const ENEMY = { waveInterval: 30000, bossWaveInterval: 45000, clearDelay: 3000, spawnWarning: 500, initialCapacity: 48, capacityStep: 2, maxCount: 72 } as const;
 export const START_COUNTDOWN_MS = 3000;
+export const WAVE_CLEAR_DELAY = { durationMs: 600, reducedMotionMs: 180 } as const;
 export interface Direction { x: number; y: number }
+
+export function waveClearDelayMs(reducedMotion = false): number {
+  return reducedMotion ? WAVE_CLEAR_DELAY.reducedMotionMs : WAVE_CLEAR_DELAY.durationMs;
+}
+
+export function stepWaveClearDelay(remainingMs: number, deltaMs: number): number {
+  const safeRemaining = Math.max(0, remainingMs);
+  const step = Math.min(Math.max(0, deltaMs), 50);
+  return Math.max(0, safeRemaining - step);
+}
 
 export function stepStartCountdown(remainingMs: number, deltaMs: number): { remainingMs: number; beforeSeconds: number; afterSeconds: number; changed: boolean } {
   const safeRemaining = Math.max(0, remainingMs);
@@ -29,6 +40,7 @@ export interface MovementState {
   gender: CharacterGender;
   interactables: ArenaInteractablesSnapshot;
   won: boolean;
+  waveClearPending: boolean;
   clearedWaves: number;
   selectingSchool: boolean;
   countdown: number;

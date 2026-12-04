@@ -142,6 +142,9 @@ export class FireballSpell {
         projectile.view.destroy(); this.projectiles.splice(i, 1);
       }
     }
+    this.updateVisuals(delta);
+  }
+  updateVisuals(delta: number): void {
     for (let i = this.impacts.length - 1; i >= 0; i--) {
       const impact = this.impacts[i]; impact.age += delta;
       const progress = impact.age / 240;

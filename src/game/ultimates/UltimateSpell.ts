@@ -165,6 +165,9 @@ export class UltimateSpell {
       if(seq.spec.school==='fire')this.fireDamage(seq);
       if((seq.spec.school==='fire'?seq.elapsed>=seq.spec.pulses*seq.spec.interval:seq.next>=seq.spec.pulses) || !seq.enemies.enemies.length)this.sequence=null;
     }
+    this.updateVisuals(delta);
+  }
+  updateVisuals(delta:number):void {
     for(let i=this.visuals.length-1;i>=0;i--){
       const v=this.visuals[i];v.age+=delta;
       if(v.age>=v.life){v.view.destroy();this.visuals.splice(i,1);continue;}

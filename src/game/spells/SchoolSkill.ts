@@ -100,8 +100,13 @@ export class SchoolSkill {
         }
       }
     }
+    this.updateVisuals(delta);
+  }
+  updateVisuals(delta:number,skipRelease=false):void {
     for(let i=this.visuals.length-1;i>=0;i--){
-      const v=this.visuals[i];v.age+=delta;
+      const v=this.visuals[i];
+      if(skipRelease&&v.view===this.release?.view)continue;
+      v.age+=delta;
       if(v.age>=v.life){v.view.destroy();this.visuals.splice(i,1);continue;}
       const t=v.age/v.life;
       if(v.view!==this.release?.view)v.view.setAlpha(1-t);
