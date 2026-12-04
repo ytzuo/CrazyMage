@@ -249,89 +249,188 @@ export function prepareWeaverTextures(scene: Phaser.Scene): void {
     });
   }
 
-  // Enhanced rift sigil, cut line, and boomerang orb
-  make('weaver-sigil', 64, 64, (c) => {
-    const g = c.createRadialGradient(32, 32, 3, 32, 32, 30);
-    g.addColorStop(0, '#e5b8ff44');
-    g.addColorStop(1, '#b366ff00');
+  // Upgraded rift sigil (96×96), dimensional cut line (256×64), and 2× supersampled boomerang orb (96×96)
+  make('weaver-sigil', 96, 96, (c) => {
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    const g = c.createRadialGradient(48, 48, 4, 48, 48, 44);
+    g.addColorStop(0, 'rgba(255, 240, 255, 0.85)');
+    g.addColorStop(0.32, 'rgba(214, 146, 255, 0.45)');
+    g.addColorStop(0.7, 'rgba(154, 86, 255, 0.16)');
+    g.addColorStop(1, 'rgba(140, 72, 255, 0)');
     c.fillStyle = g;
-    c.fillRect(0, 0, 64, 64);
-    c.strokeStyle = '#dfbaff';
-    c.lineWidth = 2;
     c.beginPath();
-    c.arc(32, 32, 23, 0, Math.PI * 2);
-    c.stroke();
-    c.strokeStyle = '#c194f088';
-    c.lineWidth = 1.2;
+    c.arc(48, 48, 44, 0, Math.PI * 2);
+    c.fill();
+
+    c.strokeStyle = '#ebd4ff';
+    c.lineWidth = 2.4;
     c.beginPath();
-    c.arc(32, 32, 16, 0, Math.PI * 2);
+    c.arc(48, 48, 34, 0, Math.PI * 2);
     c.stroke();
-    c.translate(32, 32);
+
+    c.strokeStyle = 'rgba(218, 168, 255, 0.72)';
+    c.lineWidth = 1.6;
+    c.setLineDash([7, 6]);
+    c.beginPath();
+    c.arc(48, 48, 24, 0, Math.PI * 2);
+    c.stroke();
+    c.setLineDash([]);
+
+    c.save();
+    c.translate(48, 48);
     for (let i = 0; i < 4; i++) {
       c.rotate(Math.PI / 2);
-      shard(c, [0, -29, 5, -19, 0, -11, -5, -19], '#d6abff66', '#f2dcff', 1.6);
+      shard(c, [0, -43, 6.5, -27, 0, -14, -6.5, -27], 'rgba(226, 178, 255, 0.78)', '#fff2ff', 1.8);
     }
+    for (let i = 0; i < 4; i++) {
+      c.rotate(Math.PI / 2);
+      const a = Math.PI / 4;
+      c.strokeStyle = '#ffd4ff';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * 14, Math.sin(a) * 14);
+      c.lineTo(Math.cos(a) * 32, Math.sin(a) * 32);
+      c.stroke();
+    }
+    c.fillStyle = '#ffffff';
+    c.beginPath();
+    c.arc(0, 0, 5.5, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
   });
 
   for (const active of [false, true]) {
-    make(active ? 'weaver-line-active' : 'weaver-line-warning', 256, 48, (c) => {
+    make(active ? 'weaver-line-active' : 'weaver-line-warning', 256, 64, (c) => {
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
       if (active) {
-        const g = c.createLinearGradient(0, 0, 0, 48);
-        g.addColorStop(0, '#a65cff00');
-        g.addColorStop(0.2, '#b96eff99');
-        g.addColorStop(0.5, '#fff5ffff');
-        g.addColorStop(0.8, '#b96eff99');
-        g.addColorStop(1, '#a65cff00');
+        const g = c.createLinearGradient(0, 0, 0, 64);
+        g.addColorStop(0, 'rgba(166, 92, 255, 0)');
+        g.addColorStop(0.18, 'rgba(186, 102, 255, 0.56)');
+        g.addColorStop(0.38, 'rgba(240, 178, 255, 0.88)');
+        g.addColorStop(0.5, 'rgba(255, 250, 255, 1)');
+        g.addColorStop(0.62, 'rgba(240, 178, 255, 0.88)');
+        g.addColorStop(0.82, 'rgba(186, 102, 255, 0.56)');
+        g.addColorStop(1, 'rgba(166, 92, 255, 0)');
         c.fillStyle = g;
-        c.fillRect(0, 0, 256, 48);
-        c.strokeStyle = '#fff2ff';
-        c.lineWidth = 4;
+        c.fillRect(0, 0, 256, 64);
+
+        // Searing incandescent core seam
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 5;
         c.beginPath();
-        c.moveTo(0, 24);
-        c.lineTo(256, 24);
+        c.moveTo(0, 32);
+        c.lineTo(256, 32);
         c.stroke();
-        c.strokeStyle = '#dfb5ffaa';
-        c.lineWidth = 1.5;
+
+        // Twin crackling void-lightning arcs weaving along the dimensional cut
+        c.strokeStyle = 'rgba(255, 178, 252, 0.88)';
+        c.lineWidth = 2.4;
         c.beginPath();
-        c.moveTo(0, 5);
-        c.lineTo(256, 5);
-        c.moveTo(0, 43);
-        c.lineTo(256, 43);
+        for (let x = 0; x <= 256; x += 16) {
+          const y = 32 + Math.sin(x * 0.14) * 14 + ((x / 16) % 2 ? -4 : 4);
+          if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        }
         c.stroke();
-        for (let x = 0; x < 256; x += 24) {
+
+        c.strokeStyle = 'rgba(218, 172, 255, 0.72)';
+        c.lineWidth = 1.8;
+        c.beginPath();
+        for (let x = 0; x <= 256; x += 20) {
+          const y = 32 - Math.sin(x * 0.12 + 1.2) * 16;
+          if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.stroke();
+
+        // Crisp outer tear borders & diagonal void shears
+        c.strokeStyle = 'rgba(235, 194, 255, 0.8)';
+        c.lineWidth = 1.8;
+        c.beginPath();
+        c.moveTo(0, 7); c.lineTo(256, 7);
+        c.moveTo(0, 57); c.lineTo(256, 57);
+        c.stroke();
+
+        c.strokeStyle = 'rgba(255, 232, 255, 0.65)';
+        c.lineWidth = 1.6;
+        for (let x = 8; x < 252; x += 28) {
           c.beginPath();
-          c.moveTo(x, 12);
-          c.lineTo(x + 14, 36);
+          c.moveTo(x, 15);
+          c.lineTo(x + 14, 49);
           c.stroke();
         }
       } else {
-        c.fillStyle = '#ba85ff1c';
-        c.fillRect(0, 10, 256, 28);
-        c.strokeStyle = '#d7b5ff';
-        c.lineWidth = 2;
-        c.setLineDash([9, 7]);
+        const bg = c.createLinearGradient(0, 0, 0, 64);
+        bg.addColorStop(0, 'rgba(186, 133, 255, 0)');
+        bg.addColorStop(0.22, 'rgba(186, 133, 255, 0.22)');
+        bg.addColorStop(0.5, 'rgba(222, 176, 255, 0.34)');
+        bg.addColorStop(0.78, 'rgba(186, 133, 255, 0.22)');
+        bg.addColorStop(1, 'rgba(186, 133, 255, 0)');
+        c.fillStyle = bg;
+        c.fillRect(0, 0, 256, 64);
+
+        c.strokeStyle = 'rgba(218, 180, 255, 0.65)';
+        c.lineWidth = 1.6;
         c.beginPath();
-        c.moveTo(0, 24);
-        c.lineTo(256, 24);
+        c.moveTo(0, 11); c.lineTo(256, 11);
+        c.moveTo(0, 53); c.lineTo(256, 53);
+        c.stroke();
+
+        c.strokeStyle = '#ebd4ff';
+        c.lineWidth = 2.4;
+        c.setLineDash([12, 8]);
+        c.beginPath();
+        c.moveTo(0, 32);
+        c.lineTo(256, 32);
         c.stroke();
         c.setLineDash([]);
+
+        // Diamond rift anchor pips along the warning thread
+        c.fillStyle = '#fff0ff';
+        for (let x = 24; x < 248; x += 48) {
+          c.beginPath();
+          c.moveTo(x, 26); c.lineTo(x + 6, 32); c.lineTo(x, 38); c.lineTo(x - 6, 32);
+          c.closePath();
+          c.fill();
+        }
       }
     });
   }
 
-  make('weaver-orb', 48, 48, (c) => {
-    const glow = c.createRadialGradient(24, 24, 2, 24, 24, 23);
+  make('weaver-orb', 96, 96, (c) => {
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    const glow = c.createRadialGradient(48, 48, 4, 48, 48, 46);
     glow.addColorStop(0, '#ffffff');
-    glow.addColorStop(0.32, '#e2b5ffee');
-    glow.addColorStop(0.65, '#a864f788');
-    glow.addColorStop(1, '#8c42ff00');
+    glow.addColorStop(0.28, 'rgba(244, 198, 255, 0.95)');
+    glow.addColorStop(0.58, 'rgba(176, 102, 255, 0.68)');
+    glow.addColorStop(0.84, 'rgba(136, 62, 240, 0.22)');
+    glow.addColorStop(1, 'rgba(136, 62, 240, 0)');
     c.fillStyle = glow;
-    c.fillRect(0, 0, 48, 48);
-    c.strokeStyle = '#fae8ff';
-    c.lineWidth = 2;
     c.beginPath();
-    c.arc(24, 24, 11, 0, Math.PI * 2);
-    c.stroke();
-    shard(c, [24, 15, 31, 24, 24, 33, 17, 24], '#fff2ff', '#9c66de', 1.2);
+    c.arc(48, 48, 46, 0, Math.PI * 2);
+    c.fill();
+
+    // Twin spinning orbital crescent blades around the core
+    for (const base of [0, Math.PI]) {
+      c.save();
+      c.translate(48, 48);
+      c.rotate(base);
+      c.strokeStyle = 'rgba(255, 224, 255, 0.9)';
+      c.lineWidth = 4.2;
+      c.beginPath();
+      c.arc(0, 0, 32, -0.35, 1.65);
+      c.stroke();
+      c.strokeStyle = 'rgba(202, 134, 255, 0.55)';
+      c.lineWidth = 8;
+      c.beginPath();
+      c.arc(0, 0, 32, -0.2, 1.45);
+      c.stroke();
+      c.restore();
+    }
+
+    // Faceted star-crystal core
+    shard(c, [48, 18, 62, 42, 76, 48, 62, 54, 48, 78, 34, 54, 20, 48, 34, 42], '#cfa0ff', '#fff2ff', 2);
+    shard(c, [48, 26, 58, 48, 48, 70, 38, 48], '#ffffff', '#e6b8ff', 1.2);
   });
 }

@@ -1,17 +1,18 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { ARENA, PLAYER } from '../config';
 import { segmentCircleHit } from '../combat/collision';
+import type { CombatEffects } from '../effects/CombatEffects';
 import type { Player } from '../entities/Player';
 import type { Enemy } from './EnemySystem';
 import { WeaverRig } from './WeaverRig';
 import { WEAVER, weaverDestination, weaverMove, weaverRay, type WeaverMove } from './WeaverRules';
 interface Line {
   x:number;y:number;endX:number;endY:number;wait:number;life:number;hitWait:number;active:boolean;
-  view:Phaser.GameObjects.Image;ends:Phaser.GameObjects.Image[];
+  view:Phaser.GameObjects.Image;ends:Phaser.GameObjects.Image[];baseScaleY:number;
 }
 interface Orb {
   x:number;y:number;endX:number;endY:number;time:number;stage:'out'|'pause'|'return';hit:boolean;
-  view:Phaser.GameObjects.Image;path:Phaser.GameObjects.Image;
+  view:Phaser.GameObjects.Image;path:Phaser.GameObjects.Image;baseScale:number;
 }
 interface Fight {
   enemy:Enemy;rig:WeaverRig;phase:'idle'|'teleport'|'landing'|'lines'|'orb-warning'|'orbs';
@@ -25,7 +26,7 @@ interface Fight {
  */
 export class WeaverCombat {
   private fights=new Map<number,Fight>();private reserved=0;
-  constructor(private scene:Phaser.Scene) {}
+  constructor(private scene:Phaser.Scene, private effects?:CombatEffects) {}
   get rigCount():number {return this.fights.size;}
   get activeCount():number {return this.reserved;}
   get lineCount():number {let n=0;for(const f of this.fights.values())n+=f.lines.length;return n;}
@@ -50,27 +51,37 @@ export class WeaverCombat {
     const oldX=enemy.view.x;
     this.updateLines(f,delta,player);
     if(f.phase==='teleport') {
-      f.timer=Math.max(0,f.timer-delta);enemy.windup=f.timer;f.marker?.setAlpha(.3+.4*(1-f.timer/f.total));
+      f.timer=Math.max(0,f.timer-delta);enemy.windup=f.timer;
+      const prog=1-f.timer/f.total;
+      f.marker?.setAlpha(.28+.48*prog+Math.sin(f.timer*0.025)*0.08);
       if(f.timer===0) {
         f.marker?.destroy();f.marker=null;
+        const fromX=enemy.view.x, fromY=enemy.view.y;
+        this.effects?.bossRiftBlink(fromX,fromY,false,f.enraged);
         if(f.enraged) {
-          f.ghost=this.scene.add.image(enemy.view.x,enemy.view.y-15,'enemy-weaver-enraged-detail').setScale(enemy.spec.radius/40).setAlpha(.35).setTint(0xc4a2ff).setDepth(8);
-          const angle=Math.atan2(player.view.y-enemy.view.y,player.view.x-enemy.view.x);
+          f.ghost=this.scene.add.image(fromX,fromY-15,'enemy-weaver-enraged-detail').setScale(enemy.spec.radius/40).setAlpha(.42).setTint(0xd8a8ff).setBlendMode(Phaser.BlendModes.ADD).setDepth(8);
+          const angle=Math.atan2(player.view.y-fromY,player.view.x-fromX);
           this.line(f,player.view.x,player.view.y,angle+Math.PI/2);
         }
         enemy.view.setPosition(f.destination.x,f.destination.y);enemy.knockback.x=enemy.knockback.y=0;
+        this.effects?.bossRiftBlink(f.destination.x,f.destination.y,true,f.enraged);
         f.phase='landing';f.timer=f.enraged?WEAVER.enragedLanding:WEAVER.landing;
       }
     } else if(f.phase==='landing') {
       f.timer=Math.max(0,f.timer-delta);
+      f.ghost?.setAlpha(.28+.18*Math.sin(f.timer*0.02));
       if(f.timer===0&&!f.lines.length)this.recover(f);
     } else if(f.phase==='lines') {
       if(!f.lines.length)this.recover(f);
     } else if(f.phase==='orb-warning') {
       f.timer=Math.max(0,f.timer-delta);enemy.windup=f.timer;
-      for(const orb of f.orbs)orb.path.setAlpha(.25+.35*(1-f.timer/f.total));
+      for(const orb of f.orbs)orb.path.setAlpha(.25+.38*(1-f.timer/f.total));
       // Travel begins on the next update, so a long frame cannot consume the warning and outbound leg.
-      if(f.timer===0){f.phase='orbs';for(const o of f.orbs)o.view.setVisible(true);}
+      if(f.timer===0){
+        f.phase='orbs';
+        this.effects?.bossOrbPulse(enemy.view.x,enemy.view.y,false);
+        for(const o of f.orbs)o.view.setVisible(true).setBlendMode(Phaser.BlendModes.ADD);
+      }
     } else if(f.phase==='orbs') {
       this.updateOrbs(f,delta,player);if(!f.orbs.length)this.recover(f);
     } else {
@@ -103,8 +114,8 @@ export class WeaverCombat {
       for(const offset of [-.4,0,.4]) {
         const end=weaverRay(e.view.x,e.view.y,f.angle+offset,WEAVER.orbDistance,ARENA.inset+WEAVER.orbRadius);
         const path=this.scene.add.image((e.view.x+end.x)/2,(e.view.y+end.y)/2,'weaver-line-warning').setRotation(f.angle+offset).setDisplaySize(end.length,18).setDepth(7).setAlpha(.25);
-        const view=this.scene.add.image(e.view.x,e.view.y,'weaver-orb').setDisplaySize(WEAVER.orbRadius*2,WEAVER.orbRadius*2).setDepth(10).setVisible(false);
-        f.orbs.push({x:e.view.x,y:e.view.y,endX:end.x,endY:end.y,time:0,stage:'out',hit:false,view,path});
+        const view=this.scene.add.image(e.view.x,e.view.y,'weaver-orb').setDisplaySize(WEAVER.orbRadius*2.4,WEAVER.orbRadius*2.4).setDepth(10).setVisible(false);
+        f.orbs.push({x:e.view.x,y:e.view.y,endX:end.x,endY:end.y,time:0,stage:'out',hit:false,view,path,baseScale:view.scaleX});
       }
     }
   }
@@ -115,18 +126,30 @@ export class WeaverCombat {
     const start=weaverRay(x,y,angle+Math.PI,WEAVER.lineLength/2,margin),end=weaverRay(x,y,angle,WEAVER.lineLength/2,margin);
     const length=Math.hypot(end.x-start.x,end.y-start.y);
     const view=this.scene.add.image((start.x+end.x)/2,(start.y+end.y)/2,'weaver-line-warning').setRotation(angle).setDisplaySize(length,WEAVER.lineRadius*2).setDepth(7).setAlpha(.6);
-    const ends=[start,end].map(p=>this.scene.add.image(p.x,p.y,'weaver-sigil').setDisplaySize(46,46).setDepth(7).setAlpha(.7));
-    f.lines.push({x:start.x,y:start.y,endX:end.x,endY:end.y,wait:WEAVER.lineWarning,life:WEAVER.lineLife,hitWait:0,active:false,view,ends});
+    const ends=[start,end].map(p=>this.scene.add.image(p.x,p.y,'weaver-sigil').setDisplaySize(54,54).setDepth(8).setAlpha(.75));
+    f.lines.push({x:start.x,y:start.y,endX:end.x,endY:end.y,wait:WEAVER.lineWarning,life:WEAVER.lineLife,hitWait:0,active:false,view,ends,baseScaleY:view.scaleY});
   }
   private updateLines(f:Fight,delta:number,player:Player):void {
     for(let i=f.lines.length-1;i>=0;i--) {
       const l=f.lines[i];
+      for(let j=0;j<l.ends.length;j++) l.ends[j].rotation += delta*(j===0?0.0028:-0.0028);
       if(!l.active) {
         l.wait=Math.max(0,l.wait-delta);l.view.setAlpha(.45+.45*(1-l.wait/WEAVER.lineWarning));
-        if(l.wait===0){l.active=true;l.view.setTexture('weaver-line-active').setAlpha(1);}
+        if(l.wait===0){
+          l.active=true;
+          l.view.setTexture('weaver-line-active').setBlendMode(Phaser.BlendModes.ADD).setAlpha(1);
+          for(const end of l.ends) end.setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(68,68).setAlpha(1);
+          this.effects?.bossRiftCut(l.x,l.y,l.endX,l.endY,f.enraged);
+        }
         else continue;
         // Active lifespan is not consumed by the frame that resolves its warning.
-      } else l.life=Math.max(0,l.life-delta);
+      } else {
+        l.life=Math.max(0,l.life-delta);
+        const fade=Math.min(1,l.life/220);
+        const pulse=0.88+0.12*Math.sin(l.life*0.032);
+        l.view.setAlpha(fade*pulse).setScale(l.view.scaleX,l.baseScaleY*(0.92+0.18*Math.sin(l.life*0.028)));
+        for(const end of l.ends) end.setAlpha(fade);
+      }
       if(l.life===0){l.view.destroy();for(const end of l.ends)end.destroy();f.lines.splice(i,1);continue;}
       l.hitWait=Math.max(0,l.hitWait-delta);
       if(l.hitWait===0&&segmentCircleHit(l.x,l.y,l.endX,l.endY,player.view.x,player.view.y,WEAVER.lineRadius+PLAYER.radius)!==null) {
@@ -139,9 +162,15 @@ export class WeaverCombat {
   private updateOrbs(f:Fight,delta:number,player:Player):void {
     for(let i=f.orbs.length-1;i>=0;i--) {
       const o=f.orbs[i];
+      o.view.rotation += delta*(o.stage==='pause'?0.015:0.009);
       if(o.stage==='pause') {
-        o.time=Math.min(WEAVER.orbPause,o.time+delta);o.view.setAlpha(.7+.3*Math.sin(o.time/90)**2);
-        if(o.time===WEAVER.orbPause){o.stage='return';o.time=0;o.hit=false;o.path.setTint(0xffcee9);o.view.setAlpha(1);}continue;
+        o.time=Math.min(WEAVER.orbPause,o.time+delta);
+        const pulse=Math.sin(o.time/90)**2;
+        o.view.setAlpha(.75+.25*pulse).setScale(o.baseScale*(1+0.22*pulse));
+        if(o.time===WEAVER.orbPause){
+          o.stage='return';o.time=0;o.hit=false;o.path.setTint(0xffaee8).setAlpha(0.75);o.view.setAlpha(1).setScale(o.baseScale*1.12);
+          this.effects?.bossOrbPulse(o.view.x,o.view.y,true);
+        }continue;
       }
       const oldX=o.view.x,oldY=o.view.y;o.time=Math.min(WEAVER.orbTravel,o.time+delta);
       const progress=o.time/WEAVER.orbTravel,ratio=o.stage==='out'?progress:1-progress;

@@ -6,15 +6,16 @@ import { prepareEnemyAttackTextures } from '../art/EnemyAttackTextures';
 import { prepareGuardianTextures } from '../art/GuardianTextures';
 import { ARENA, PLAYER } from '../config';
 import { segmentCircleHit } from '../combat/collision';
+import type { CombatEffects } from '../effects/CombatEffects';
 import type { Player } from '../entities/Player';
 import type { Enemy } from './EnemySystem';
 import { GuardianRig, type GuardianPose } from './GuardianRig';
 import { GUARDIAN, guardianContains, guardianEndpoint, guardianMove, type GuardianMove, type GuardianShape } from './GuardianRules';
-interface Zone extends GuardianShape {view:Phaser.GameObjects.Image;wait:number;total:number;resolved:boolean;stage:number}
+interface Zone extends GuardianShape {view:Phaser.GameObjects.Image;wait:number;total:number;resolved:boolean;stage:number;baseScaleX:number;baseScaleY:number}
 interface Fight {
   enemy:Enemy;rig:GuardianRig;zones:Zone[];move:GuardianMove|null;last:GuardianMove|null;
   stage:number;enraged:boolean;phase:'idle'|'attack'|'dash'|'recover';exposure:number;
-  angle:number;originX:number;originY:number;endX:number;endY:number;dashTime:number;dashHit:boolean;
+  angle:number;originX:number;originY:number;endX:number;endY:number;dashTime:number;dashHit:boolean;dashTrailWait:number;
   reservation:number;pose:GuardianPose;
 }
 /** Six attacks can reserve four zones each. Rest starts after the final impact. */
@@ -24,7 +25,7 @@ export class BossCombat {
   private fights=new Map<number,Fight>();
   private reserved=0;
   static readonly maximumZones=24;
-  constructor(private scene:Phaser.Scene) {prepareEnemyAttackTextures(scene);prepareGuardianTextures(scene);prepareAstrolabeTextures(scene);this.weavers=new WeaverCombat(scene);this.astrolabes=new AstrolabeCombat(scene);}
+  constructor(private scene:Phaser.Scene, private effects?:CombatEffects) {prepareEnemyAttackTextures(scene);prepareGuardianTextures(scene);prepareAstrolabeTextures(scene);this.weavers=new WeaverCombat(scene,effects);this.astrolabes=new AstrolabeCombat(scene,effects);}
   get zoneCount():number {let count=0;for(const fight of this.fights.values())count+=fight.zones.length;return count;}
   get rigCount():number {return this.fights.size+this.weavers.rigCount+this.astrolabes.rigCount;}
   get reservedCount():number {return this.reserved;}
@@ -33,7 +34,7 @@ export class BossCombat {
     if(enemy.spec.kind==='astrolabe'){this.astrolabes.attach(enemy);return;}
     if(this.fights.has(enemy.id))return;
     const fight:Fight={enemy,rig:new GuardianRig(this.scene,enemy),zones:[],move:null,last:null,stage:0,enraged:false,phase:'idle',exposure:0,
-      angle:0,originX:0,originY:0,endX:0,endY:0,dashTime:0,dashHit:false,reservation:0,
+      angle:0,originX:0,originY:0,endX:0,endY:0,dashTime:0,dashHit:false,dashTrailWait:0,reservation:0,
       pose:{move:null,charge:0,dashing:false,exposed:false,enraged:false,secondSweep:false}};
     this.fights.set(enemy.id,fight);enemy.cooldown=GUARDIAN.initialRest;this.pose(enemy);
   }
@@ -62,6 +63,8 @@ export class BossCombat {
         f.dashHit=true;player.hurt(enemy.spec.damage,x,y);
       }
       enemy.view.setPosition(nx,ny);f.dashTime=Math.max(0,f.dashTime-step);
+      f.dashTrailWait-=step;
+      if(f.dashTrailWait<=0){f.dashTrailWait=65;this.effects?.bossDashTrail(nx,ny,f.angle,f.enraged);}
       f.rig.advance(delta,0,0);
       if(f.dashTime===0) {
         this.clearZones(f);
@@ -76,16 +79,25 @@ export class BossCombat {
       for(let i=f.zones.length-1;i>=0;i--) {
         const zone=f.zones[i];zone.wait-=delta;
         if(zone.resolved) {
-          zone.view.setAlpha(Math.max(0,1+zone.wait/GUARDIAN.feedback));
+          const fade=Math.max(0,1+zone.wait/GUARDIAN.feedback);
+          const expand=1+(1-fade)*0.14;
+          zone.view.setAlpha(fade).setScale(zone.baseScaleX*expand,zone.baseScaleY*expand);
           if(zone.wait<=-GUARDIAN.feedback){zone.view.destroy();f.zones.splice(i,1);}continue;
         }
-        zone.view.setAlpha(.45+.4*(1-zone.wait/zone.total));
+        const progress=1-zone.wait/zone.total;
+        const pulse=progress>0.65?Math.sin(zone.wait*0.032)*0.1:0;
+        zone.view.setAlpha(Math.min(0.95,.45+.4*progress+pulse));
         if(zone.wait>0)continue;
         if(f.move==='charge'&&f.stage===0) {
-          zone.wait=0;f.phase='dash';f.dashTime=GUARDIAN.chargeDuration;zone.view.setAlpha(.25);break;
+          zone.wait=0;f.phase='dash';f.dashTime=GUARDIAN.chargeDuration;f.dashTrailWait=0;zone.view.setAlpha(.25);
+          this.effects?.bossDashTrail(enemy.view.x,enemy.view.y,f.angle,f.enraged);
+          break;
         }
         if(guardianContains(zone,player.view.x,player.view.y))player.hurt(enemy.spec.damage,zone.x,zone.y);
-        zone.view.setTexture(zone.shape==='sector'?'guardian-sweep-impact':zone.shape==='lane'?'guardian-lane-impact':'enemy-impact-detail').setAlpha(1);
+        zone.view.setTexture(zone.shape==='sector'?'guardian-sweep-impact':zone.shape==='lane'?'guardian-lane-impact':'enemy-impact-detail').setBlendMode(Phaser.BlendModes.ADD).setAlpha(1);
+        if(zone.shape==='sector') this.effects?.bossSweep(zone.x,zone.y,zone.angle,zone.radius,f.enraged);
+        else if(zone.shape==='lane') this.effects?.bossCrack(zone.x,zone.y,zone.angle,zone.length,f.enraged);
+        else this.effects?.bossSlam(zone.x,zone.y,zone.radius,f.enraged?0xff7042:0xffb35c,f.move==='stomp'||f.move==='charge');
         zone.wait=0;zone.resolved=true;enemy.attackTime=230;resolved=true;
       }
       f.rig.advance(delta,0,0);
@@ -140,7 +152,7 @@ export class BossCombat {
     const view=this.scene.add.image(shape.x,shape.y,key).setDepth(7).setAlpha(.45);
     if(shape.shape==='lane')view.setPosition(shape.x+Math.cos(shape.angle)*shape.length/2,shape.y+Math.sin(shape.angle)*shape.length/2).setRotation(shape.angle).setDisplaySize(shape.length+shape.radius*2,shape.radius*2);
     else view.setDisplaySize(shape.radius*2,shape.radius*2).setRotation(shape.shape==='sector'?shape.angle:0);
-    f.zones.push({...shape,view,wait,total:wait,resolved:false,stage});
+    f.zones.push({...shape,view,wait,total:wait,resolved:false,stage,baseScaleX:view.scaleX,baseScaleY:view.scaleY});
   }
   private circle(f:Fight,x:number,y:number,radius:number,wait:number,stage:number):void {this.addZone(f,{shape:'circle',x,y,radius,angle:0,length:0},wait,stage);}
   private sector(f:Fight,angle:number,wait:number,stage:number):void {this.addZone(f,{shape:'sector',x:f.originX,y:f.originY,radius:GUARDIAN.sweepRadius,angle,length:0},wait,stage);}
@@ -153,7 +165,7 @@ export class BossCombat {
     f.enemy.cooldown=GUARDIAN.rest;if(!f.zones.length)this.release(f);
   }
   private recycleFeedback(f:Fight,delta:number):void {
-    for(let i=f.zones.length-1;i>=0;i--){const z=f.zones[i];if(!z.resolved)continue;z.wait-=delta;z.view.setAlpha(Math.max(0,1+z.wait/GUARDIAN.feedback));if(z.wait<=-GUARDIAN.feedback){z.view.destroy();f.zones.splice(i,1);}}
+    for(let i=f.zones.length-1;i>=0;i--){const z=f.zones[i];if(!z.resolved)continue;z.wait-=delta;const fade=Math.max(0,1+z.wait/GUARDIAN.feedback);const expand=1+(1-fade)*0.14;z.view.setAlpha(fade).setScale(z.baseScaleX*expand,z.baseScaleY*expand);if(z.wait<=-GUARDIAN.feedback){z.view.destroy();f.zones.splice(i,1);}}
   }
   pose(enemy:Enemy):void {
     if(enemy.spec.kind==='weaver'){this.weavers.pose(enemy);return;}

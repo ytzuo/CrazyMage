@@ -224,6 +224,95 @@ export class CombatEffects {
     this.add(x,y,color,radius*2.2,480,0,0,1.45,true);
     this.add(x,y,0xfff0c8,radius*1.4,340,0,0,1.15,true);
   }
+  bossSweep(x:number,y:number,angle:number,radius:number,enraged:boolean):void {
+    const color=enraged?0xff7642:0xffb85c;
+    const sx=x+Math.cos(angle)*(radius*0.42), sy=y+Math.sin(angle)*(radius*0.42);
+    this.add(sx,sy,color,radius*1.35,280,0,0,0.28,true,'enemy-slash-detail',angle,true);
+    for(let i=-2;i<=2;i++){
+      const a=angle+i*0.36;
+      const dist=radius*0.55;
+      this.add(x+Math.cos(a)*dist,y+Math.sin(a)*dist,i%2===0?0xfff3cc:color,13,320,Math.cos(a)*165,Math.sin(a)*165,-0.5,false,'feedback-ember');
+    }
+    this.shake(85,0.0024);
+  }
+  bossSlam(x:number,y:number,radius:number,color:number,heavy=true):void {
+    this.add(x,y,color,radius*1.65,310,0,0,0.45,true);
+    this.add(x,y,0xfff3d4,radius*0.95,220,0,0,0.72,true);
+    const count=heavy?8:5;
+    for(let i=0;i<count;i++){
+      const a=i*(Math.PI*2/count)+(heavy?0.2:0.45);
+      const speed=heavy?160:118;
+      this.add(x+Math.cos(a)*radius*0.25,y+Math.sin(a)*radius*0.25,i%2===0?0xfff2cc:color,heavy?12.5:10,320+(i%2)*60,Math.cos(a)*speed,Math.sin(a)*speed,-0.48,false,'feedback-ember');
+    }
+    if(heavy) this.shake(95,0.0028);
+  }
+  bossCrack(x:number,y:number,angle:number,length:number,enraged:boolean):void {
+    const color=enraged?0xff6c3d:0xffb259;
+    const ca=Math.cos(angle), sa=Math.sin(angle);
+    for(let i=1;i<=4;i++){
+      const d=(length*i)/4.5;
+      const side=i%2===0?1:-1;
+      this.add(x+ca*d,y+sa*d,i%2===0?0xfff0c4:color,11.5,290,-sa*side*95+ca*45,ca*side*95+sa*45,-0.5,false,'feedback-ember');
+    }
+  }
+  bossDashTrail(x:number,y:number,angle:number,enraged:boolean):void {
+    const color=enraged?0xff6a3d:0xffb25c;
+    const bx=x-Math.cos(angle)*32, by=y-Math.sin(angle)*32;
+    this.add(bx,by,color,12,240,-Math.cos(angle)*70+(Math.sin(angle)*40),-Math.sin(angle)*70-(Math.cos(angle)*40),-0.55,false,'feedback-ember');
+    this.add(bx,by,0xfff2cc,9,210,-Math.cos(angle)*65-(Math.sin(angle)*35),-Math.sin(angle)*65+(Math.cos(angle)*35),-0.55,false,'feedback-spark');
+  }
+  bossRiftBlink(x:number,y:number,arrival:boolean,enraged:boolean):void {
+    const color=enraged?0xff80ea:0xc994ff;
+    this.add(x,y,color,arrival?112:88,arrival?310:240,0,0,arrival?0.72:-0.45,true);
+    this.add(x,y,0xfff2ff,arrival?56:44,210,0,0,arrival?0.85:-0.4,true);
+    for(let i=0;i<6;i++){
+      const a=i*(Math.PI/3)+0.25;
+      const spd=arrival?135:-85;
+      const r=arrival?14:46;
+      this.add(x+Math.cos(a)*r,y+Math.sin(a)*r,i%2===0?0xffffff:color,10.5,260,Math.cos(a)*spd,Math.sin(a)*spd,-0.45,false,'feedback-spark');
+    }
+  }
+  bossRiftCut(x1:number,y1:number,x2:number,y2:number,enraged:boolean):void {
+    const color=enraged?0xff7ce8:0xc896ff;
+    for(const [px,py] of [[x1,y1],[x2,y2]] as const){
+      this.add(px,py,color,62,280,0,0,0.75,true);
+    }
+    const dx=x2-x1, dy=y2-y1, len=Math.max(1,Math.hypot(dx,dy));
+    const nx=-dy/len, ny=dx/len;
+    for(let i=1;i<=5;i++){
+      const t=i/6;
+      const side=i%2===0?1:-1;
+      this.add(x1+dx*t,y1+dy*t,i%2===0?0xfff2ff:color,11.5,280,nx*side*92,ny*side*92,-0.5,false,'feedback-zap');
+    }
+    this.shake(70,0.0018);
+  }
+  bossOrbPulse(x:number,y:number,returning:boolean):void {
+    const color=returning?0xffb8e6:0xd49eff;
+    this.add(x,y,color,returning?54:42,220,0,0,0.68,true);
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI*0.5+0.4;
+      this.add(x,y,i%2===0?0xffffff:color,9.5,230,Math.cos(a)*95,Math.sin(a)*95,-0.5,false,'feedback-spark');
+    }
+  }
+  bossAnnulusBurst(x:number,y:number,inner:number,outer:number,enraged:boolean):void {
+    const color=enraged?0xff7c57:0x6cf2c8;
+    const mid=(inner+outer)*0.5;
+    for(let i=0;i<8;i++){
+      const a=i*(Math.PI/4);
+      this.add(x+Math.cos(a)*mid,y+Math.sin(a)*mid,i%2===0?0xfff3cc:color,13.5,330,Math.cos(a)*110,Math.sin(a)*110,-0.45,false,'feedback-spark');
+    }
+    this.add(x,y,0xffcf8f,outer*1.9,300,0,0,0.16,true);
+    this.shake(90,0.0024);
+  }
+  bossBeamIgnite(x:number,y:number,angle:number,enraged:boolean):void {
+    const color=enraged?0xff7c57:0x76f5cf;
+    this.add(x,y,0xfff4d6,76,250,0,0,0.65,true);
+    for(let i=-1;i<=1;i++){
+      const a=angle+i*0.32;
+      this.add(x+Math.cos(a)*26,y+Math.sin(a)*26,i===0?0xffffff:color,11,260,Math.cos(a)*165,Math.sin(a)*165,-0.5,false,'feedback-spark');
+    }
+    this.shake(75,0.002);
+  }
   bossDefeatSpark(x:number,y:number,color:number,radius:number):void {
     this.burst(x,y,color,6,11,125);
     this.add(x,y,0xfff2cc,radius*1.3,260,0,0,0.9,true);

@@ -322,72 +322,192 @@ export function prepareGuardianTextures(scene: Phaser.Scene): void {
     });
   }
 
-  // Enhanced Sweep & Lane telegraphs/impacts (identical geometry and dimensions)
+  // Upgraded Sweep & Lane telegraphs/impacts (identical 256×256 and 256×64 geometry so hitboxes stay 1:1)
   for (const impact of [false, true]) {
     make(impact ? 'guardian-sweep-impact' : 'guardian-sweep-warning', 256, 256, (c) => {
-      const grad = c.createRadialGradient(128, 128, 16, 128, 128, 125);
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      const start = -Math.PI / 3, end = Math.PI / 3;
+      const grad = c.createRadialGradient(128, 128, 14, 128, 128, 125);
       if (impact) {
-        grad.addColorStop(0, '#ff8844aa');
-        grad.addColorStop(0.65, '#ffb86688');
-        grad.addColorStop(1, '#fff0b8cc');
+        grad.addColorStop(0, 'rgba(255, 118, 52, 0.25)');
+        grad.addColorStop(0.45, 'rgba(255, 146, 66, 0.52)');
+        grad.addColorStop(0.82, 'rgba(255, 212, 124, 0.85)');
+        grad.addColorStop(0.95, 'rgba(255, 248, 210, 0.96)');
+        grad.addColorStop(1, 'rgba(255, 180, 96, 0)');
       } else {
-        grad.addColorStop(0, '#ff8e5414');
-        grad.addColorStop(0.75, '#ff9c5e28');
-        grad.addColorStop(1, '#ffbe7d44');
+        grad.addColorStop(0, 'rgba(255, 116, 66, 0.06)');
+        grad.addColorStop(0.62, 'rgba(255, 138, 74, 0.16)');
+        grad.addColorStop(0.9, 'rgba(255, 182, 108, 0.42)');
+        grad.addColorStop(1, 'rgba(255, 182, 108, 0.08)');
       }
       c.fillStyle = grad;
-      c.strokeStyle = impact ? '#fff0c2' : '#ffbd85';
-      c.lineWidth = impact ? 3 : 2;
       c.beginPath();
       c.moveTo(128, 128);
-      c.arc(128, 128, 125, -Math.PI / 3, Math.PI / 3);
+      c.arc(128, 128, 124, start, end);
       c.closePath();
       c.fill();
-      c.stroke();
-      c.setLineDash(impact ? [] : [8, 8]);
-      c.strokeStyle = impact ? '#ffe29e' : '#ffcf96aa';
-      c.lineWidth = impact ? 2.5 : 1.8;
-      c.beginPath();
-      c.arc(128, 128, 104, -Math.PI / 3, Math.PI / 3);
-      c.stroke();
-      c.setLineDash([]);
+
+      if (impact) {
+        // Multi-layered heavy molten fist shock-arcs + incandescent leading wave
+        c.strokeStyle = 'rgba(255, 152, 68, 0.45)';
+        c.lineWidth = 22;
+        c.beginPath();
+        c.arc(128, 128, 110, start + 0.05, end - 0.05);
+        c.stroke();
+
+        // Tapered white-gold shockwave crescent along outer arc
+        c.fillStyle = '#fff6d8';
+        c.beginPath();
+        c.arc(128, 128, 122, start + 0.04, end - 0.04);
+        c.arc(122, 128, 108, end - 0.06, start + 0.06, true);
+        c.closePath();
+        c.fill();
+
+        // Three sweeping knuckle-rake pressure trails inside the sector
+        for (const [r, w, a] of [[96, 5.2, 0.88], [76, 3.6, 0.65], [56, 2.4, 0.45]] as const) {
+          c.strokeStyle = `rgba(255, 242, 200, ${a})`;
+          c.lineWidth = w;
+          c.beginPath();
+          c.arc(128, 128, r, start + 0.08, end - 0.08);
+          c.stroke();
+        }
+
+        // Radial magma shock fractures
+        for (let i = 0; i < 7; i++) {
+          const a = start + 0.16 + ((end - start - 0.32) * i) / 6;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const midA = a + (i % 2 ? 0.05 : -0.05);
+          c.strokeStyle = 'rgba(255, 134, 58, 0.62)';
+          c.lineWidth = 4.2;
+          c.beginPath();
+          c.moveTo(128 + ca * 26, 128 + sa * 26);
+          c.lineTo(128 + Math.cos(midA) * 74, 128 + Math.sin(midA) * 74);
+          c.lineTo(128 + ca * 118, 128 + sa * 118);
+          c.stroke();
+          c.strokeStyle = '#fff5d4';
+          c.lineWidth = 1.6;
+          c.stroke();
+        }
+      } else {
+        // Soft outer halo + crisp perimeter edge
+        c.strokeStyle = 'rgba(255, 148, 84, 0.38)';
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(128, 128);
+        c.arc(128, 128, 123, start, end);
+        c.closePath();
+        c.stroke();
+
+        c.strokeStyle = '#ffd6a6';
+        c.lineWidth = 2.2;
+        c.stroke();
+
+        // Inner dashed danger arcs + sweep direction chevrons
+        c.setLineDash([8, 7]);
+        c.strokeStyle = 'rgba(255, 198, 132, 0.78)';
+        c.lineWidth = 1.8;
+        c.beginPath();
+        c.arc(128, 128, 104, start + 0.04, end - 0.04);
+        c.stroke();
+        c.beginPath();
+        c.arc(128, 128, 70, start + 0.08, end - 0.08);
+        c.stroke();
+        c.setLineDash([]);
+
+        c.strokeStyle = 'rgba(255, 232, 188, 0.85)';
+        c.lineWidth = 2;
+        for (let i = 0; i < 5; i++) {
+          const a = start + 0.22 + ((end - start - 0.44) * i) / 4;
+          const ca = Math.cos(a), sa = Math.sin(a), px = -sa, py = ca;
+          const r = 90;
+          c.beginPath();
+          c.moveTo(128 + ca * (r - 8) - px * 6, 128 + sa * (r - 8) - py * 6);
+          c.lineTo(128 + ca * r + px * 4, 128 + sa * r + py * 4);
+          c.lineTo(128 + ca * (r + 8) - px * 6, 128 + sa * (r + 8) - py * 6);
+          c.stroke();
+        }
+      }
     });
 
     make(impact ? 'guardian-lane-impact' : 'guardian-lane-warning', 256, 64, (c) => {
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
       const grad = c.createLinearGradient(0, 0, 0, 64);
       if (impact) {
-        grad.addColorStop(0, '#ff774455');
-        grad.addColorStop(0.5, '#ffdf9ecc');
-        grad.addColorStop(1, '#ff774455');
+        grad.addColorStop(0, 'rgba(255, 92, 42, 0)');
+        grad.addColorStop(0.16, 'rgba(255, 108, 48, 0.58)');
+        grad.addColorStop(0.5, 'rgba(255, 240, 186, 0.96)');
+        grad.addColorStop(0.84, 'rgba(255, 108, 48, 0.58)');
+        grad.addColorStop(1, 'rgba(255, 92, 42, 0)');
       } else {
-        grad.addColorStop(0, '#ff945922');
-        grad.addColorStop(0.5, '#ffbd7a33');
-        grad.addColorStop(1, '#ff945922');
+        grad.addColorStop(0, 'rgba(255, 132, 74, 0.08)');
+        grad.addColorStop(0.2, 'rgba(255, 152, 86, 0.24)');
+        grad.addColorStop(0.5, 'rgba(255, 198, 124, 0.34)');
+        grad.addColorStop(0.8, 'rgba(255, 152, 86, 0.24)');
+        grad.addColorStop(1, 'rgba(255, 132, 74, 0.08)');
       }
       c.fillStyle = grad;
-      c.strokeStyle = impact ? '#fff2c2' : '#ffb97e';
-      c.lineWidth = impact ? 2.5 : 2;
       c.beginPath();
-      c.roundRect(1, 1, 254, 62, 30);
+      c.roundRect(2, 2, 252, 60, 28);
       c.fill();
+
+      c.strokeStyle = impact ? '#fff4cc' : '#ffc68e';
+      c.lineWidth = impact ? 2.6 : 2;
       c.stroke();
-      c.setLineDash(impact ? [] : [9, 7]);
-      c.lineWidth = impact ? 4 : 2;
-      c.strokeStyle = impact ? '#fff6d1' : '#ffd29a';
-      c.beginPath();
-      c.moveTo(28, 32);
-      c.lineTo(226, 32);
-      c.stroke();
-      c.setLineDash([]);
+
       if (impact) {
-        c.strokeStyle = '#ff9854';
-        c.lineWidth = 2.4;
-        for (let x = 42; x < 222; x += 29) {
+        // Scorching magma trench centerline + branching lava fracture veins
+        c.strokeStyle = 'rgba(255, 138, 56, 0.72)';
+        c.lineWidth = 12;
+        c.beginPath();
+        c.moveTo(18, 32);
+        c.lineTo(238, 32);
+        c.stroke();
+
+        c.strokeStyle = '#fff9e0';
+        c.lineWidth = 4.2;
+        c.beginPath();
+        c.moveTo(18, 32);
+        for (let x = 36; x <= 228; x += 24) {
+          c.lineTo(x, 32 + ((x / 24) % 2 === 0 ? -3.5 : 3.5));
+        }
+        c.lineTo(238, 32);
+        c.stroke();
+
+        for (let x = 34; x < 226; x += 26) {
+          const dir = ((x - 34) / 26) % 2 === 0 ? 1 : -1;
+          c.strokeStyle = 'rgba(255, 118, 48, 0.75)';
+          c.lineWidth = 4.5;
           c.beginPath();
           c.moveTo(x, 32);
-          c.lineTo(x + 9, 13);
-          c.moveTo(x, 32);
-          c.lineTo(x - 8, 50);
+          c.lineTo(x + 8, 32 - 14 * dir);
+          c.lineTo(x + 16, 32 - 23 * dir);
+          c.moveTo(x + 4, 32);
+          c.lineTo(x - 6, 32 + 16 * dir);
+          c.stroke();
+          c.strokeStyle = '#fff0bf';
+          c.lineWidth = 1.6;
+          c.stroke();
+        }
+      } else {
+        // Crisp forward directional hazard chevrons + dashed spine
+        c.setLineDash([10, 7]);
+        c.lineWidth = 2;
+        c.strokeStyle = '#ffd7a3';
+        c.beginPath();
+        c.moveTo(22, 32);
+        c.lineTo(232, 32);
+        c.stroke();
+        c.setLineDash([]);
+
+        c.strokeStyle = 'rgba(255, 232, 188, 0.85)';
+        c.lineWidth = 2.2;
+        for (const cx of [48, 94, 140, 186, 224]) {
+          c.beginPath();
+          c.moveTo(cx - 10, 16);
+          c.lineTo(cx + 4, 32);
+          c.lineTo(cx - 10, 48);
           c.stroke();
         }
       }
