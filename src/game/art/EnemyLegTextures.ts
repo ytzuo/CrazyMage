@@ -2,47 +2,103 @@ import type Phaser from 'phaser';
 import type { EnemyKind } from '../enemies/roster';
 import type { EnemyVariant } from '../enemies/variants';
 import {
+  ENEMY_ARMS,
   ENEMY_ART_RES,
   ENEMY_LEGS,
   LEG_OVERLAP,
+  enemyArmLayout,
   enemyFocusLayout,
   enemyLegLayout,
+  type EnemyArmLayout,
   type EnemyFocusLayout,
 } from '../enemies/enemyAnimation';
 import {
   paintCoreEnemyBodyCanvas,
   paintCoreEnemyFocusCanvas,
+  paintMeleeArmCanvas,
   paintTripleArtilleryBodyCanvas,
   paintVariantDetails,
 } from './EnemyModelDetails';
 import { paintPriestFocusCanvas, paintSpecialEnemyBodyCanvas } from './SpecialEnemyTextures';
 
-export { ENEMY_ART_RES, ENEMY_LEGS, LEG_OVERLAP, enemyFocusLayout, enemyLegLayout, type EnemyFocusLayout };
+export {
+  ENEMY_ARMS,
+  ENEMY_ART_RES,
+  ENEMY_LEGS,
+  LEG_OVERLAP,
+  enemyArmLayout,
+  enemyFocusLayout,
+  enemyLegLayout,
+  type EnemyArmLayout,
+  type EnemyFocusLayout,
+};
 
-/** Derive shared limb & caster focus layers once at 2× resolution, retaining full textures for static previews. */
+/** Derive shared limb, melee arm & caster focus layers once at 2× resolution, retaining full textures for static previews. */
 export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
   const S = ENEMY_ART_RES;
   const full = 128 * S;
-  const forms: [EnemyKind, EnemyVariant][] = [
+
+  // 1. Melee legged enemies (chaser/splitter, swift/dasher, brute/guardian): armless torso + 2 legs + 2 articulated arms
+  const meleeForms: ['chaser' | 'swift' | 'brute', EnemyVariant][] = [
     ['chaser', 'normal'], ['chaser', 'splitter'],
     ['swift', 'normal'], ['swift', 'dasher'],
     ['brute', 'normal'], ['brute', 'guardian'],
-    ['bomber', 'normal'], ['bomber', 'chain'],
   ];
-  for (const [kind, variant] of forms) {
+  for (const [kind, variant] of meleeForms) {
     const key = `enemy-${kind}-detail${variant === 'normal' ? '' : `-${variant}`}`;
     if (scene.textures.exists(`${key}-torso`)) continue;
     const layout = enemyLegLayout(kind)!;
+
+    // Paint armless body + legs onto torso canvas, then slice legs out cleanly (zero arm/shield overlap!)
+    const torso = scene.textures.createCanvas(`${key}-torso`, full, full)!;
+    torso.context.save();
+    torso.context.scale(S, S);
+    paintCoreEnemyBodyCanvas(torso.context, kind, false);
+    if (variant !== 'normal') paintVariantDetails(torso.context, variant, false);
+    torso.context.restore();
+    const armlessSource = torso.getSourceImage() as HTMLCanvasElement;
+
+    for (const [side, x] of [['left', layout.left], ['right', layout.right]] as const) {
+      const foot = scene.textures.createCanvas(`${key}-${side}`, layout.width * S, (128 - layout.y + LEG_OVERLAP) * S)!;
+      const pivot = (side === 'left' ? layout.pivotLeft : layout.pivotRight) - x;
+      foot.context.fillStyle = kind === 'chaser' ? '#96354e' : kind === 'swift' ? '#467a47' : '#332c2b';
+      foot.context.fillRect((pivot - 5) * S, 0, 10 * S, (LEG_OVERLAP + 2) * S);
+      foot.context.fillStyle = kind === 'chaser' ? '#eb8192' : kind === 'swift' ? '#a6e36d' : '#a88354';
+      foot.context.fillRect((pivot - 3) * S, 1 * S, 3 * S, LEG_OVERLAP * S);
+      foot.context.drawImage(
+        armlessSource,
+        x * S, layout.y * S, layout.width * S, (128 - layout.y) * S,
+        0, LEG_OVERLAP * S, layout.width * S, (128 - layout.y) * S,
+      );
+      foot.refresh();
+      torso.context.clearRect(x * S, layout.y * S, layout.width * S, (128 - layout.y) * S);
+    }
+    torso.refresh();
+
+    for (const side of ['left', 'right'] as const) {
+      const arm = scene.textures.createCanvas(`${key}-arm-${side}`, full, full)!;
+      arm.context.save();
+      arm.context.scale(S, S);
+      paintMeleeArmCanvas(arm.context, kind, variant, side);
+      arm.context.restore();
+      arm.refresh();
+    }
+  }
+
+  // 2. Bomber / Chain Bomber: torso + 2 boiler legs
+  for (const variant of ['normal', 'chain'] as const) {
+    const key = `enemy-bomber-detail${variant === 'normal' ? '' : `-${variant}`}`;
+    if (scene.textures.exists(`${key}-torso`)) continue;
+    const layout = enemyLegLayout('bomber')!;
     const source = scene.textures.get(key).getSourceImage() as HTMLCanvasElement;
     const torso = scene.textures.createCanvas(`${key}-torso`, full, full)!;
     torso.context.drawImage(source, 0, 0);
     for (const [side, x] of [['left', layout.left], ['right', layout.right]] as const) {
       const foot = scene.textures.createCanvas(`${key}-${side}`, layout.width * S, (128 - layout.y + LEG_OVERLAP) * S)!;
       const pivot = (side === 'left' ? layout.pivotLeft : layout.pivotRight) - x;
-      // Hidden upper shins overlap the torso, keeping joints connected through a stride.
-      foot.context.fillStyle = kind === 'chaser' ? '#7d283f' : kind === 'swift' ? '#2c593c' : kind === 'brute' ? '#332c2b' : '#6b4d3e';
+      foot.context.fillStyle = '#6b4d3e';
       foot.context.fillRect((pivot - 5) * S, 0, 10 * S, (LEG_OVERLAP + 2) * S);
-      foot.context.fillStyle = kind === 'chaser' ? '#e06c78' : kind === 'swift' ? '#9be06b' : kind === 'brute' ? '#a88354' : '#c2936b';
+      foot.context.fillStyle = '#c2936b';
       foot.context.fillRect((pivot - 3) * S, 1 * S, 3 * S, LEG_OVERLAP * S);
       foot.context.drawImage(
         source,
@@ -52,33 +108,10 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
       foot.refresh();
       torso.context.clearRect(x * S, layout.y * S, layout.width * S, (128 - layout.y) * S);
     }
-    // The shield tip belongs to the arm, not the left foot.
-    if (variant === 'guardian') {
-      torso.context.save();
-      torso.context.beginPath();
-      torso.context.moveTo(10 * S, 61 * S);
-      for (const [x, y] of [[44, 53], [52, 83], [32, 113], [9, 93]]) torso.context.lineTo(x * S, y * S);
-      torso.context.closePath();
-      torso.context.clip();
-      torso.context.drawImage(source, 0, 0);
-      torso.context.restore();
-      const left = scene.textures.get(`${key}-left`) as Phaser.Textures.CanvasTexture;
-      left.context.save();
-      left.context.globalCompositeOperation = 'destination-out';
-      left.context.beginPath();
-      for (const [i, [x, y]] of [[10, 61], [44, 53], [52, 83], [32, 113], [9, 93]].entries()) {
-        if (i === 0) left.context.moveTo((x - layout.left) * S, (y - layout.y + LEG_OVERLAP) * S);
-        else left.context.lineTo((x - layout.left) * S, (y - layout.y + LEG_OVERLAP) * S);
-      }
-      left.context.closePath();
-      left.context.fill();
-      left.context.restore();
-      left.refresh();
-    }
     torso.refresh();
   }
 
-  // Articulated caster torso + independent floating staff/orb/arch focus layers (at most 1 extra image per caster).
+  // 3. Articulated caster torso + independent floating staff/orb/arch focus layers
   const casterForms: ['ranged' | 'artillery' | 'priest', EnemyVariant][] = [
     ['ranged', 'normal'], ['ranged', 'volley'],
     ['artillery', 'normal'], ['artillery', 'triple'],

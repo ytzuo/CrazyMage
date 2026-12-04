@@ -5,12 +5,25 @@ import type { EnemyVariant } from './variants';
 export const ENEMY_ART_RES = 2;
 
 export const ENEMY_LEGS = {
-  chaser: { y: 94, left: 29, right: 68, width: 32, pivotLeft: 45, pivotRight: 82 },
-  swift: { y: 95, left: 18, right: 64, width: 46, pivotLeft: 45, pivotRight: 83 },
+  chaser: { y: 94, left: 30, right: 66, width: 32, pivotLeft: 46, pivotRight: 82 },
+  swift: { y: 95, left: 20, right: 64, width: 44, pivotLeft: 44, pivotRight: 84 },
   brute: { y: 110, left: 34, right: 73, width: 26, pivotLeft: 46, pivotRight: 85 },
   bomber: { y: 104, left: 33, right: 72, width: 25, pivotLeft: 46, pivotRight: 84 },
 } as const;
 export const LEG_OVERLAP = 8;
+
+export interface EnemyArmLayout {
+  readonly leftPivotX: number;
+  readonly leftPivotY: number;
+  readonly rightPivotX: number;
+  readonly rightPivotY: number;
+}
+
+export const ENEMY_ARMS: Readonly<Record<'chaser' | 'swift' | 'brute', EnemyArmLayout>> = {
+  chaser: { leftPivotX: 31, leftPivotY: 66, rightPivotX: 97, rightPivotY: 66 },
+  swift: { leftPivotX: 35, leftPivotY: 65, rightPivotX: 93, rightPivotY: 65 },
+  brute: { leftPivotX: 28, leftPivotY: 68, rightPivotX: 100, rightPivotY: 68 },
+};
 
 export interface EnemyFocusLayout {
   readonly pivotX: number;
@@ -20,6 +33,10 @@ export interface EnemyFocusLayout {
 
 export function enemyLegLayout(kind: EnemyKind) {
   return kind === 'chaser' || kind === 'swift' || kind === 'brute' || kind === 'bomber' ? ENEMY_LEGS[kind] : null;
+}
+
+export function enemyArmLayout(kind: EnemyKind): EnemyArmLayout | null {
+  return kind === 'chaser' || kind === 'swift' || kind === 'brute' ? ENEMY_ARMS[kind] : null;
 }
 
 export function enemyFocusLayout(kind: EnemyKind, variant: EnemyVariant = 'normal'): EnemyFocusLayout | null {
@@ -73,6 +90,14 @@ export interface EnemyPoseOutput {
   legStrideY: number;
   legsLocked: boolean;
   legSpread: number;
+  leftArmX: number;
+  leftArmY: number;
+  leftArmRotation: number;
+  rightArmX: number;
+  rightArmY: number;
+  rightArmRotation: number;
+  armScaleX: number;
+  armScaleY: number;
   focusX: number;
   focusY: number;
   focusRotation: number;
@@ -98,7 +123,7 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
   const breath = Math.sin(idlePhase * 2.2);
   const step = Math.sin(walkPhase);
   const bounce = Math.abs(Math.cos(walkPhase));
-  const impact = Math.max(0, 1 - bounce * 3.2); // crisp squash right when foot plants
+  const impact = Math.max(0, 1 - bounce * 3.2);
 
   let bodyX = 0;
   let bodyY = -3;
@@ -115,6 +140,16 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
   let legsLocked = attacking;
   let legSpread = 0;
 
+  // Articulated melee arm offsets (in logical 128-space pixels, auto-mirrored by flipX in EnemyLocomotion)
+  let leftArmX = 0;
+  let leftArmY = 0;
+  let leftArmRotation = 0;
+  let rightArmX = 0;
+  let rightArmY = 0;
+  let rightArmRotation = 0;
+  let armScaleX = 1;
+  let armScaleY = 1;
+
   let focusX = 0;
   let focusY = 0;
   let focusRotation = 0;
@@ -122,95 +157,169 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
   let focusScaleY = 1;
 
   if (kind === 'chaser') {
-    // Energetic bounding imp gait + coiled feral bite/claw lunge
+    // Scrappy bounding imp gait + expressive overhead-raise -> ripping claw swipe
     legSwingScale = 0.24;
-    legLiftScale = 3.8;
-    legStrideX = 5.5;
-    legStrideY = 2.2;
+    legLiftScale = 3.6;
+    legStrideX = 5.2;
+    legStrideY = 2.0;
     if (activeWalk > 0) {
-      bob = bounce * activeWalk * 3.0;
+      bob = bounce * activeWalk * 2.8;
       bodyY -= bob;
-      rotation += step * activeWalk * 0.095 + moveDx * activeWalk * 0.06;
+      rotation += step * activeWalk * 0.09 + moveDx * activeWalk * 0.055;
       sx *= 1 + impact * activeWalk * 0.045 - bounce * activeWalk * 0.025;
       sy *= 1 - impact * activeWalk * 0.045 + bounce * activeWalk * 0.03;
+      // Counter-phase energetic arm pumping while running (-rot swings forward toward +x)
+      leftArmRotation = -step * activeWalk * 0.44;
+      rightArmRotation = step * activeWalk * 0.44;
+      leftArmY = -Math.max(0, step) * activeWalk * 3.0;
+      rightArmY = -Math.max(0, -step) * activeWalk * 3.0;
     } else if (!attacking) {
       sx *= 1 - breath * 0.028;
       sy *= 1 + breath * 0.032;
+      leftArmRotation = breath * 0.08;
+      rightArmRotation = -breath * 0.08;
+      leftArmY = breath * 1.1;
+      rightArmY = breath * 1.1;
     }
     if (attacking) {
       const coil = charge * charge;
-      const thrust = strike * 15 - coil * 7;
+      const thrust = strike * 14 - coil * 6.5;
       bodyX += aimX * thrust;
-      bodyY += aimY * thrust + coil * 2.5 - strike * 4;
-      sx *= 1 + coil * 0.14 + strike * 0.14;
-      sy *= 1 - coil * 0.14 - strike * 0.08;
-      rotation += (aimX < 0 ? -1 : 1) * (-coil * 0.2 + strike * 0.28);
-      legSpread = coil * 2.5;
+      bodyY += aimY * thrust + coil * 2.2 - strike * 3.5;
+      sx *= 1 + coil * 0.12 + strike * 0.13;
+      sy *= 1 - coil * 0.12 - strike * 0.08;
+      rotation += (aimX < 0 ? -1 : 1) * (-coil * 0.18 + strike * 0.24);
+      legSpread = coil * 2.4;
+
+      // Leading claw rears high & back (+2.15 rad CW -> up-left) in windup, then whips violently forward (-1.35 rad CCW -> +x)!
+      rightArmRotation = coil * 2.15 - strike * 1.35;
+      rightArmX = -coil * 7 + strike * 15;
+      rightArmY = -coil * 11 + strike * 4;
+      // Off-hand claw draws back (+1.25 rad), then rakes forward (-1.05 rad) in follow-through!
+      leftArmRotation = coil * 1.25 - strike * 1.05;
+      leftArmX = -coil * 5 + strike * 11;
+      leftArmY = -coil * 6 + strike * 3;
+      armScaleX = 1 + strike * 0.16;
+      armScaleY = 1 + strike * 0.16;
     }
     shadowScaleX = 1 - activeWalk * bounce * 0.08 + charge * 0.08;
   } else if (kind === 'swift') {
-    // Low predatory mantis sprint + coiled trembling dash / razor slash
-    legSwingScale = 0.36;
-    legLiftScale = 4.2;
-    legStrideX = 6.5;
-    legStrideY = 2.4;
+    // Low darting blade-imp sprint + twin scythe cross-slash / aerodynamic dash tuck
+    legSwingScale = 0.34;
+    legLiftScale = 4.0;
+    legStrideX = 6.2;
+    legStrideY = 2.2;
     if (activeWalk > 0) {
-      bob = bounce * activeWalk * 2.6;
+      bob = bounce * activeWalk * 2.4;
       bodyY -= bob;
-      rotation += moveDx * activeWalk * 0.12 + step * activeWalk * 0.07;
-      sx *= 1 + activeWalk * 0.045;
-      sy *= 1 - activeWalk * 0.04 - bounce * activeWalk * 0.02;
+      rotation += moveDx * activeWalk * 0.11 + step * activeWalk * 0.065;
+      sx *= 1 + activeWalk * 0.04;
+      sy *= 1 - activeWalk * 0.035 - bounce * activeWalk * 0.02;
+      // Aerodynamic swept-back blade-arm stride (+0.45 bias trails blades back behind body)
+      leftArmRotation = 0.45 - step * activeWalk * 0.42;
+      rightArmRotation = 0.45 + step * activeWalk * 0.42;
+      leftArmY = -Math.abs(step) * activeWalk * 2;
+      rightArmY = -Math.abs(step) * activeWalk * 2;
     } else if (!attacking) {
       sx *= 1 + breath * 0.03;
       sy *= 1 - breath * 0.035;
+      leftArmRotation = breath * 0.1;
+      rightArmRotation = -breath * 0.1;
     }
     if (dashing) {
       bodyX += aimX * 6;
       bodyY += aimY * 3 - 2;
-      sx *= 1.18;
-      sy *= 0.84;
-      rotation += (aimX < 0 ? -1 : 1) * 0.24;
-      legSpread = 4;
+      sx *= 1.16;
+      sy *= 0.85;
+      rotation += (aimX < 0 ? -1 : 1) * 0.22;
+      legSpread = 3.5;
+      // Both molten blade-arms sweep sharply back (+1.15 rad -> trailing back like jet fins!)
+      leftArmRotation = 1.15;
+      rightArmRotation = 1.1;
+      leftArmX = -6;
+      rightArmX = -6;
+      leftArmY = -3;
+      rightArmY = -3;
+      armScaleX = 1.15;
     } else if (attacking) {
       const jitter = variant === 'dasher' && charge > 0 ? Math.sin(windupMs * 0.09) * 1.8 * charge : 0;
-      const thrust = strike * 17 - charge * 9;
+      const thrust = strike * 16 - charge * 8;
       bodyX += aimX * thrust + jitter;
-      bodyY += aimY * thrust + charge * 3.5 - strike * 3;
-      sx *= 1 + charge * 0.15 + strike * 0.16;
-      sy *= 1 - charge * 0.16 - strike * 0.1;
-      rotation += (aimX < 0 ? -1 : 1) * (-charge * 0.22 + strike * 0.3);
-      legSpread = charge * 3.5;
+      bodyY += aimY * thrust + charge * 3 - strike * 2.5;
+      sx *= 1 + charge * 0.14 + strike * 0.15;
+      sy *= 1 - charge * 0.14 - strike * 0.09;
+      rotation += (aimX < 0 ? -1 : 1) * (-charge * 0.2 + strike * 0.26);
+      legSpread = charge * 3.2;
+
+      // Both sickle-arms coil back & high (+1.95/+1.65 rad) during windup, then snap forward (-1.45/-1.25 rad) in twin X-slash!
+      rightArmRotation = charge * 1.95 - strike * 1.45;
+      rightArmX = -charge * 7 + strike * 16;
+      rightArmY = -charge * 9 + strike * 3;
+      leftArmRotation = charge * 1.65 - strike * 1.25;
+      leftArmX = -charge * 6 + strike * 14;
+      leftArmY = -charge * 7 + strike * 3;
+      armScaleX = 1 + strike * 0.2;
+      armScaleY = 1 + strike * 0.12;
     }
     shadowScaleX = dashing ? 1.18 : 1 - activeWalk * bounce * 0.09 + charge * 0.1;
   } else if (kind === 'brute') {
-    // Heavy stomping siege march with crisp landing squash + towering overhead slam
+    // Heavy stomping siege march + towering dual-gauntlet (or shield-brace + fist) overhead slam
     legSwingScale = 0.15;
     legLiftScale = 2.6;
     legStrideX = 4.2;
     legStrideY = 1.8;
+    const isGuardian = variant === 'guardian';
     if (activeWalk > 0) {
       bob = bounce * activeWalk * 2.0;
       bodyY -= bob;
       rotation += step * activeWalk * 0.055;
-      sx *= 1 + impact * activeWalk * 0.065;
-      sy *= 1 - impact * activeWalk * 0.06;
+      sx *= 1 + impact * activeWalk * 0.06;
+      sy *= 1 - impact * activeWalk * 0.055;
+      // Heavy alternating golem arm swing (shield arm stays steadier on Guardian)
+      leftArmRotation = -step * activeWalk * (isGuardian ? 0.14 : 0.36);
+      rightArmRotation = step * activeWalk * 0.36;
+      leftArmY = -Math.max(0, step) * activeWalk * (isGuardian ? 1.5 : 3.5);
+      rightArmY = -Math.max(0, -step) * activeWalk * 3.5;
     } else if (!attacking) {
       sx *= 1 - breath * 0.018;
       sy *= 1 + breath * 0.022;
+      leftArmY = breath * 1.4;
+      rightArmY = breath * 1.4;
+      leftArmRotation = breath * 0.04;
+      rightArmRotation = -breath * 0.04;
     }
     if (attacking) {
       const lift = Math.sin(charge * Math.PI * 0.5);
-      const thrust = strike * 20 - lift * 7;
+      const thrust = strike * 18 - lift * 6.5;
       bodyX += aimX * thrust;
-      bodyY += aimY * thrust - lift * 13 + strike * 4;
-      sx *= 1 - lift * 0.11 + strike * 0.18;
-      sy *= 1 + lift * 0.14 - strike * 0.16;
-      rotation += (aimX < 0 ? -1 : 1) * (-lift * 0.18 + strike * 0.24);
+      bodyY += aimY * thrust - lift * 10 + strike * 4.5;
+      sx *= 1 - lift * 0.09 + strike * 0.16;
+      sy *= 1 + lift * 0.11 - strike * 0.14;
+      rotation += (aimX < 0 ? -1 : 1) * (-lift * 0.14 + strike * 0.2);
       legSpread = lift * 3;
+
+      if (isGuardian) {
+        // Guardian: shield arm braces forward (-0.35 -> -0.65 rad) while right siege fist hoists HIGH overhead (+2.35 rad) & SMASHES forward (-1.3 rad)!
+        leftArmRotation = -lift * 0.32 - strike * 0.65;
+        leftArmX = lift * 5 + strike * 12;
+        leftArmY = -lift * 3 + strike * 2;
+        rightArmRotation = lift * 2.35 - strike * 1.3;
+        rightArmX = -lift * 5 + strike * 16;
+        rightArmY = -lift * 16 + strike * 9;
+      } else {
+        // Brute: BOTH colossal gauntlets hoist HIGH overhead (+2.25/+2.35 rad) during windup, then SLAM violently forward (-1.2/-1.3 rad)!
+        leftArmRotation = lift * 2.25 - strike * 1.2;
+        leftArmX = -lift * 4 + strike * 13;
+        leftArmY = -lift * 15 + strike * 8;
+        rightArmRotation = lift * 2.35 - strike * 1.3;
+        rightArmX = -lift * 5 + strike * 15;
+        rightArmY = -lift * 16 + strike * 9;
+      }
+      armScaleX = 1 + strike * 0.14;
+      armScaleY = 1 + strike * 0.14;
     }
     shadowScaleX = 1 + impact * activeWalk * 0.06 - charge * 0.06 + strike * 0.12;
   } else if (kind === 'bomber') {
-    // Top-heavy piston waddle + escalating overpressurized furnace shudder
     legSwingScale = 0.19;
     legLiftScale = 2.4;
     legStrideX = 3.8;
@@ -239,7 +348,6 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
     }
     shadowScaleX = 1 + charge * 0.18 - activeWalk * bounce * 0.05;
   } else if (kind === 'ranged') {
-    // Gliding arcane acolyte + independent floating/aiming amethyst crystal staff
     const hover = Math.sin(idlePhase * 2.6);
     const hoverHeight = 2.5 + hover * 2.6;
     bodyY -= hoverHeight + activeWalk * 1.2;
@@ -256,7 +364,6 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
       rotation += (aimX < 0 ? -1 : 1) * (-charge * 0.1 + strike * -0.18);
     }
 
-    // Articulated staff floats gently beside hand, leans forward on aim, kicks back on fire
     focusX = dirSign * (charge * 5 - strike * 6);
     focusY = Math.sin(idlePhase * 2.6 - 0.8) * 2.8 - charge * 4.5 + strike * 2;
     focusRotation = dirSign * (Math.sin(idlePhase * 2.1) * 0.05 + activeWalk * 0.08 + charge * 0.26 - strike * 0.34);
@@ -264,7 +371,6 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
     focusScaleY = 1 + charge * 0.08 + strike * 0.12;
     shadowScaleX = 0.94 - hover * 0.06;
   } else if (kind === 'artillery') {
-    // Serene astral levitation + independently orbiting/swelling overhead halo orb / triple crown
     const hover = Math.sin(idlePhase * 2.1);
     const channelRise = charge * 8.5;
     const hoverHeight = 4 + hover * 3.4 + channelRise;
@@ -272,12 +378,8 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
     rotation += moveDx * activeWalk * 0.08 + Math.cos(idlePhase * 1.4) * 0.03;
     sx *= 1 - charge * 0.06 + strike * 0.11;
     sy *= 1 + charge * 0.08 - strike * 0.08;
-    if (charge > 0) {
-      bodyX += Math.sin(windupMs * 0.06) * 1.2 * charge;
-    }
-    if (strike > 0) {
-      bodyY += strike * 5;
-    }
+    if (charge > 0) bodyX += Math.sin(windupMs * 0.06) * 1.2 * charge;
+    if (strike > 0) bodyY += strike * 5;
 
     const orbBob = Math.sin(idlePhase * 3.1) * 3.2;
     const orbSway = Math.cos(idlePhase * 1.9) * (variant === 'triple' ? 2.4 : 1.6);
@@ -289,7 +391,6 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
     focusScaleY = focusPulse;
     shadowScaleX = 0.9 - hover * 0.07 - charge * 0.1;
   } else if (kind === 'priest') {
-    // Buoyant sanctuary hover + orbiting jade reliquary orb / golden ward arch
     const hover = Math.sin(idlePhase * 2.3);
     const blessRise = charge * 6 + strike * 5;
     bodyY -= 3.5 + hover * 3.0 + blessRise;
@@ -309,7 +410,6 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
     shadowScaleX = 0.92 - hover * 0.06 - blessRise * 0.01;
   }
 
-  // Brief crisp impact squash on hit without shifting collision center
   if (flash > 0) {
     const flinch = Math.min(1, flash);
     sx *= 1 + flinch * 0.12;
@@ -333,6 +433,14 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
     legStrideY,
     legsLocked,
     legSpread,
+    leftArmX,
+    leftArmY,
+    leftArmRotation,
+    rightArmX,
+    rightArmY,
+    rightArmRotation,
+    armScaleX,
+    armScaleY,
     focusX,
     focusY,
     focusRotation,

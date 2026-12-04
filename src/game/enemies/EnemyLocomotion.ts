@@ -1,12 +1,21 @@
 import type Phaser from 'phaser';
-import { ENEMY_ART_RES, enemyFocusLayout, enemyLegLayout, LEG_OVERLAP, type EnemyFocusLayout } from '../art/EnemyLegTextures';
+import {
+  ENEMY_ART_RES,
+  enemyArmLayout,
+  enemyFocusLayout,
+  enemyLegLayout,
+  LEG_OVERLAP,
+  type EnemyArmLayout,
+  type EnemyFocusLayout,
+} from '../art/EnemyLegTextures';
 import { computeEnemyPose, type EnemyPoseOutput } from './enemyAnimation';
 import type { EnemyKind } from './roster';
 import type { EnemyVariant } from './variants';
 
-/** Distance-driven gait & active-time idle/focus motion. Every sub-image is owned by the enemy container. */
+/** Distance-driven gait & active-time idle/arm/focus motion. Every sub-image is owned by the enemy container. */
 export class EnemyLocomotion {
   readonly legs: Phaser.GameObjects.Image[] = [];
+  readonly arms: Phaser.GameObjects.Image[] = [];
   readonly focus: Phaser.GameObjects.Image | null = null;
   phase: number;
   idlePhase: number;
@@ -15,6 +24,7 @@ export class EnemyLocomotion {
   private dx = 1;
   private dy = 0;
   private readonly layout;
+  private readonly armLayout: EnemyArmLayout | null;
   private readonly focusLayout: EnemyFocusLayout | null;
 
   constructor(
@@ -29,13 +39,18 @@ export class EnemyLocomotion {
     this.phase = (seed * 2.39996) % (Math.PI * 2);
     this.idlePhase = (seed * 1.61803) % (Math.PI * 2);
     this.layout = enemyLegLayout(kind);
+    this.armLayout = enemyArmLayout(kind);
     this.focusLayout = enemyFocusLayout(kind, variant);
     const key = body.texture.key;
     if (this.layout) {
       for (const side of ['left', 'right']) this.legs.push(scene.add.image(0, 0, `${key}-${side}`).setOrigin(0, 0));
       view.addAt(this.legs, view.getIndex(body));
       body.setTexture(`${key}-torso`);
-    } else if (this.focusLayout && scene.textures.exists(`${key}-torso`) && scene.textures.exists(`${key}-focus`)) {
+    }
+    if (this.armLayout && scene.textures.exists(`${key}-arm-left`) && scene.textures.exists(`${key}-arm-right`)) {
+      for (const side of ['left', 'right']) this.arms.push(scene.add.image(0, 0, `${key}-arm-${side}`));
+      view.addAt(this.arms, view.getIndex(body) + 1);
+    } else if (!this.layout && this.focusLayout && scene.textures.exists(`${key}-torso`) && scene.textures.exists(`${key}-focus`)) {
       const focusImg = scene.add.image(0, 0, `${key}-focus`);
       const bodyIndex = view.getIndex(body);
       view.addAt(focusImg, this.focusLayout.behind ? bodyIndex : bodyIndex + 1);
@@ -141,6 +156,25 @@ export class EnemyLocomotion {
       }
     }
 
+    if (this.arms.length === 2 && this.armLayout) {
+      const al = this.armLayout;
+      for (let i = 0; i < 2; i++) {
+        const arm = this.arms[i];
+        const isLeft = i === 0;
+        const px = isLeft ? al.leftPivotX : al.rightPivotX;
+        const py = isLeft ? al.leftPivotY : al.rightPivotY;
+        const ox = px / 128;
+        const oy = py / 128;
+        const ax = (px - 64 + (isLeft ? pose.leftArmX : pose.rightArmX)) * flip * logicalScaleX;
+        const ay = (py - 64 + (isLeft ? pose.leftArmY : pose.rightArmY)) * logicalScaleY;
+        const armRot = (isLeft ? pose.leftArmRotation : pose.rightArmRotation) * flip;
+        arm.setOrigin(pose.flipX ? 1 - ox : ox, oy);
+        arm.setPosition(body.x + ax * cos - ay * sin, body.y + ax * sin + ay * cos);
+        arm.setScale(body.scaleX * pose.armScaleX, body.scaleY * pose.armScaleY).setFlipX(pose.flipX);
+        arm.setRotation(body.rotation + armRot);
+      }
+    }
+
     if (this.focus && this.focusLayout) {
       const ox = this.focusLayout.pivotX / 128;
       const oy = this.focusLayout.pivotY / 128;
@@ -163,6 +197,7 @@ export class EnemyLocomotion {
       else img.clearTint();
     };
     for (const leg of this.legs) sync(leg);
+    for (const arm of this.arms) sync(arm);
     if (this.focus) sync(this.focus);
   }
 }

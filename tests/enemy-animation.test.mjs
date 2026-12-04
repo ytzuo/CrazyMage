@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ENEMY_ART_RES,
   computeEnemyPose,
+  enemyArmLayout,
   enemyArtScale,
   enemyFocusLayout,
   enemyLegLayout,
@@ -112,4 +113,20 @@ test('archetype attack, dash, bomber overload, and hit flinch produce distinct r
   const neutral = computeEnemyPose(baseInput({ kind: 'chaser', flash: 0 }));
   const hit = computeEnemyPose(baseInput({ kind: 'chaser', flash: 1 }));
   assert.ok(hit.scaleX > neutral.scaleX && hit.scaleY < neutral.scaleY, 'hit flinch squashes cleanly');
+});
+
+test('all three melee enemies have articulated arm layouts and visibly swing arms on windup and strike', () => {
+  for (const kind of ['chaser', 'swift', 'brute']) {
+    assert.ok(enemyArmLayout(kind), `${kind} should expose articulated melee arms`);
+    const windup = computeEnemyPose(baseInput({ kind, charge: 0.9 }));
+    const strike = computeEnemyPose(baseInput({ kind, strike: 1 }));
+    assert.ok(windup.rightArmRotation > 1.2, `${kind} leading arm should rear back/up during windup`);
+    assert.ok(strike.rightArmRotation < -0.9, `${kind} leading arm should slash/slam forward on strike`);
+    assert.ok(strike.rightArmX > windup.rightArmX, `${kind} leading arm should extend forward on strike`);
+  }
+  for (const kind of ['ranged', 'artillery', 'bomber', 'priest']) {
+    assert.equal(enemyArmLayout(kind), null, `${kind} should not create melee arm layers`);
+  }
+  const guardWindup = computeEnemyPose(baseInput({ kind: 'brute', variant: 'guardian', charge: 0.9 }));
+  assert.ok(guardWindup.leftArmRotation < 0 && guardWindup.rightArmRotation > 1.8, 'guardian braces shield while raising right fist');
 });

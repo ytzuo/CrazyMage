@@ -223,6 +223,146 @@ export function paintCoreEnemyFocusCanvas(
   }
 }
 
+/** Paint an articulated melee arm for chaser/splitter, swift/dasher, or brute/guardian in 128×128 logical space. */
+export function paintMeleeArmCanvas(
+  c: Ctx,
+  kind: 'chaser' | 'swift' | 'brute',
+  variant: EnemyVariant,
+  side: 'left' | 'right',
+): void {
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  const s = side === 'left' ? -1 : 1;
+
+  if (kind === 'chaser') {
+    // Plump scrappy imp forearm pivoted around (31, 66) / (97, 66) with 3 crisp slash-claws
+    const px = 64 + s * 33;
+    const armPts = [
+      px - s * 5, 59,
+      px + s * 9, 61,
+      px + s * 15, 75,
+      px + s * 10, 88,
+      px - s * 4, 86,
+      px - s * 7, 72,
+    ];
+    const ag = c.createRadialGradient(px + s * 2, 69, 2, px + s * 4, 75, 18);
+    ag.addColorStop(0, '#f79fa3');
+    ag.addColorStop(0.55, '#cf5269');
+    ag.addColorStop(1, '#682138');
+    poly(c, armPts, ag, INK, 1.85);
+    // Rounded shoulder cap so wide overhead swings never gap
+    c.fillStyle = '#d96277';
+    c.beginPath();
+    c.arc(px, 66, 6.2, 0, Math.PI * 2);
+    c.fill();
+    // Dark iron wrist cuff
+    c.strokeStyle = '#382236';
+    c.lineWidth = 2.6;
+    c.beginPath();
+    c.moveTo(px - s * 2, 81);
+    c.quadraticCurveTo(px + s * 4, 83.5, px + s * 11, 80.5);
+    c.stroke();
+    c.strokeStyle = '#e6c6a0';
+    c.lineWidth = 1.0;
+    c.beginPath();
+    c.moveTo(px - s * 1, 80);
+    c.quadraticCurveTo(px + s * 4, 82.2, px + s * 10, 79.5);
+    c.stroke();
+    // Three expressive pale-ivory (or bioluminescent teal for splitter) slash claws
+    const clawFill = variant === 'splitter' ? '#c8ffe8' : '#fff2d4';
+    for (const [ox, len] of [[-4, 12], [1, 14.5], [6, 11.5]] as const) {
+      const bx = px + s * (3 + ox);
+      poly(c, [bx - 2.3, 85, bx + s * 2.4, 85 + len, bx + 2.5, 86], clawFill, INK, 1.3);
+    }
+    return;
+  }
+
+  if (kind === 'swift') {
+    // Compact emerald blade-imp sickle arm pivoted around (35, 65) / (93, 65)
+    const px = 64 + s * 29;
+    // Upper nubby shoulder + muscular forearm
+    const ag = c.createLinearGradient(px - s * 5, 58, px + s * 16, 76);
+    ag.addColorStop(0, '#c8f282');
+    ag.addColorStop(1, '#3b6e44');
+    poly(c, [px - s * 5, 60, px + s * 9, 60, px + s * 15, 72, px + s * 6, 77, px - s * 4, 71], ag, INK, 1.7);
+    // Compact curved mantis sickle blade
+    const bladePts = [
+      px + s * 10, 65,
+      px + s * 24, 72,
+      px + s * 20, 94,
+      px + s * 6, 86,
+      px + s * 12, 77,
+      px + s * 4, 72,
+    ];
+    const bg = c.createLinearGradient(px + s * 8, 65, px + s * 24, 94);
+    bg.addColorStop(0, variant === 'dasher' ? '#fff4c2' : '#f4ffd2');
+    bg.addColorStop(0.45, variant === 'dasher' ? '#ff9942' : '#9ae66e');
+    bg.addColorStop(1, variant === 'dasher' ? '#7a2b20' : '#254a36');
+    poly(c, bladePts, bg, INK, 1.8);
+    // Crisp razor edge highlight (superheated amber on dasher, luminous lime on swift)
+    if (variant === 'dasher') {
+      c.strokeStyle = 'rgba(255, 148, 56, 0.72)';
+      c.lineWidth = 5.5;
+      c.beginPath();
+      c.moveTo(px + s * 12, 66.5);
+      c.quadraticCurveTo(px + s * 24, 76, px + s * 19.5, 92.5);
+      c.stroke();
+    }
+    c.strokeStyle = variant === 'dasher' ? '#fff4c8' : '#f8ffe6';
+    c.lineWidth = 2.0;
+    c.beginPath();
+    c.moveTo(px + s * 12, 66.5);
+    c.quadraticCurveTo(px + s * 24, 76, px + s * 19.5, 92.5);
+    c.stroke();
+    return;
+  }
+
+  // Brute / Guardian: colossal riveted siege gauntlets (and Frost-Steel Tower Shield on Guardian left arm)
+  if (side === 'left') {
+    const gg = c.createLinearGradient(12, 64, 42, 108);
+    gg.addColorStop(0, '#c2945c');
+    gg.addColorStop(0.6, '#8f683e');
+    gg.addColorStop(1, '#543c29');
+    poly(c, [14, 66, 38, 65, 43, 105, 18, 109, 9, 98], gg, INK, 1.95);
+    poly(c, [17, 73, 36.5, 72.5, 38.5, 90, 15.5, 91], '#e6c286', '#7d5a37', 1.1);
+    c.strokeStyle = '#4f3827';
+    c.lineWidth = 2.5;
+    for (const kx of [19, 29]) {
+      c.beginPath(); c.moveTo(kx, 93); c.lineTo(kx, 103.5); c.stroke();
+      rivet(c, kx, 93, 1.5);
+    }
+    rivet(c, 22, 82, 2.0);
+    if (variant === 'guardian') {
+      const shPts = [10, 61, 44, 53, 52, 83, 32, 113, 9, 93];
+      const sh = c.createLinearGradient(10, 54, 50, 112);
+      sh.addColorStop(0, '#e2f9ff');
+      sh.addColorStop(0.4, '#79acc4');
+      sh.addColorStop(1, '#2b4d69');
+      poly(c, shPts, sh, INK, 2.2);
+      clipPoly(c, shPts, () => {
+        poly(c, [12, 74, 46, 56, 49, 64, 15, 84], 'rgba(255, 255, 255, 0.28)', INK, 0);
+      });
+      poly(c, [15, 65, 41, 59, 47, 82, 31, 105, 14, 90], '#5a8ca8', '#e0f6ff', 1.5);
+      jewel(c, 30, 82, 11.8, '#7ce0f5', '#ebffff', 'rgba(146, 238, 255, 0.72)');
+      for (const [rx, ry] of [[16, 67], [40, 63], [43, 83], [31, 103], [16, 90]]) rivet(c, rx, ry, 1.8);
+    }
+  } else {
+    const gg = c.createLinearGradient(86, 64, 118, 108);
+    gg.addColorStop(0, '#c2945c');
+    gg.addColorStop(0.6, '#8f683e');
+    gg.addColorStop(1, '#543c29');
+    poly(c, [90, 65, 114, 66, 119, 98, 110, 109, 85, 105], gg, INK, 1.95);
+    poly(c, [91.5, 72.5, 111, 73, 112.5, 91, 89.5, 90], '#e6c286', '#7d5a37', 1.1);
+    c.strokeStyle = '#4f3827';
+    c.lineWidth = 2.5;
+    for (const kx of [97, 107]) {
+      c.beginPath(); c.moveTo(kx, 93); c.lineTo(kx, 103.5); c.stroke();
+      rivet(c, kx, 93, 1.5);
+    }
+    rivet(c, 106, 82, 2.0);
+  }
+}
+
 /** Paint upgraded supersampled body artwork for core enemies in 128×128 logical space. */
 export function paintCoreEnemyBodyCanvas(
   c: Ctx,
@@ -233,353 +373,174 @@ export function paintCoreEnemyBodyCanvas(
   c.lineCap = 'round';
 
   if (kind === 'chaser') {
-    // Redesigned Bloodfang Fiend: hunched broad-shouldered demon hunter with swept bone horns,
-    // angular fanged beast head, sweeping clawed predator arms & digitigrade beast legs.
-    // Legs kept cleanly inside ENEMY_LEGS.chaser (y>=94, left 29..61 pivot 45, right 68..100 pivot 82).
-    for (const [cx, flip] of [[45, -1], [82, 1]] as const) {
-      // Digitigrade thigh-to-ankle haunch
-      const legPts = [
-        cx - 8 * flip, 92,
-        cx + 9 * flip, 92,
-        cx + 11 * flip, 106,
-        cx + 6 * flip, 114,
-        cx + 14 * flip, 121,
-        cx - 10 * flip, 122,
-        cx - 8 * flip, 112,
-        cx - 11 * flip, 102,
-      ];
-      const lg = c.createLinearGradient(cx - 10, 92, cx + 12, 123);
-      lg.addColorStop(0, '#c44a5c');
-      lg.addColorStop(0.52, '#7d283f');
-      lg.addColorStop(1, '#3d1425');
-      poly(c, legPts, lg, INK, 1.85);
-      // Armored dark-crimson shin plate & knee ridge
-      poly(c, [cx - 5 * flip, 96, cx + 5 * flip, 96, cx + 6 * flip, 110, cx - 3 * flip, 111], '#e06c78', '#5c1d31', 1.0);
-      poly(c, [cx - 3, 100, cx + 3, 100, cx + 2, 106, cx - 2, 106], '#ffb2ad', INK, 0);
-      // Triple curved ivory beast claws
+    // Classic compact scrappy crimson imp mob: squat round-pear body, stubby curved horns,
+    // big mischievous fierce eyes, wide fanged grin & separate articulated clawed arms.
+    // Legs kept cleanly inside ENEMY_LEGS.chaser (y>=94, left 30..62 pivot 46, right 66..98 pivot 82).
+    for (const [cx, flip] of [[46, -1], [82, 1]] as const) {
+      const lg = c.createLinearGradient(cx - 9, 91, cx + 10, 122);
+      lg.addColorStop(0, '#d9647a');
+      lg.addColorStop(0.55, '#96354e');
+      lg.addColorStop(1, '#521b30');
+      poly(c, [cx - 9, 91, cx + 9, 91, cx + 8.5, 111, cx + 12 * flip, 119, cx - 11 * flip, 120, cx - 8.5, 111], lg, INK, 1.85);
+      poly(c, [cx - 5.5, 95, cx + 5, 95, cx + 4, 110, cx - 4.5, 111], '#eb8192', '#6e253d', 0.9);
       for (let i = -1; i <= 1; i++) {
-        const cg = c.createLinearGradient(cx + i * 6.5, 116, cx + i * 6.5, 125.5);
-        cg.addColorStop(0, '#fff5de');
-        cg.addColorStop(1, '#c4a17a');
-        poly(c, [cx + i * 6.5 - 2.3, 116, cx + i * 6.5 + 1.4 * flip, 126, cx + i * 6.5 + 2.8, 117], cg, INK, 1.3);
+        poly(c, [cx + i * 6.5 - 2.3, 114, cx + i * 6.5 + 0.3 * flip, 123.5, cx + i * 6.5 + 2.6, 115], '#fff2d6', INK, 1.25);
       }
     }
 
-    // Jagged dark dorsal spine ridge behind shoulders
-    for (const [sx, sy, tipX, tipY] of [
-      [48, 34, 41, 18], [58, 28, 56, 12], [70, 28, 72, 12], [80, 34, 87, 18],
-    ] as const) {
-      poly(c, [sx - 5, sy, tipX, tipY, sx + 5, sy], '#5e1e34', INK, 1.5);
-      poly(c, [sx - 2, sy - 2, tipX, tipY + 2, sx + 1.5, sy - 2], '#e88b88', INK, 0);
-    }
-
-    // Sweeping wide clawed predator arms with bone elbow spurs & iron shackles
+    // Stubby curved striated bone imp horns
     for (const side of [-1, 1] as const) {
-      const armPts = [
-        64 + side * 26, 46,
-        64 + side * 48, 56,
-        64 + side * 56, 74,
-        64 + side * 46, 89,
-        64 + side * 34, 84,
-        64 + side * 39, 71,
-        64 + side * 27, 62,
-      ];
-      const ag = c.createLinearGradient(64 + side * 24, 46, 64 + side * 56, 89);
-      ag.addColorStop(0, '#e36370');
-      ag.addColorStop(0.52, '#a33148');
-      ag.addColorStop(1, '#4c172a');
-      poly(c, armPts, ag, INK, 1.85);
-      // Shoulder muscle specular & bone elbow spur
-      poly(c, [64 + side * 31, 49, 64 + side * 45, 58, 64 + side * 48, 67, 64 + side * 35, 59], 'rgba(255, 196, 184, 0.42)', INK, 0);
-      poly(c, [64 + side * 47, 56, 64 + side * 60, 52, 64 + side * 53, 66], '#f2dfc0', INK, 1.45);
-      // Forged iron wrist shackle
-      const wx = 64 + side * 43, wy = 80;
-      poly(c, [wx - 6, wy - 3, wx + 6, wy - 2, wx + 5, wy + 4, wx - 5, wy + 3], '#332638', INK, 1.3);
-      rivet(c, wx, wy + 0.5, 1.35);
-      // Three menacing curved ivory slash-claws
-      for (const [ox, oy, tipX, tipY] of [
-        [-5, 6, -9, 19],
-        [0, 8, 0, 22],
-        [5, 6, 8, 18],
-      ] as const) {
-        const bx = 64 + side * 41 + ox * side, by = 84 + oy;
-        poly(c, [bx - 2.2, by, bx + tipX * side * 0.55, by + tipY * 0.72, bx + 2.4, by + 1], '#fff2d6', INK, 1.25);
-      }
-    }
-
-    // V-tapered hunched muscular demon torso (broad armored shoulders -> lean sinewy waist)
-    const torsoPts = [28, 44, 46, 32, 82, 32, 100, 44, 92, 72, 78, 95, 50, 95, 36, 72];
-    const tg = c.createRadialGradient(58, 48, 6, 64, 65, 48);
-    tg.addColorStop(0, '#f0717a');
-    tg.addColorStop(0.42, '#bd3a52');
-    tg.addColorStop(0.78, '#752239');
-    tg.addColorStop(1, '#3c1224');
-    poly(c, torsoPts, tg, INK, 2.0);
-
-    clipPoly(c, torsoPts, () => {
-      // Dark under-ribs & waist shadow
-      const ao = c.createLinearGradient(64, 68, 64, 96);
-      ao.addColorStop(0, 'rgba(36, 10, 24, 0)');
-      ao.addColorStop(1, 'rgba(30, 8, 22, 0.62)');
-      c.fillStyle = ao;
-      c.fillRect(28, 66, 72, 32);
-      // Layered dark crimson shoulder plates
-      poly(c, [26, 44, 46, 32, 54, 52, 33, 60], '#6e1f36', INK, 1.4);
-      poly(c, [102, 44, 82, 32, 74, 52, 95, 60], '#59182d', INK, 1.4);
-      // Sculpted pectoral & abdominal rib ridges
-      c.strokeStyle = 'rgba(255, 190, 178, 0.52)';
-      c.lineWidth = 1.6;
-      c.beginPath();
-      c.moveTo(43, 68);
-      c.quadraticCurveTo(54, 73, 63, 70);
-      c.moveTo(85, 68);
-      c.quadraticCurveTo(74, 73, 65, 70);
-      c.stroke();
-      c.strokeStyle = 'rgba(52, 14, 28, 0.55)';
-      c.lineWidth = 1.5;
-      for (const ry of [76, 84]) {
-        c.beginPath();
-        c.moveTo(51, ry);
-        c.quadraticCurveTo(64, ry + 3, 77, ry);
-        c.stroke();
-      }
-      // Subtle glowing ember core scar on sternum
-      const cg = c.createRadialGradient(64, 77, 1, 64, 77, 10);
-      cg.addColorStop(0, 'rgba(255, 186, 98, 0.72)');
-      cg.addColorStop(1, 'rgba(255, 92, 62, 0)');
-      c.fillStyle = cg;
-      c.beginPath();
-      c.arc(64, 77, 10, 0, Math.PI * 2);
-      c.fill();
-    });
-
-    // Dark tattered loin-belt framing the waist
-    poly(c, [46, 86, 82, 86, 78, 96, 64, 99, 50, 96], '#3a1b2d', INK, 1.6);
-    rivet(c, 64, 91, 2.0);
-
-    // Swept dramatic curved demon horns flanking the head
-    for (const side of [-1, 1] as const) {
-      const bx = 64 + side * 20;
-      const hornPts = [
-        bx, 36,
-        bx + side * 14, 24,
-        bx + side * 24, 6,
-        bx + side * 8, 17,
-        bx - side * 5, 28,
-      ];
-      const hg = c.createLinearGradient(bx - side * 4, 34, bx + side * 24, 7);
-      hg.addColorStop(0, '#4f1b2e');
-      hg.addColorStop(0.34, '#c79b80');
-      hg.addColorStop(0.75, '#f7e6c4');
+      const bx = 64 + side * 24;
+      const hornPts = [bx, 42, bx + side * 15, 14, bx + side * 2, 26, bx - side * 10, 32];
+      const hg = c.createLinearGradient(bx - side * 6, 38, bx + side * 14, 14);
+      hg.addColorStop(0, '#782d44');
+      hg.addColorStop(0.36, '#d9b498');
+      hg.addColorStop(0.8, '#faebd0');
       hg.addColorStop(1, '#fffaf0');
       poly(c, hornPts, hg, INK, 1.85);
       clipPoly(c, hornPts, () => {
-        c.strokeStyle = 'rgba(92, 46, 48, 0.65)';
+        c.strokeStyle = 'rgba(116, 62, 62, 0.58)';
         c.lineWidth = 1.3;
-        for (let r = 0; r < 4; r++) {
-          const t = 0.24 + r * 0.17;
-          const hx = bx + side * 21 * t;
-          const hy = 32 - 22 * t;
-          c.beginPath();
-          c.moveTo(hx - side * 4, hy + 4);
-          c.lineTo(hx + side * 4, hy - 2);
-          c.stroke();
+        for (let r = 0; r < 3; r++) {
+          const t = 0.25 + r * 0.2;
+          const hx = bx - side * 4 + side * 18 * t;
+          const hy = 35 - 19 * t;
+          c.beginPath(); c.moveTo(hx - side * 3.5, hy + 3.5); c.lineTo(hx + side * 3.5, hy - 1.5); c.stroke();
         }
       });
     }
 
-    // Distinct forward-thrust angular Bloodfang beast head & horned brow crest
-    const headPts = [37, 43, 47, 25, 64, 21, 81, 25, 91, 43, 82, 64, 64, 70, 46, 64];
-    const hdg = c.createRadialGradient(58, 34, 4, 64, 46, 30);
-    hdg.addColorStop(0, '#ff8d8e');
-    hdg.addColorStop(0.48, '#c93e56');
-    hdg.addColorStop(1, '#631c33');
-    poly(c, headPts, hdg, INK, 2.0);
-    // Crown brow armor plate & warm rim highlight
-    poly(c, [46, 27, 64, 21.5, 82, 27, 75, 38, 64, 42, 53, 38], '#8c263f', INK, 1.3);
-    c.strokeStyle = 'rgba(255, 224, 214, 0.72)';
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.moveTo(49, 27);
-    c.lineTo(64, 23);
-    c.lineTo(79, 27);
-    c.stroke();
+    // Compact squat crimson imp body (distinct round-pear mob silhouette, NOT a tall boss)
+    const bodyPts = [29, 54, 34, 34, 64, 28, 94, 34, 99, 54, 95, 84, 79, 96, 49, 96, 33, 84];
+    const bg = c.createRadialGradient(54, 46, 5, 64, 64, 46);
+    bg.addColorStop(0, '#ff9aa0');
+    bg.addColorStop(0.45, '#d6516a');
+    bg.addColorStop(0.82, '#8c2b46');
+    bg.addColorStop(1, '#4f182e');
+    poly(c, bodyPts, bg, INK, 2.0);
 
-    // Fierce slanted molten-amber predator eyes
-    glowEye(c, 51.5, 45.5, 4.9, 4.3, '#ffdf6b', 'rgba(255, 184, 58, 0.75)', true);
-    glowEye(c, 76.5, 45.5, 4.9, 4.3, '#ffdf6b', 'rgba(255, 184, 58, 0.75)', true);
-    c.strokeStyle = '#381020';
-    c.lineWidth = 3.6;
-    c.beginPath();
-    c.moveTo(40, 38);
-    c.lineTo(58, 43.5);
-    c.moveTo(88, 38);
-    c.lineTo(70, 43.5);
-    c.stroke();
-
-    // Wide roaring fang-lined beast maw with ember glow throat
-    const jawPts = [47, 55, 64, 52, 81, 55, 76, 66, 64, 68, 52, 66];
-    const jg = c.createLinearGradient(64, 52, 64, 68);
-    jg.addColorStop(0, '#240b18');
-    jg.addColorStop(0.6, '#5e1427');
-    jg.addColorStop(1, '#c94336');
-    poly(c, jawPts, jg, INK, 1.75);
-    // Oversized curved outer sabre fangs + inner teeth
-    poly(c, [49.5, 54.5, 53.5, 67, 56.5, 54.5], '#fff4db', INK, 1.2);
-    poly(c, [71.5, 54.5, 74.5, 67, 78.5, 54.5], '#fff4db', INK, 1.2);
-    for (const fx of [59, 65]) poly(c, [fx, 53.5, fx + 2.2, 60.5, fx + 4.4, 53.5], '#f5e2c4', INK, 1.0);
-    for (const fx of [56.5, 67.5]) poly(c, [fx, 66.5, fx + 2, 61.5, fx + 4, 66.5], '#f2dec0', INK, 0.95);
-  } else if (kind === 'swift') {
-    // Redesigned Jade Scythe-Mantis: sleek insectoid-drake stalker with veined speed wings,
-    // sweeping twin razor forearm scythe-blades, segmented emerald thorax & agile raptor legs.
-    // Legs kept cleanly inside ENEMY_LEGS.swift (y>=95, left 18..64 pivot 45, right 64..110 pivot 83).
-    for (const [px, side] of [[45, -1], [83, 1]] as const) {
-      const legPts = [
-        px - 5 * side, 92,
-        px + 6 * side, 92,
-        px + 12 * side, 103,
-        px + 2 * side, 113,
-        px + 14 * side, 121,
-        px - 5 * side, 120,
-        px - 9 * side, 111,
-        px - 2 * side, 102,
-      ];
-      const lg = c.createLinearGradient(px - 10, 92, px + 14, 122);
-      lg.addColorStop(0, '#9be06b');
-      lg.addColorStop(0.55, '#3b7347');
-      lg.addColorStop(1, '#1b382d');
-      poly(c, legPts, lg, INK, 1.8);
-      // Angular knee spur & pale-lime shin edge
-      poly(c, [px + 6 * side, 100, px + 16 * side, 99, px + 9 * side, 107], '#dcf7a6', INK, 1.25);
-      // Twin needle raptor talons
-      for (const ox of [-2, 5]) {
-        poly(c, [px + ox * side, 117, px + (ox + 6) * side, 125, px + (ox - 2.5) * side, 122], '#f2fad0', INK, 1.2);
-      }
-    }
-
-    // Swept-back translucent veined speed wings (aerodynamic mantis silhouettes)
-    for (const side of [-1, 1] as const) {
-      const wingPts = [
-        64 + side * 12, 46,
-        64 + side * 52, 24,
-        64 + side * 60, 44,
-        64 + side * 45, 66,
-        64 + side * 16, 64,
-      ];
-      const wg = c.createLinearGradient(64 + side * 12, 44, 64 + side * 58, 28);
-      wg.addColorStop(0, 'rgba(72, 168, 122, 0.85)');
-      wg.addColorStop(0.55, 'rgba(132, 232, 152, 0.58)');
-      wg.addColorStop(1, 'rgba(218, 255, 196, 0.32)');
-      poly(c, wingPts, wg, '#234a39', 1.65);
-      // Delicate luminous wing veins
-      c.strokeStyle = 'rgba(222, 255, 186, 0.72)';
-      c.lineWidth = 1.2;
+    clipPoly(c, bodyPts, () => {
+      const ao = c.createLinearGradient(64, 74, 64, 98);
+      ao.addColorStop(0, 'rgba(38, 12, 28, 0)');
+      ao.addColorStop(1, 'rgba(32, 10, 26, 0.58)');
+      c.fillStyle = ao;
+      c.fillRect(28, 72, 72, 28);
+      // Warm crown rim highlight
+      c.strokeStyle = 'rgba(255, 228, 224, 0.65)';
+      c.lineWidth = 2.4;
       c.beginPath();
-      c.moveTo(64 + side * 16, 48);
-      c.lineTo(64 + side * 50, 31);
-      c.moveTo(64 + side * 18, 53);
-      c.lineTo(64 + side * 53, 44);
-      c.moveTo(64 + side * 18, 58);
-      c.lineTo(64 + side * 43, 59);
+      c.arc(63, 56, 26, -Math.PI * 0.82, -Math.PI * 0.18);
       c.stroke();
-    }
-
-    // Iconic twin sweeping razor mantis forearm scythe-blades
-    for (const side of [-1, 1] as const) {
-      // Upper muscular forearm
-      const armPts = [
-        64 + side * 15, 50,
-        64 + side * 34, 48,
-        64 + side * 43, 62,
-        64 + side * 31, 68,
-        64 + side * 16, 61,
-      ];
-      const ag = c.createLinearGradient(64 + side * 14, 48, 64 + side * 43, 68);
-      ag.addColorStop(0, '#9be06e');
-      ag.addColorStop(1, '#315e3e');
-      poly(c, armPts, ag, INK, 1.75);
-
-      // Sweeping curved razor scythe blade
-      const bladePts = [
-        64 + side * 38, 56,
-        64 + side * 58, 68,
-        64 + side * 52, 95,
-        64 + side * 35, 86,
-        64 + side * 43, 73,
-        64 + side * 30, 65,
-      ];
-      const bg = c.createLinearGradient(64 + side * 34, 56, 64 + side * 58, 95);
-      bg.addColorStop(0, '#f4ffcf');
-      bg.addColorStop(0.4, '#9ee670');
-      bg.addColorStop(0.85, '#3b7349');
-      bg.addColorStop(1, '#1e3e32');
-      poly(c, bladePts, bg, INK, 1.85);
-      // Razor-bright outer bevel highlight
-      c.strokeStyle = '#f8ffe0';
-      c.lineWidth = 2.1;
-      c.beginPath();
-      c.moveTo(64 + side * 40, 58);
-      c.quadraticCurveTo(64 + side * 57, 72, 64 + side * 51.5, 92.5);
-      c.stroke();
-    }
-
-    // Slender segmented emerald-chitin mantis thorax & narrow hourglass hunter waist
-    const thoraxPts = [44, 48, 64, 38, 84, 48, 77, 74, 79, 95, 64, 100, 49, 95, 51, 74];
-    const sg = c.createLinearGradient(44, 38, 84, 99);
-    sg.addColorStop(0, '#cdf27c');
-    sg.addColorStop(0.45, '#5da34c');
-    sg.addColorStop(0.85, '#2b543b');
-    sg.addColorStop(1, '#173028');
-    poly(c, thoraxPts, sg, INK, 1.95);
-
-    clipPoly(c, thoraxPts, () => {
-      // Segmented chitin bands + glowing chartreuse core ribs
-      c.strokeStyle = 'rgba(18, 42, 32, 0.68)';
-      c.lineWidth = 1.6;
-      for (const y of [58, 69, 80, 90]) {
-        c.beginPath();
-        c.moveTo(45, y);
-        c.quadraticCurveTo(64, y + 4, 83, y);
-        c.stroke();
-      }
-      // Luminous bio-energy sternum diamond
-      poly(c, [64, 52, 71, 63, 64, 75, 57, 63], '#e4ff9e', '#3d7840', 1.1);
-      // Right contour shadow
-      poly(c, [70, 42, 85, 48, 80, 96, 67, 99], 'rgba(14, 34, 28, 0.36)', INK, 0);
+      // Subtle lighter belly patch for classic mob charm
+      const belly = c.createRadialGradient(64, 83, 2, 64, 84, 18);
+      belly.addColorStop(0, 'rgba(255, 198, 192, 0.36)');
+      belly.addColorStop(1, 'rgba(255, 198, 192, 0)');
+      c.fillStyle = belly;
+      c.beginPath(); c.ellipse(64, 84, 18, 12, 0, 0, Math.PI * 2); c.fill();
     });
 
-    // Twin long swept-back serrated emerald crest-antennae
-    for (const side of [-1, 1] as const) {
-      const antPts = [
-        64 + side * 8, 25,
-        64 + side * 30, 5,
-        64 + side * 22, 19,
-        64 + side * 14, 30,
-      ];
-      const ag = c.createLinearGradient(64 + side * 8, 28, 64 + side * 30, 5);
-      ag.addColorStop(0, '#5a994a');
-      ag.addColorStop(1, '#ecffb0');
-      poly(c, antPts, ag, INK, 1.65);
+    // Big expressive fierce golden eyes & chunky brow ridge
+    glowEye(c, 50, 56, 5.4, 6.2, '#ffe076', 'rgba(255, 194, 76, 0.65)', true);
+    glowEye(c, 78, 56, 5.4, 6.2, '#ffe076', 'rgba(255, 194, 76, 0.65)', true);
+    c.strokeStyle = '#4f1a33';
+    c.lineWidth = 4.0;
+    c.beginPath();
+    c.moveTo(37, 46); c.lineTo(56, 52);
+    c.moveTo(91, 46); c.lineTo(72, 52);
+    c.stroke();
+    c.strokeStyle = '#ffd6d2';
+    c.lineWidth = 1.3;
+    c.beginPath();
+    c.moveTo(39, 44.2); c.lineTo(55, 49.4);
+    c.moveTo(89, 44.2); c.lineTo(73, 49.4);
+    c.stroke();
+
+    // Cheeky snarling fang-mouth
+    const mg = c.createLinearGradient(64, 67, 64, 83);
+    mg.addColorStop(0, '#2a0f1f');
+    mg.addColorStop(1, '#661d36');
+    c.fillStyle = mg;
+    c.strokeStyle = INK;
+    c.lineWidth = 1.9;
+    c.beginPath();
+    c.ellipse(64, 75, 16.5, 6.8, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#b03c5a';
+    c.beginPath(); c.ellipse(64, 79, 8.5, 2.4, 0, 0, Math.PI * 2); c.fill();
+    for (const [fx, h] of [[50.5, 10], [60.8, 8.5], [71, 10]] as const) {
+      poly(c, [fx, 69.5, fx + 3.2, 69.5 + h, fx + 6.4, 69.5], '#fff2d8', INK, 1.2);
+    }
+    if (includeFocus) {
+      paintMeleeArmCanvas(c, 'chaser', 'normal', 'left');
+      paintMeleeArmCanvas(c, 'chaser', 'normal', 'right');
+    }
+  } else if (kind === 'swift') {
+    // Classic compact crouched emerald blade-imp mob: zippy teardrop/beetle-imp carapace,
+    // swept little ear-fins, predatory yellow eyes & separate articulated curved sickle-arms.
+    // Legs kept cleanly inside ENEMY_LEGS.swift (y>=95, left 20..64 pivot 44, right 64..108 pivot 84).
+    for (const [px, side] of [[44, -1], [84, 1]] as const) {
+      const lg = c.createLinearGradient(px - 10, 92, px + 12, 120);
+      lg.addColorStop(0, '#a6e36d');
+      lg.addColorStop(0.55, '#467a47');
+      lg.addColorStop(1, '#203d30');
+      poly(c, [px - 6 * side, 92, px + 6 * side, 92, px + 11 * side, 104, px + 14 * side, 117, px - 6 * side, 117, px - 8 * side, 106], lg, INK, 1.75);
+      for (const ox of [-2, 4]) {
+        poly(c, [px + ox * side, 114, px + (ox + 6) * side, 122, px + (ox - 2.5) * side, 119], '#f0fac8', INK, 1.15);
+      }
     }
 
-    // Sculpted angular insectoid-drake predator head
-    const headPts = [44, 30, 54, 16, 64, 13, 74, 16, 84, 30, 74, 47, 64, 51, 54, 47];
-    const hdg = c.createLinearGradient(46, 14, 82, 50);
-    hdg.addColorStop(0, '#e3fc97');
-    hdg.addColorStop(0.5, '#6cb350');
-    hdg.addColorStop(1, '#2a5239');
-    poly(c, headPts, hdg, INK, 1.95);
-    // Forehead chevron crest + dark predator eye-mask
-    poly(c, [55, 22, 64, 15, 73, 22, 64, 31], '#f0ffb8', '#467a3f', 1.1);
-    poly(c, [46, 31, 64, 35, 82, 31, 77, 42, 64, 41, 51, 42], 'rgba(20, 40, 32, 0.72)', INK, 0);
+    // Swept little emerald ear-fins
+    for (const side of [-1, 1] as const) {
+      const eg = c.createLinearGradient(64 + side * 12, 36, 64 + side * 34, 12);
+      eg.addColorStop(0, '#5a9949');
+      eg.addColorStop(1, '#e8ffa8');
+      poly(c, [64 + side * 10, 34, 64 + side * 32, 12, 64 + side * 24, 34, 64 + side * 16, 44], eg, INK, 1.75);
+    }
 
-    // Slanted predatory golden-lime compound eyes
-    glowEye(c, 53, 35.5, 4.7, 3.8, '#fff078', 'rgba(255, 232, 84, 0.72)', true);
-    glowEye(c, 75, 35.5, 4.7, 3.8, '#fff078', 'rgba(255, 232, 84, 0.72)', true);
+    // Compact sleek emerald dart-imp carapace (keeps classic agile green-mob silhouette!)
+    const bodyPts = [33, 76, 41, 44, 64, 24, 87, 44, 95, 76, 79, 96, 49, 96];
+    const sg = c.createLinearGradient(34, 26, 94, 96);
+    sg.addColorStop(0, '#dbf78c');
+    sg.addColorStop(0.45, '#6cb550');
+    sg.addColorStop(0.82, '#356640');
+    sg.addColorStop(1, '#1d3b30');
+    poly(c, bodyPts, sg, INK, 2.0);
 
-    // Razor pincer mandibles
-    poly(c, [53, 44, 59, 54, 62, 46], '#f4fcc8', INK, 1.25);
-    poly(c, [75, 44, 69, 54, 66, 46], '#f4fcc8', INK, 1.25);
+    clipPoly(c, bodyPts, () => {
+      // Segmented chitin bands + specular highlight
+      c.strokeStyle = 'rgba(22, 48, 34, 0.52)';
+      c.lineWidth = 1.5;
+      for (const y of [48, 82]) {
+        c.beginPath(); c.moveTo(32, y + 4); c.quadraticCurveTo(64, y - 4, 96, y + 4); c.stroke();
+      }
+      poly(c, [37, 74, 59, 28, 67, 42, 54, 92], 'rgba(220, 252, 148, 0.42)', INK, 0);
+      poly(c, [75, 34, 96, 76, 80, 96, 68, 54], 'rgba(18, 38, 32, 0.36)', INK, 0);
+    });
+
+    // Compact forehead diamond crest & little dorsal spike
+    poly(c, [53, 44, 64, 28, 75, 44, 64, 52], '#ebffb0', '#487a40', 1.2);
+    poly(c, [60, 94, 64, 85, 68, 94], '#e8fcaa', INK, 1.2);
+
+    // Dark mask stripe + bright mischievous predatory eyes & grin
+    poly(c, [40, 54, 64, 59, 88, 54, 84, 69, 64, 67, 44, 69], 'rgba(20, 40, 32, 0.62)', INK, 0);
+    glowEye(c, 51.5, 61.5, 4.8, 5.2, '#ffec78', 'rgba(255, 228, 86, 0.68)', true);
+    glowEye(c, 76.5, 61.5, 4.8, 5.2, '#ffec78', 'rgba(255, 228, 86, 0.68)', true);
+    c.strokeStyle = '#1b3329';
+    c.lineWidth = 3.2;
+    c.beginPath();
+    c.moveTo(39, 51); c.lineTo(57, 57);
+    c.moveTo(89, 51); c.lineTo(71, 57);
+    c.stroke();
+
+    c.fillStyle = INK;
+    c.beginPath(); c.ellipse(64, 78, 12.5, 4.8, 0, 0, Math.PI * 2); c.fill();
+    for (const tx of [56, 64, 72]) poly(c, [tx - 2.3, 74.5, tx, 82, tx + 2.3, 74.5], '#faf8cc', INK, 0.95);
+
+    if (includeFocus) {
+      paintMeleeArmCanvas(c, 'swift', 'normal', 'left');
+      paintMeleeArmCanvas(c, 'swift', 'normal', 'right');
+    }
   } else if (kind === 'ranged') {
     // Twilight-violet arcane acolyte with velvet pleated robes, gilded rune trim & shadowed cowl.
     // Dark inner robe back-hem
@@ -779,27 +740,10 @@ export function paintCoreEnemyBodyCanvas(
       c.stroke();
     }
 
-    // Colossal riveted siege gauntlets
-    for (const [gPts, capPts, knuckles, rx] of [
-      [[14, 76, 40, 74, 43, 105, 18, 109, 9, 98], [17, 78.5, 36.5, 77.5, 38.5, 91, 15.5, 92], [19, 29], 22],
-      [[88, 74, 114, 76, 119, 98, 110, 109, 85, 105], [91.5, 77.5, 111, 78.5, 112.5, 92, 89.5, 91], [97, 107], 106],
-    ] as const) {
-      const gg = c.createLinearGradient(gPts[0], 74, gPts[4], 108);
-      gg.addColorStop(0, '#c2945c');
-      gg.addColorStop(0.6, '#8f683e');
-      gg.addColorStop(1, '#543c29');
-      poly(c, [...gPts], gg, INK, 1.9);
-      poly(c, [...capPts], '#e6c286', '#7d5a37', 1.1);
-      c.strokeStyle = '#4f3827';
-      c.lineWidth = 2.5;
-      for (const kx of knuckles) {
-        c.beginPath();
-        c.moveTo(kx, 93);
-        c.lineTo(kx, 103.5);
-        c.stroke();
-        rivet(c, kx, 93, 1.5);
-      }
-      rivet(c, rx, 84, 2.0);
+    // Colossal riveted siege gauntlets (omitted on armless -torso so articulated arms move independently)
+    if (includeFocus) {
+      paintMeleeArmCanvas(c, 'brute', 'normal', 'left');
+      paintMeleeArmCanvas(c, 'brute', 'normal', 'right');
     }
 
     // Reinforced war-belt buckle & glowing turquoise keystone core
@@ -948,97 +892,80 @@ export function paintVariantDetails(ctx: Ctx, variant: EnemyVariant, includeFocu
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   if (variant === 'splitter') {
-    // Glowing bioluminescent teal mitosis sacs erupting from hunched shoulders + radiant vertical fission crack
-    for (const [x, y] of [[31, 34], [97, 34]] as const) {
-      const aura = ctx.createRadialGradient(x, y, 2, x, y, 18);
+    // Glowing bioluminescent teal spore bulbs on compact imp crown + radiant vertical fission crack
+    for (const [x, y] of [[42, 24], [86, 24]] as const) {
+      const aura = ctx.createRadialGradient(x, y, 2, x, y, 16);
       aura.addColorStop(0, 'rgba(116, 255, 214, 0.78)');
       aura.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(x, y, 18, 0, Math.PI * 2);
+      ctx.arc(x, y, 16, 0, Math.PI * 2);
       ctx.fill();
 
-      const bulb = ctx.createRadialGradient(x - 3, y - 4, 1, x, y, 10.8);
+      const bulb = ctx.createRadialGradient(x - 2.6, y - 3.4, 1, x, y, 9.8);
       bulb.addColorStop(0, '#f4fffb');
       bulb.addColorStop(0.5, '#64ecc6');
       bulb.addColorStop(1, '#1c665d');
       ctx.fillStyle = bulb;
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.9;
+      ctx.lineWidth = 1.85;
       ctx.beginPath();
-      ctx.arc(x, y, 10.5, 0, Math.PI * 2);
+      ctx.arc(x, y, 9.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = '#1b544d';
-      ctx.lineWidth = 1.45;
-      ctx.beginPath();
-      ctx.moveTo(x - 3, y - 4);
-      ctx.lineTo(x + 1, y);
-      ctx.lineTo(x - 2, y + 6);
       ctx.stroke();
 
       ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
       ctx.beginPath();
-      ctx.ellipse(x - 3.6, y - 4.2, 3, 1.7, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(x - 3.2, y - 3.6, 2.7, 1.5, -0.5, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Glowing fission seam splitting brow & sternum
     ctx.beginPath();
-    ctx.moveTo(64, 24);
-    ctx.lineTo(60, 40);
-    ctx.lineTo(67, 54);
-    ctx.lineTo(61, 74);
-    ctx.lineTo(65, 92);
+    ctx.moveTo(64, 30);
+    ctx.lineTo(60, 50);
+    ctx.lineTo(67, 72);
+    ctx.lineTo(63, 94);
     ctx.strokeStyle = 'rgba(116, 255, 214, 0.65)';
-    ctx.lineWidth = 8.5;
+    ctx.lineWidth = 8.2;
     ctx.stroke();
     ctx.strokeStyle = '#194540';
-    ctx.lineWidth = 4.6;
+    ctx.lineWidth = 4.4;
     ctx.stroke();
     ctx.strokeStyle = '#c8ffe8';
     ctx.lineWidth = 2.0;
     ctx.stroke();
-    // Glowing teal mitosis core & knee nodes
-    jewel(ctx, 64, 77, 6.2, '#4ee0be', '#e8fff9', 'rgba(112, 255, 218, 0.72)');
-    for (const [x, y] of [[45, 103], [82, 103]]) {
+    for (const [x, y] of [[46, 103], [82, 103]]) {
       ctx.fillStyle = '#92fae0';
       ctx.beginPath();
-      ctx.ellipse(x, y, 4.5, 2.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y, 4.2, 2.6, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    if (includeFocus) {
+      paintMeleeArmCanvas(ctx, 'chaser', 'splitter', 'left');
+      paintMeleeArmCanvas(ctx, 'chaser', 'splitter', 'right');
+    }
   } else if (variant === 'dasher') {
-    // Blazing forged-amber lance-horn jutting from crown + superheated scythe edges + thorax chevrons
-    const hg = ctx.createLinearGradient(52, 1, 76, 28);
+    // Blazing forged-amber charging horn on compact dart-imp brow + kinetic speed chevrons
+    const hg = ctx.createLinearGradient(52, 4, 76, 30);
     hg.addColorStop(0, '#fff7cc');
     hg.addColorStop(0.45, '#ff943d');
     hg.addColorStop(1, '#9e3522');
-    poly(ctx, [53, 22, 64, 0.5, 75, 22, 64, 29], hg, INK, 1.9);
-    poly(ctx, [58, 21, 64, 4.5, 70, 21], '#ffebb3', INK, 0);
-    // Superheated glowing orange edges on both mantis scythes
-    for (const side of [-1, 1] as const) {
+    poly(ctx, [51, 28, 64, 4, 77, 28, 64, 34], hg, INK, 1.9);
+    poly(ctx, [57, 26, 64, 8.5, 71, 26], '#ffebb3', INK, 0);
+    for (const y of [76, 89]) {
       ctx.strokeStyle = 'rgba(255, 146, 62, 0.72)';
-      ctx.lineWidth = 6.2;
+      ctx.lineWidth = 6.0;
       ctx.beginPath();
-      ctx.moveTo(64 + side * 40, 58);
-      ctx.quadraticCurveTo(64 + side * 57, 72, 64 + side * 51.5, 92.5);
-      ctx.stroke();
-      ctx.strokeStyle = '#fff0b8';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-    }
-    // Kinetic speed chevrons along slender thorax
-    for (const y of [68, 82]) {
-      ctx.strokeStyle = 'rgba(255, 146, 62, 0.75)';
-      ctx.lineWidth = 6.2;
-      ctx.beginPath();
-      ctx.moveTo(51, y);
+      ctx.moveTo(49, y);
       ctx.lineTo(64, y - 8);
-      ctx.lineTo(77, y);
+      ctx.lineTo(79, y);
       ctx.stroke();
       ctx.strokeStyle = '#ffebb3';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.3;
       ctx.stroke();
+    }
+    if (includeFocus) {
+      paintMeleeArmCanvas(ctx, 'swift', 'dasher', 'left');
+      paintMeleeArmCanvas(ctx, 'swift', 'dasher', 'right');
     }
   } else if (variant === 'volley') {
     if (includeFocus) {
@@ -1060,20 +987,9 @@ export function paintVariantDetails(ctx: Ctx, variant: EnemyVariant, includeFocu
       ctx.fill();
     }
   } else if (variant === 'guardian') {
-    // Frost-forged steel tower shield — exact clip polygon [10,61],[44,53],[52,83],[32,113],[9,93]
-    const shPts = [10, 61, 44, 53, 52, 83, 32, 113, 9, 93];
-    const sh = ctx.createLinearGradient(10, 54, 50, 112);
-    sh.addColorStop(0, '#e2f9ff');
-    sh.addColorStop(0.4, '#79acc4');
-    sh.addColorStop(1, '#2b4d69');
-    poly(ctx, shPts, sh, INK, 2.2);
-    clipPoly(ctx, shPts, () => {
-      // Diagonal polished steel glint
-      poly(ctx, [12, 74, 46, 56, 49, 64, 15, 84], 'rgba(255, 255, 255, 0.28)', INK, 0);
-    });
-    poly(ctx, [15, 65, 41, 59, 47, 82, 31, 105, 14, 90], '#5a8ca8', '#e0f6ff', 1.5);
-    jewel(ctx, 30, 82, 11.8, '#7ce0f5', '#ebffff', 'rgba(146, 238, 255, 0.72)');
-    for (const [rx, ry] of [[16, 67], [40, 63], [43, 83], [31, 103], [16, 90]]) rivet(ctx, rx, ry, 1.8);
+    if (includeFocus) {
+      paintMeleeArmCanvas(ctx, 'brute', 'guardian', 'left');
+    }
     // Reinforced steel brow crest
     const bp = ctx.createLinearGradient(45, 12, 83, 19);
     bp.addColorStop(0, '#d2f2ff');
