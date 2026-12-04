@@ -33,6 +33,7 @@ import type { DamageSource } from '../ultimates/UltimateCharge';
 import { CombatEffects } from '../effects/CombatEffects';
 import { prepareEnemyTextures, enemyTexture, enemyArtScale } from '../art/CharacterTextures';
 import { EnemyLocomotion } from './EnemyLocomotion';
+import { computeEnemyPose } from './enemyAnimation';
 
 interface Burning { spec:BurnSpec; remaining:number; wait:number; spread:boolean; view:Phaser.GameObjects.Image }
 export interface Enemy {
@@ -176,7 +177,7 @@ export class EnemySystem {
     const background = this.scene.add.rectangle(0, -spec.radius - 18, spec.radius * 2, 5, 0x211d26).setStrokeStyle(1, 0x473843);
     const bar = this.scene.add.rectangle(-spec.radius, -spec.radius - 18, spec.radius * 2, 3, 0xe29a9c).setOrigin(0, 0.5);
     view.add([shadow, warning, aimLine, body, background, bar]).setAlpha(0.45);
-    const motion = new EnemyLocomotion(this.scene, view, body, shadow, spec.kind, this.nextId);
+    const motion = new EnemyLocomotion(this.scene, view, body, shadow, spec.kind, this.nextId, variant);
     let bossMark: Phaser.GameObjects.Image | null = null;
     if (isBoss(spec.kind)) {
       background.setY(-spec.radius - 42);bar.setY(-spec.radius - 42).setFillStyle(0xffb36f);
@@ -475,26 +476,30 @@ export class EnemySystem {
 
   /** Pose only moves the sprite inside its container; collision and warning stay fixed. */
   private animate(enemy: Enemy): void {
-    const {spec, body, aim} = enemy;
+    const { spec, body, aim } = enemy;
     if (isBoss(spec.kind)) { this.bosses.pose(enemy); return; }
     const base = enemyArtScale(spec.kind, spec.radius);
     const charge = enemy.windup > 0 ? 1 - enemy.windup / this.attackWindup(enemy) : 0;
     const strike = enemy.attackTime > 0 ? Math.sin((1 - enemy.attackTime / 230) * Math.PI) : 0;
-    if (spec.kind === 'bomber') {
-      const pulse = charge > 0 ? Math.sin(enemy.windup / 55) * 0.035 * charge : 0;
-      body.setPosition(0, -3).setScale(base * (1 + charge * 0.2 + pulse)).setRotation(0);
-      body.setFlipX(enemy.motion.facing < 0);
-      enemy.motion.apply(body, enemy.windup > 0);
-      return;
-    }
-    const ranged = spec.kind === 'ranged' || spec.kind === 'artillery' || spec.kind === 'priest', brute = spec.kind === 'brute';
-    const thrust = (ranged ? -6 : brute ? 18 : 12) * strike - charge * 6;
-    body.setPosition(aim.x * thrust, -3 + aim.y * thrust - charge * (brute ? 12 : 4));
-    body.setScale(base * (1 - charge * 0.12 + strike * 0.12), base * (1 + charge * 0.12 - strike * 0.1));
-    body.setRotation((aim.x < 0 ? -1 : 1) * (-charge * 0.16 + strike * (ranged ? -0.16 : 0.22)));
-    const attacking = enemy.windup > 0 || enemy.attackTime > 0 || enemy.dashTime > 0;
-    body.setFlipX(attacking ? aim.x < 0 : enemy.motion.facing < 0);
-    enemy.motion.apply(body, attacking);
+    const pose = computeEnemyPose({
+      kind: spec.kind,
+      variant: enemy.variant,
+      baseScale: base,
+      facing: enemy.motion.facing,
+      aimX: aim.x,
+      aimY: aim.y,
+      idlePhase: enemy.motion.idlePhase,
+      walkPhase: enemy.motion.phase,
+      walkAmount: enemy.motion.amount,
+      moveDx: enemy.motion.moveDx,
+      moveDy: enemy.motion.moveDy,
+      charge,
+      strike,
+      dashing: enemy.dashTime > 0,
+      flash: enemy.flash > 0 ? Math.min(1, enemy.flash / 110) : 0,
+      windupMs: enemy.windup,
+    });
+    enemy.motion.applyPose(body, pose);
   }
 
   freeze(enemy: Enemy, duration: number, execution=true): void {

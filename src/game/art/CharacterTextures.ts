@@ -3,7 +3,8 @@ import { prepareWeaverTextures } from './WeaverTextures';
 import { prepareGuardianTextures } from './GuardianTextures';
 import { paintCoreEnemyCanvas, paintTripleArtilleryCanvas, paintVariantDetails } from './EnemyModelDetails';
 import { prepareSpecialEnemyTextures } from './SpecialEnemyTextures';
-import { prepareEnemyLegTextures } from './EnemyLegTextures';
+import { ENEMY_ART_RES, prepareEnemyLegTextures } from './EnemyLegTextures';
+import { enemyArtScale } from '../enemies/enemyAnimation';
 import type Phaser from 'phaser';
 import type { EnemyKind } from '../enemies/roster';
 import type { EnemyVariant } from '../enemies/variants';
@@ -28,17 +29,20 @@ type Ctx = CanvasRenderingContext2D;
 
 export const enemyTexture = (kind: EnemyKind, variant: EnemyVariant = 'normal'): string =>
   `enemy-${kind}-detail${variant === 'normal' ? '' : `-${variant}`}`;
-/** Double-resolution source art keeps the original logical size and hit radius. */
-export const enemyArtScale = (kind: EnemyKind, radius: number): number => radius / (kind === 'brute' ? 58 : 40);
+export { enemyArtScale };
 
 export function prepareEnemyTextures(scene: Phaser.Scene): void {
   prepareSpecialEnemyTextures(scene);
   prepareWeaverTextures(scene);
   prepareAstrolabeTextures(scene);
+  const size = 128 * ENEMY_ART_RES;
   const canvasTex = (key: string, paint: (ctx: Ctx) => void): void => {
     if (scene.textures.exists(key)) return;
-    const art = scene.textures.createCanvas(key, 128, 128)!;
+    const art = scene.textures.createCanvas(key, size, size)!;
+    art.context.save();
+    art.context.scale(ENEMY_ART_RES, ENEMY_ART_RES);
     paint(art.context);
+    art.context.restore();
     art.refresh();
   };
   for (const kind of ['chaser', 'swift', 'ranged', 'brute', 'artillery'] as const) {
@@ -49,10 +53,15 @@ export function prepareEnemyTextures(scene: Phaser.Scene): void {
   // Distinct silhouettes and insignia remain visible through hit/ice tinting.
   const variants: [EnemyKind, EnemyVariant][] = [['chaser', 'splitter'], ['swift', 'dasher'], ['ranged', 'volley'], ['brute', 'guardian']];
   for (const [kind, variant] of variants) {
-    canvasTex(enemyTexture(kind, variant), ctx => {
-      ctx.drawImage(scene.textures.get(enemyTexture(kind)).getSourceImage() as HTMLCanvasElement, 0, 0);
-      paintVariantDetails(ctx, variant);
-    });
+    const key = enemyTexture(kind, variant);
+    if (scene.textures.exists(key)) continue;
+    const art = scene.textures.createCanvas(key, size, size)!;
+    art.context.drawImage(scene.textures.get(enemyTexture(kind)).getSourceImage() as HTMLCanvasElement, 0, 0);
+    art.context.save();
+    art.context.scale(ENEMY_ART_RES, ENEMY_ART_RES);
+    paintVariantDetails(art.context, variant);
+    art.context.restore();
+    art.refresh();
   }
   prepareEnemyLegTextures(scene);
 }

@@ -1,75 +1,168 @@
 import type Phaser from 'phaser';
-import { enemyLegLayout, LEG_OVERLAP } from '../art/EnemyLegTextures';
+import { ENEMY_ART_RES, enemyFocusLayout, enemyLegLayout, LEG_OVERLAP, type EnemyFocusLayout } from '../art/EnemyLegTextures';
+import { computeEnemyPose, type EnemyPoseOutput } from './enemyAnimation';
 import type { EnemyKind } from './roster';
+import type { EnemyVariant } from './variants';
 
-/** Distance-driven gait. Each legged actor owns exactly two images, freed by its view. */
+/** Distance-driven gait & active-time idle/focus motion. Every sub-image is owned by the enemy container. */
 export class EnemyLocomotion {
-  readonly legs:Phaser.GameObjects.Image[]=[];
-  phase:number;
-  amount=0;
-  facing=1;
-  private dx=1;
-  private dy=0;
+  readonly legs: Phaser.GameObjects.Image[] = [];
+  readonly focus: Phaser.GameObjects.Image | null = null;
+  phase: number;
+  idlePhase: number;
+  amount = 0;
+  facing = 1;
+  private dx = 1;
+  private dy = 0;
   private readonly layout;
-  constructor(scene:Phaser.Scene, view:Phaser.GameObjects.Container, body:Phaser.GameObjects.Image,
-    private shadow:Phaser.GameObjects.Ellipse, private kind:EnemyKind, seed:number) {
-    this.phase=seed*2.39996%(Math.PI*2);
-    this.layout=enemyLegLayout(kind);
-    if(this.layout) {
-      const key=body.texture.key;
-      for(const side of ['left','right'])this.legs.push(scene.add.image(0,0,`${key}-${side}`).setOrigin(0,0));
-      view.addAt(this.legs,view.getIndex(body));body.setTexture(`${key}-torso`);
+  private readonly focusLayout: EnemyFocusLayout | null;
+
+  constructor(
+    scene: Phaser.Scene,
+    view: Phaser.GameObjects.Container,
+    body: Phaser.GameObjects.Image,
+    private shadow: Phaser.GameObjects.Ellipse,
+    private kind: EnemyKind,
+    seed: number,
+    private variant: EnemyVariant = 'normal',
+  ) {
+    this.phase = (seed * 2.39996) % (Math.PI * 2);
+    this.idlePhase = (seed * 1.61803) % (Math.PI * 2);
+    this.layout = enemyLegLayout(kind);
+    this.focusLayout = enemyFocusLayout(kind, variant);
+    const key = body.texture.key;
+    if (this.layout) {
+      for (const side of ['left', 'right']) this.legs.push(scene.add.image(0, 0, `${key}-${side}`).setOrigin(0, 0));
+      view.addAt(this.legs, view.getIndex(body));
+      body.setTexture(`${key}-torso`);
+    } else if (this.focusLayout && scene.textures.exists(`${key}-torso`) && scene.textures.exists(`${key}-focus`)) {
+      const focusImg = scene.add.image(0, 0, `${key}-focus`);
+      const bodyIndex = view.getIndex(body);
+      view.addAt(focusImg, this.focusLayout.behind ? bodyIndex : bodyIndex + 1);
+      body.setTexture(`${key}-torso`);
+      this.focus = focusImg;
     }
-    this.apply(body,false);
+    this.applyPose(
+      body,
+      computeEnemyPose({
+        kind,
+        variant,
+        baseScale: body.scaleX,
+        facing: this.facing,
+        aimX: 1,
+        aimY: 0,
+        idlePhase: this.idlePhase,
+        walkPhase: this.phase,
+        walkAmount: 0,
+        moveDx: 0,
+        moveDy: 0,
+        charge: 0,
+        strike: 0,
+        dashing: false,
+        flash: 0,
+        windupMs: 0,
+      }),
+    );
   }
-  advance(delta:number,dx:number,dy:number):void {
-    if(delta<=0)return;
-    const distance=Math.hypot(dx,dy), moving=distance>0.001;
-    const blend=1-Math.exp(-delta/(moving?65:90));
-    this.amount+=(Number(moving)-this.amount)*blend;
-    if(this.amount<0.001)this.amount=0;
-    if(!moving)return;
-    this.dx=dx/distance;this.dy=dy/distance;
-    if(Math.abs(this.dx)>0.15)this.facing=this.dx<0?-1:1;
-    const stride=this.kind==='swift'?64:this.kind==='brute'?60:this.kind==='bomber'?48:64;
-    this.phase=(this.phase+distance/stride*Math.PI*2)%(Math.PI*2);
+
+  get moveDx(): number { return this.dx; }
+  get moveDy(): number { return this.dy; }
+
+  advance(delta: number, dx: number, dy: number): void {
+    if (delta <= 0) return;
+    this.idlePhase = (this.idlePhase + (delta / 1000) * Math.PI * 2 * 0.55) % (Math.PI * 200);
+    const distance = Math.hypot(dx, dy);
+    const moving = distance > 0.001;
+    const blend = 1 - Math.exp(-delta / (moving ? 65 : 90));
+    this.amount += (Number(moving) - this.amount) * blend;
+    if (this.amount < 0.001) this.amount = 0;
+    if (!moving) return;
+    this.dx = dx / distance;
+    this.dy = dy / distance;
+    if (Math.abs(this.dx) > 0.15) this.facing = this.dx < 0 ? -1 : 1;
+    const stride = this.kind === 'swift' ? 58 : this.kind === 'brute' ? 58 : this.kind === 'bomber' ? 46 : 60;
+    this.phase = (this.phase + (distance / stride) * Math.PI * 2) % (Math.PI * 2);
   }
-  stop():void {this.amount=0;}
-  apply(body:Phaser.GameObjects.Image, attacking:boolean):void {
-    const amount=attacking?0:this.amount;
-    let bob=0;
-    if(amount) {
-      const step=Math.sin(this.phase), bounce=Math.abs(Math.cos(this.phase));
-      const heavy=this.kind==='brute'||this.kind==='bomber';
-      bob=bounce*amount*(heavy?1.5:2.3);
-      body.y-=bob;
-      body.rotation+=step*amount*(heavy?0.045:0.075);
-      body.scaleY*=1-bounce*amount*0.025;
-    }
-    if(this.layout) {
-      const {layout}=this, flip=body.flipX?-1:1;
-      const cos=Math.cos(body.rotation),sin=Math.sin(body.rotation);
-      for(let i=0;i<2;i++) {
-        const leg=this.legs[i], step=Math.sin(this.phase+i*Math.PI);
-        const lift=Math.max(0,Math.cos(this.phase+i*Math.PI))*amount;
-        const pivot=i===0?layout.pivotLeft:layout.pivotRight;
-        const x=(pivot-64)*flip*body.scaleX+step*amount*this.dx*5;
-        const y=(layout.y-64)*body.scaleY+step*amount*this.dy*2-lift*3;
-        const origin=(pivot-(i===0?layout.left:layout.right))/layout.width;
-        leg.setOrigin(body.flipX?1-origin:origin,LEG_OVERLAP/leg.height);
-        leg.setPosition(body.x+x*cos-y*sin,body.y+x*sin+y*cos+bob);
-        leg.setScale(body.scaleX,body.scaleY).setFlipX(body.flipX);
-        leg.setRotation(body.rotation+step*amount*(this.kind==='swift'?0.3:0.16)*flip);
+
+  stop(): void { this.amount = 0; }
+
+  apply(body: Phaser.GameObjects.Image, attacking: boolean): void {
+    this.applyPose(
+      body,
+      computeEnemyPose({
+        kind: this.kind,
+        variant: this.variant,
+        baseScale: body.scaleX,
+        facing: this.facing,
+        aimX: this.facing,
+        aimY: 0,
+        idlePhase: this.idlePhase,
+        walkPhase: this.phase,
+        walkAmount: this.amount,
+        moveDx: this.dx,
+        moveDy: this.dy,
+        charge: attacking ? 0.5 : 0,
+        strike: 0,
+        dashing: false,
+        flash: 0,
+        windupMs: 0,
+      }),
+    );
+  }
+
+  applyPose(body: Phaser.GameObjects.Image, pose: EnemyPoseOutput): void {
+    body.setPosition(pose.bodyX, pose.bodyY);
+    body.setScale(pose.scaleX, pose.scaleY);
+    body.setRotation(pose.rotation);
+    body.setFlipX(pose.flipX);
+
+    const flip = pose.flipX ? -1 : 1;
+    const cos = Math.cos(pose.rotation);
+    const sin = Math.sin(pose.rotation);
+    const logicalScaleX = pose.scaleX * ENEMY_ART_RES;
+    const logicalScaleY = pose.scaleY * ENEMY_ART_RES;
+
+    if (this.layout) {
+      const { layout } = this;
+      const activeWalk = pose.legsLocked ? 0 : this.amount;
+      for (let i = 0; i < 2; i++) {
+        const leg = this.legs[i];
+        const step = Math.sin(this.phase + i * Math.PI);
+        const lift = Math.max(0, Math.cos(this.phase + i * Math.PI)) * activeWalk;
+        const pivot = i === 0 ? layout.pivotLeft : layout.pivotRight;
+        const spread = (i === 0 ? -1 : 1) * pose.legSpread;
+        const x = (pivot - 64 + spread) * flip * logicalScaleX + step * activeWalk * this.dx * pose.legStrideX;
+        const y = (layout.y - 64) * logicalScaleY + step * activeWalk * this.dy * pose.legStrideY - lift * pose.legLiftScale;
+        const origin = (pivot - (i === 0 ? layout.left : layout.right)) / layout.width;
+        leg.setOrigin(pose.flipX ? 1 - origin : origin, (LEG_OVERLAP * ENEMY_ART_RES) / leg.height);
+        leg.setPosition(body.x + x * cos - y * sin, body.y + x * sin + y * cos + pose.bob);
+        leg.setScale(body.scaleX, body.scaleY).setFlipX(pose.flipX);
+        leg.setRotation(pose.legsLocked ? body.rotation : body.rotation + step * activeWalk * pose.legSwingScale * flip);
       }
     }
-    this.shadow.setScale(1-amount*Math.abs(Math.cos(this.phase))*0.06,1);
+
+    if (this.focus && this.focusLayout) {
+      const ox = this.focusLayout.pivotX / 128;
+      const oy = this.focusLayout.pivotY / 128;
+      const lx = (this.focusLayout.pivotX - 64) * flip * logicalScaleX;
+      const ly = (this.focusLayout.pivotY - 64) * logicalScaleY;
+      this.focus.setOrigin(pose.flipX ? 1 - ox : ox, oy);
+      this.focus.setPosition(body.x + lx * cos - ly * sin + pose.focusX, body.y + lx * sin + ly * cos + pose.focusY);
+      this.focus.setScale(body.scaleX * pose.focusScaleX, body.scaleY * pose.focusScaleY).setFlipX(pose.flipX);
+      this.focus.setRotation(body.rotation + pose.focusRotation);
+    }
+
+    this.shadow.setScale(pose.shadowScaleX, pose.shadowScaleY);
     this.syncTint(body);
   }
-  syncTint(body:Phaser.GameObjects.Image):void {
-    for(const leg of this.legs) {
-      if(body.tintFill)leg.setTintFill(body.tintTopLeft,body.tintTopRight,body.tintBottomLeft,body.tintBottomRight);
-      else if(body.isTinted)leg.setTint(body.tintTopLeft,body.tintTopRight,body.tintBottomLeft,body.tintBottomRight);
-      else leg.clearTint();
-    }
+
+  syncTint(body: Phaser.GameObjects.Image): void {
+    const sync = (img: Phaser.GameObjects.Image): void => {
+      if (body.tintFill) img.setTintFill(body.tintTopLeft, body.tintTopRight, body.tintBottomLeft, body.tintBottomRight);
+      else if (body.isTinted) img.setTint(body.tintTopLeft, body.tintTopRight, body.tintBottomLeft, body.tintBottomRight);
+      else img.clearTint();
+    };
+    for (const leg of this.legs) sync(leg);
+    if (this.focus) sync(this.focus);
   }
 }
