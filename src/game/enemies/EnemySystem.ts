@@ -499,7 +499,7 @@ export class EnemySystem {
         enemy.aim.x = distance > 0 ? dx / distance : 1;
         enemy.aim.y = distance > 0 ? dy / distance : 0;
         const warningRadius = ranged ? spec.radius + 10 : spec.kind === 'whirlwind' ? this.whirlwindRadius(enemy) : spec.range;
-        enemy.warning.setTexture(ranged ? 'enemy-range-ranged' : 'enemy-range-melee').setDisplaySize(warningRadius * 2, warningRadius * 2).setAlpha(0.55).setVisible(true);
+        enemy.warning.setTexture(ranged ? 'enemy-range-ranged' : 'enemy-range-melee').setDisplaySize(warningRadius * 2, warningRadius * 2).setRotation((enemy.id * 2.39996 + enemy.view.x * 0.03) % (Math.PI * 2)).setAlpha(0.55).setVisible(true);
         if (spec.kind === 'ranged' || enemy.variant === 'dasher') enemy.aimLine.setDisplaySize(this.attackRange(enemy), enemy.variant === 'dasher' ? 24 : 12)
           .setTint(enemy.variant === 'dasher' ? 0xffad75 : enemy.variant === 'volley' ? 0xff94d5 : 0xd9a8ff)
           .setRotation(Math.atan2(dy,dx)).setAlpha(1).setVisible(true);

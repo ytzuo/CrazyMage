@@ -1,6 +1,7 @@
 import { audioFor } from '../audio/GameAudio';
 import Phaser from 'phaser';
 import { prepareEnemyAttackTextures } from '../art/EnemyAttackTextures';
+import { fillOrganicAnnulus, paintOrganicPuffs } from '../art/OrganicVfx';
 import type { Direction } from '../config';
 import type { EnemyKind } from '../enemies/roster';
 import type { EnemyVariant } from '../enemies/variants';
@@ -11,6 +12,7 @@ export const SCHOOL_COLOR:Record<School,number>={fire:0xffb36a,ice:0xa4eaff,ligh
 export class CombatEffects {
   static readonly limit=96;
   private motes:Mote[]=[];
+  private seq=0;
   get count():number{return this.motes.length;}
   constructor(private scene:Phaser.Scene){
     prepareEnemyAttackTextures(scene);
@@ -29,9 +31,8 @@ export class CombatEffects {
       c.closePath();c.fill();
     });
     make('feedback-ring',64,64,c=>{
-      const g=c.createRadialGradient(32,32,12,32,32,32);
-      g.addColorStop(0,'#ffffff00');g.addColorStop(0.54,'#ffffff26');g.addColorStop(0.76,'#ffffffcc');g.addColorStop(0.9,'#ffffff44');g.addColorStop(1,'#ffffff00');
-      c.fillStyle=g;c.fillRect(0,0,64,64);
+      fillOrganicAnnulus(c,32,32,14,26,3,5,7.3,[[0,'#ffffff00'],[0.4,'#ffffff55'],[0.72,'#ffffffdd'],[1,'#ffffff00']],3);
+      paintOrganicPuffs(c,32,32,10,16,26,3,6,'#ffffff66','#ffffff00',9.1);
     });
     make('feedback-ember',32,32,c=>{
       const g=c.createRadialGradient(16,18,1,16,18,14);
@@ -65,8 +66,9 @@ export class CombatEffects {
     const view=this.scene.add.image(x,y,texture ?? (ring?'feedback-ring':'feedback-spark')).setTint(color).setDepth(13).setDisplaySize(size,size);
     if(additive)view.setBlendMode(Phaser.BlendModes.ADD);
     if(rotation!==undefined)view.setRotation(rotation);
-    else if(!ring)view.setRotation(Math.atan2(vy,vx)+Math.PI/2);
-    this.motes.push({view,age:0,life,vx,vy,size,grow,spin:ring||rotation!==undefined?0:2});
+    else if(ring)view.setRotation((++this.seq*2.39996)%(Math.PI*2));
+    else view.setRotation(Math.atan2(vy,vx)+Math.PI/2);
+    this.motes.push({view,age:0,life,vx,vy,size,grow,spin:rotation!==undefined?0:ring?0.8:2});
   }
   private burst(x:number,y:number,color:number,count:number,size:number,speed:number,texture?:string):void{
     for(let i=0;i<count;i++){

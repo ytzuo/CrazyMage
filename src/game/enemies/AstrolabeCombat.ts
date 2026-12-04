@@ -565,7 +565,7 @@ export class AstrolabeCombat {
 
   private addRingZone(f: Fight, shape: 'annulus' | 'circle', x: number, y: number, inner: number, outer: number, wait: number): void {
     const key = shape === 'annulus' ? 'astro-annulus-warning' : 'enemy-range-boss';
-    const view = this.scene.add.image(x, y, key).setDisplaySize(outer * 2, outer * 2).setDepth(7).setAlpha(0.42);
+    const view = this.scene.add.image(x, y, key).setDisplaySize(outer * 2, outer * 2).setRotation((f.zones.length * 2.39996 + x * 0.03) % (Math.PI * 2)).setDepth(7).setAlpha(0.42);
     f.zones.push({ shape, x, y, inner, outer, wait, total: wait, resolved: false, view, baseScale: view.scaleX });
   }
 

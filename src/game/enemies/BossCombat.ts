@@ -151,7 +151,7 @@ export class BossCombat {
     const key=shape.shape==='sector'?'guardian-sweep-warning':shape.shape==='lane'?'guardian-lane-warning':'enemy-range-boss';
     const view=this.scene.add.image(shape.x,shape.y,key).setDepth(7).setAlpha(.45);
     if(shape.shape==='lane')view.setPosition(shape.x+Math.cos(shape.angle)*shape.length/2,shape.y+Math.sin(shape.angle)*shape.length/2).setRotation(shape.angle).setDisplaySize(shape.length+shape.radius*2,shape.radius*2);
-    else view.setDisplaySize(shape.radius*2,shape.radius*2).setRotation(shape.shape==='sector'?shape.angle:0);
+    else view.setDisplaySize(shape.radius*2,shape.radius*2).setRotation(shape.shape==='sector'?shape.angle:(f.zones.length*2.39996+shape.x*0.03)%(Math.PI*2));
     f.zones.push({...shape,view,wait,total:wait,resolved:false,stage,baseScaleX:view.scaleX,baseScaleY:view.scaleY});
   }
   private circle(f:Fight,x:number,y:number,radius:number,wait:number,stage:number):void {this.addZone(f,{shape:'circle',x,y,radius,angle:0,length:0},wait,stage);}

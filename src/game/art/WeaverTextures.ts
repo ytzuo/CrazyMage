@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { fillOrganicAura, fillOrganicRibbon, hash, paintOrganicPuffs } from './OrganicVfx';
 type Context = CanvasRenderingContext2D;
 
 const INK = '#1c182a';
@@ -249,41 +250,49 @@ export function prepareWeaverTextures(scene: Phaser.Scene): void {
     });
   }
 
-  // Borderless feathered rift sigil (96×96), dimensional cut mist (256×64), and star-core orb (96×96)
+  // Organic irregular rift sigil (96×96), dimensional cut mist (256×64), and star-core orb (96×96)
   make('weaver-sigil', 96, 96, (c) => {
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    const g = c.createRadialGradient(48, 48, 2, 48, 48, 46);
-    g.addColorStop(0, 'rgba(255, 244, 255, 0.92)');
-    g.addColorStop(0.26, 'rgba(222, 152, 255, 0.58)');
-    g.addColorStop(0.62, 'rgba(154, 86, 255, 0.2)');
-    g.addColorStop(1, 'rgba(140, 72, 255, 0)');
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(48, 48, 46, 0, Math.PI * 2);
-    c.fill();
+    fillOrganicAura(
+      c,
+      48,
+      48,
+      36,
+      9,
+      81.2,
+      [
+        [0, 'rgba(255, 244, 255, 0.94)'],
+        [0.3, 'rgba(222, 152, 255, 0.65)'],
+        [0.68, 'rgba(154, 86, 255, 0.24)'],
+        [1, 'rgba(140, 72, 255, 0)'],
+      ],
+      3,
+    );
+    paintOrganicPuffs(c, 48, 48, 10, 18, 36, 5, 11, 'rgba(232,172,255,0.45)', 'rgba(140,72,255,0)', 83.4);
 
-    // Soft feathered 4-point starlight wisps (no hard outer circle)
+    // Uneven wispy 4-point starlight tendrils
     c.save();
     c.translate(48, 48);
     for (let i = 0; i < 4; i++) {
-      c.rotate(Math.PI / 2);
-      const wg = c.createLinearGradient(0, -6, 0, -44);
-      wg.addColorStop(0, 'rgba(255, 246, 255, 0.9)');
-      wg.addColorStop(0.55, 'rgba(218, 154, 255, 0.45)');
+      c.rotate(Math.PI / 2 + (hash(85.1 + i * 3.7) - 0.5) * 0.12);
+      const len = 34 + hash(87.3 + i * 5.1) * 12;
+      const wg = c.createLinearGradient(0, -4, 0, -len);
+      wg.addColorStop(0, 'rgba(255, 246, 255, 0.92)');
+      wg.addColorStop(0.55, 'rgba(218, 154, 255, 0.48)');
       wg.addColorStop(1, 'rgba(180, 108, 255, 0)');
       c.fillStyle = wg;
       c.beginPath();
-      c.moveTo(0, -44);
-      c.lineTo(5.5, -18);
-      c.lineTo(0, -6);
-      c.lineTo(-5.5, -18);
+      c.moveTo(0, -len);
+      c.lineTo(5 + hash(89.1 + i) * 2.5, -len * 0.42);
+      c.lineTo(0, -5);
+      c.lineTo(-(5 + hash(91.3 + i) * 2.5), -len * 0.42);
       c.closePath();
       c.fill();
     }
     c.fillStyle = '#ffffff';
     c.beginPath();
-    c.arc(0, 0, 6, 0, Math.PI * 2);
+    c.arc(0, 0, 5.5, 0, Math.PI * 2);
     c.fill();
     c.restore();
   });
@@ -292,121 +301,110 @@ export function prepareWeaverTextures(scene: Phaser.Scene): void {
     make(active ? 'weaver-line-active' : 'weaver-line-warning', 256, 64, (c) => {
       c.lineCap = 'round';
       c.lineJoin = 'round';
+      const seed = active ? 95.6 : 92.3;
+      fillOrganicRibbon(
+        c,
+        256,
+        64,
+        active ? 22 : 18,
+        active ? 9 : 7,
+        seed,
+        active
+          ? [
+              [0, 'rgba(166, 92, 255, 0)'],
+              [0.24, 'rgba(186, 102, 255, 0.52)'],
+              [0.42, 'rgba(240, 178, 255, 0.88)'],
+              [0.5, 'rgba(255, 250, 255, 1)'],
+              [0.58, 'rgba(240, 178, 255, 0.88)'],
+              [0.76, 'rgba(186, 102, 255, 0.52)'],
+              [1, 'rgba(166, 92, 255, 0)'],
+            ]
+          : [
+              [0, 'rgba(186, 133, 255, 0)'],
+              [0.28, 'rgba(186, 133, 255, 0.24)'],
+              [0.5, 'rgba(236, 194, 255, 0.52)'],
+              [0.72, 'rgba(186, 133, 255, 0.24)'],
+              [1, 'rgba(186, 133, 255, 0)'],
+            ],
+        3,
+        0.08,
+        0.92,
+      );
+
       if (active) {
-        // Pure soft Gaussian vertical aura + organic void lightning (zero side rail borders!)
-        const g = c.createLinearGradient(0, 0, 0, 64);
-        g.addColorStop(0, 'rgba(166, 92, 255, 0)');
-        g.addColorStop(0.22, 'rgba(186, 102, 255, 0.44)');
-        g.addColorStop(0.4, 'rgba(240, 178, 255, 0.85)');
-        g.addColorStop(0.5, 'rgba(255, 250, 255, 1)');
-        g.addColorStop(0.6, 'rgba(240, 178, 255, 0.85)');
-        g.addColorStop(0.78, 'rgba(186, 102, 255, 0.44)');
-        g.addColorStop(1, 'rgba(166, 92, 255, 0)');
-        c.fillStyle = g;
-        c.fillRect(0, 0, 256, 64);
-
-        c.strokeStyle = 'rgba(255, 255, 255, 0.95)';
-        c.lineWidth = 4.6;
+        // Searing slightly undulating core + crackling irregular void lightning
+        c.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+        c.lineWidth = 4.2;
         c.beginPath();
-        c.moveTo(0, 32);
-        c.lineTo(256, 32);
-        c.stroke();
-
-        // Twin crackling void-lightning filaments floating inside soft mist
-        c.strokeStyle = 'rgba(255, 178, 252, 0.78)';
-        c.lineWidth = 2.4;
-        c.beginPath();
-        for (let x = 0; x <= 256; x += 16) {
-          const y = 32 + Math.sin(x * 0.14) * 13 + ((x / 16) % 2 ? -3.5 : 3.5);
-          if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        for (let x = 14; x <= 242; x += 14) {
+          const y = 32 + (hash(seed + x * 0.21) - 0.5) * 6;
+          if (x === 14) c.moveTo(x, y); else c.lineTo(x, y);
         }
         c.stroke();
 
-        c.strokeStyle = 'rgba(218, 172, 255, 0.56)';
-        c.lineWidth = 1.8;
+        c.strokeStyle = 'rgba(255, 178, 252, 0.78)';
+        c.lineWidth = 2.2;
         c.beginPath();
-        for (let x = 0; x <= 256; x += 20) {
-          const y = 32 - Math.sin(x * 0.12 + 1.2) * 14;
-          if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        for (let x = 16; x <= 240; x += 16) {
+          const y = 32 + (hash(seed + 4.3 + x * 0.37) - 0.5) * 32;
+          if (x === 16) c.moveTo(x, y); else c.lineTo(x, y);
         }
         c.stroke();
       } else {
-        // Pure soft ethereal warning haze + faint luminous rift thread (no rail borders!)
-        const bg = c.createLinearGradient(0, 0, 0, 64);
-        bg.addColorStop(0, 'rgba(186, 133, 255, 0)');
-        bg.addColorStop(0.28, 'rgba(186, 133, 255, 0.18)');
-        bg.addColorStop(0.5, 'rgba(232, 186, 255, 0.44)');
-        bg.addColorStop(0.72, 'rgba(186, 133, 255, 0.18)');
-        bg.addColorStop(1, 'rgba(186, 133, 255, 0)');
-        c.fillStyle = bg;
-        c.fillRect(0, 0, 256, 64);
-
-        c.strokeStyle = 'rgba(244, 218, 255, 0.55)';
-        c.lineWidth = 2.2;
-        c.beginPath();
-        c.moveTo(0, 32);
-        c.lineTo(256, 32);
-        c.stroke();
-
-        // Soft glowing diamond wisps
-        for (let x = 32; x < 240; x += 48) {
-          const dg = c.createRadialGradient(x, 32, 1, x, 32, 9);
+        // Scattered soft glowing void motes drifting along the cut seam
+        for (let i = 0; i < 7; i++) {
+          const x = 28 + i * 32 + (hash(seed + i * 6.1) - 0.5) * 16;
+          const y = 32 + (hash(seed + i * 9.7) - 0.5) * 10;
+          const r = 6 + hash(seed + i * 3.3) * 6;
+          const dg = c.createRadialGradient(x, y, 1, x, y, r);
           dg.addColorStop(0, 'rgba(255, 245, 255, 0.85)');
           dg.addColorStop(1, 'rgba(218, 166, 255, 0)');
           c.fillStyle = dg;
           c.beginPath();
-          c.arc(x, 32, 9, 0, Math.PI * 2);
+          c.arc(x, y, r, 0, Math.PI * 2);
           c.fill();
         }
       }
-
-      // Smoothly feather both horizontal ends into the sigils
-      c.save();
-      c.globalCompositeOperation = 'destination-in';
-      const mask = c.createLinearGradient(0, 0, 256, 0);
-      mask.addColorStop(0, 'rgba(255,255,255,0)');
-      mask.addColorStop(0.08, 'rgba(255,255,255,1)');
-      mask.addColorStop(0.92, 'rgba(255,255,255,1)');
-      mask.addColorStop(1, 'rgba(255,255,255,0)');
-      c.fillStyle = mask;
-      c.fillRect(0, 0, 256, 64);
-      c.restore();
     });
   }
 
   make('weaver-orb', 96, 96, (c) => {
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    const glow = c.createRadialGradient(48, 48, 4, 48, 48, 46);
-    glow.addColorStop(0, '#ffffff');
-    glow.addColorStop(0.28, 'rgba(244, 198, 255, 0.92)');
-    glow.addColorStop(0.58, 'rgba(176, 102, 255, 0.56)');
-    glow.addColorStop(0.84, 'rgba(136, 62, 240, 0.16)');
-    glow.addColorStop(1, 'rgba(136, 62, 240, 0)');
-    c.fillStyle = glow;
-    c.beginPath();
-    c.arc(48, 48, 46, 0, Math.PI * 2);
-    c.fill();
+    fillOrganicAura(
+      c,
+      48,
+      48,
+      36,
+      9,
+      103.5,
+      [
+        [0, '#ffffff'],
+        [0.28, 'rgba(244, 198, 255, 0.92)'],
+        [0.6, 'rgba(176, 102, 255, 0.62)'],
+        [1, 'rgba(136, 62, 240, 0)'],
+      ],
+      3,
+    );
+    paintOrganicPuffs(c, 48, 48, 8, 20, 36, 5, 11, 'rgba(236,184,255,0.48)', 'rgba(136,62,240,0)', 106.1);
 
-    // Soft feathered twin orbital wakes
-    for (const base of [0, Math.PI]) {
+    for (let side = 0; side < 2; side++) {
       c.save();
       c.translate(48, 48);
-      c.rotate(base);
-      c.strokeStyle = 'rgba(202, 134, 255, 0.34)';
-      c.lineWidth = 10;
+      c.rotate(side * Math.PI + side * 0.25);
+      c.strokeStyle = 'rgba(202, 134, 255, 0.36)';
+      c.lineWidth = 9;
       c.beginPath();
-      c.arc(0, 0, 31, -0.25, 1.45);
+      c.arc(0, 0, 29 + side * 3, -0.25, 1.35 + side * 0.2);
       c.stroke();
       c.strokeStyle = 'rgba(255, 232, 255, 0.78)';
-      c.lineWidth = 3.2;
+      c.lineWidth = 2.8;
       c.beginPath();
-      c.arc(0, 0, 31, -0.3, 1.5);
+      c.arc(0, 0, 29 + side * 3, -0.28, 1.42 + side * 0.15);
       c.stroke();
       c.restore();
     }
 
-    // Radiant borderless star-crystal heart
     shard(c, [48, 18, 62, 42, 76, 48, 62, 54, 48, 78, 34, 54, 20, 48, 34, 42], 'rgba(218, 168, 255, 0.85)', '#fff2ff', 0);
     shard(c, [48, 25, 58, 48, 48, 71, 38, 48], '#ffffff', '#ffffff', 0);
   });

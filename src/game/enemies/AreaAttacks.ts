@@ -16,7 +16,7 @@ export class AreaAttacks {
     if(this.casts.has(id)||this.reserved+count>12)return false;
     const zones:Zone[]=[];
     for(let i=0;i<count;i++) {
-      const view=this.scene.add.image(0,0,'enemy-range-ranged').setDisplaySize(140,140).setDepth(7).setVisible(false);
+      const view=this.scene.add.image(0,0,'enemy-range-ranged').setDisplaySize(140,140).setRotation(((id*1.9+i*2.39996)%(Math.PI*2))).setDepth(7).setVisible(false);
       if(triple)view.setTint([0xffbce6,0xe1b7ff,0x9feaff][i]);
       zones.push({view,wait:delay,resolved:false,locked:false});
     }
