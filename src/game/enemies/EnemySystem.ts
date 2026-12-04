@@ -410,8 +410,8 @@ export class EnemySystem {
       } else if (enemy.burstRemaining > 0) {
         enemy.burstWait = Math.max(0, enemy.burstWait - delta);
         if (enemy.burstWait === 0) {
-          this.shots.fire(enemy.view.x, enemy.view.y, enemy.aim, spec.damage);
-          this.effects.attack(enemy.view.x, enemy.view.y, enemy.aim, true);
+          this.shots.fire(enemy.view.x, enemy.view.y, enemy.aim, spec.damage, 0xff9ad8);
+          this.effects.attack(enemy.view.x, enemy.view.y, enemy.aim, spec.kind, enemy.variant);
           enemy.burstRemaining--; enemy.burstWait = VARIANTS.volleyInterval; enemy.attackTime = 230;
           if (enemy.burstRemaining === 0) enemy.aimLine.setVisible(false);
         }
@@ -424,11 +424,11 @@ export class EnemySystem {
           enemy.cooldown = Math.round((enemy.variant === 'dasher' ? VARIANTS.dashCooldown : spec.cooldown) * cdMult);
           enemy.attackTime = 230;
           enemy.aimLine.setVisible(false);
-          this.effects.attack(enemy.view.x, enemy.view.y, enemy.aim, spec.kind === 'ranged' || spec.kind === 'artillery');
+          this.effects.attack(enemy.view.x, enemy.view.y, enemy.aim, spec.kind, enemy.variant);
           if (spec.kind === 'artillery') {
             // Its locked ground zone resolves in AreaAttacks, never fire a projectile.
           } else if (spec.kind === 'ranged') {
-            this.shots.fire(enemy.view.x, enemy.view.y, enemy.aim, spec.damage);
+            this.shots.fire(enemy.view.x, enemy.view.y, enemy.aim, spec.damage, enemy.variant === 'volley' ? 0xff9ad8 : undefined);
             if (enemy.variant === 'volley') {
               enemy.burstRemaining = VARIANTS.volleyCount - 1; enemy.burstWait = VARIANTS.volleyInterval;
               enemy.aimLine.setAlpha(0.45).setVisible(true);
@@ -631,8 +631,8 @@ export class EnemySystem {
     if(!periodic) this.effects.hit(enemy.view.x, enemy.view.y, direction);
     enemy.bar.scaleX = enemy.health.current / enemy.health.maximum;
     if(!periodic) {
-    enemy.body.setTintFill(0xffe1b6);
-    enemy.flash = 120;
+    enemy.body.setTintFill(0xfff1d6);
+    enemy.flash = 95;
     enemy.knockback.x = direction.x * enemy.spec.knockback;
     enemy.knockback.y = direction.y * enemy.spec.knockback;
     this.areaAttacks.cancel(enemy.id);

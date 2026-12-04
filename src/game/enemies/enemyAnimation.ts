@@ -6,7 +6,7 @@ export const ENEMY_ART_RES = 2;
 
 export const ENEMY_LEGS = {
   chaser: { y: 94, left: 29, right: 68, width: 32, pivotLeft: 45, pivotRight: 82 },
-  swift: { y: 99, left: 0, right: 78, width: 50, pivotLeft: 34, pivotRight: 96 },
+  swift: { y: 95, left: 18, right: 64, width: 46, pivotLeft: 45, pivotRight: 83 },
   brute: { y: 110, left: 34, right: 73, width: 26, pivotLeft: 46, pivotRight: 85 },
   bomber: { y: 104, left: 33, right: 72, width: 25, pivotLeft: 46, pivotRight: 84 },
 } as const;

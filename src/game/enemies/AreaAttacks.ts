@@ -36,15 +36,20 @@ export class AreaAttacks {
         if(!zone.locked){alive=true;continue;}
         zone.wait-=delta;
         if(zone.resolved) {
-          zone.view.setAlpha(Math.max(0,1+zone.wait/300));
+          const progress=Math.min(1,-zone.wait/300);
+          const size=140+progress*36;
+          zone.view.setDisplaySize(size,size).setAlpha(Math.max(0,1-progress));
           if(zone.wait<=-300)zone.view.setVisible(false);else alive=true;
         } else if(zone.wait<=0) {
           if(!player.health.dead&&Math.hypot(player.view.x-zone.view.x,player.view.y-zone.view.y)<=70+PLAYER.radius)
             player.hurt(cast.damage,zone.view.x,zone.view.y);
-          zone.view.setTexture('enemy-impact-detail').setAlpha(1);
+          zone.view.setTexture('enemy-impact-detail').setDisplaySize(140,140).setAlpha(1);
           if(cast.zones.length===1)zone.view.setTint(0xc6a1ff);
           zone.wait=0;zone.resolved=true;alive=true;
-        } else {zone.view.setAlpha(0.6+0.35*Math.sin(zone.wait*0.015)**2);alive=true;}
+        } else {
+          zone.view.setRotation(zone.view.rotation+delta*0.0007).setAlpha(0.6+0.35*Math.sin(zone.wait*0.015)**2);
+          alive=true;
+        }
       }
       if(cast.next<cast.zones.length) {
         cast.lockWait-=delta;

@@ -40,9 +40,9 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
       const foot = scene.textures.createCanvas(`${key}-${side}`, layout.width * S, (128 - layout.y + LEG_OVERLAP) * S)!;
       const pivot = (side === 'left' ? layout.pivotLeft : layout.pivotRight) - x;
       // Hidden upper shins overlap the torso, keeping joints connected through a stride.
-      foot.context.fillStyle = kind === 'chaser' ? '#6f3e56' : kind === 'swift' ? '#35563b' : kind === 'brute' ? '#332c2b' : '#6b4d3e';
+      foot.context.fillStyle = kind === 'chaser' ? '#7d283f' : kind === 'swift' ? '#2c593c' : kind === 'brute' ? '#332c2b' : '#6b4d3e';
       foot.context.fillRect((pivot - 5) * S, 0, 10 * S, (LEG_OVERLAP + 2) * S);
-      foot.context.fillStyle = kind === 'chaser' ? '#b8768c' : kind === 'swift' ? '#89ba60' : kind === 'brute' ? '#a88354' : '#c2936b';
+      foot.context.fillStyle = kind === 'chaser' ? '#e06c78' : kind === 'swift' ? '#9be06b' : kind === 'brute' ? '#a88354' : '#c2936b';
       foot.context.fillRect((pivot - 3) * S, 1 * S, 3 * S, LEG_OVERLAP * S);
       foot.context.drawImage(
         source,

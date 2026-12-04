@@ -12,9 +12,10 @@ export class EnemyShots {
   constructor(private scene: Phaser.Scene) {
     prepareEnemyAttackTextures(scene);
   }
-  fire(x:number,y:number,direction:Direction,damage:number): boolean {
+  fire(x:number,y:number,direction:Direction,damage:number,tint?:number): boolean {
     if(this.shots.length>=ENEMY_SHOTS.maximum) return false;
-    const view=this.scene.add.image(x,y,'enemy-shot-detail').setDepth(11).setRotation(Math.atan2(direction.y,direction.x));
+    const view=this.scene.add.image(x,y,'enemy-shot-detail').setDisplaySize(64,32).setDepth(11).setRotation(Math.atan2(direction.y,direction.x));
+    if(tint!==undefined)view.setTint(tint);
     this.shots.push({view,direction:{...direction},damage,age:0});return true;
   }
   update(delta:number,player:Player): void {
@@ -22,7 +23,9 @@ export class EnemyShots {
       const shot=this.shots[i], x=shot.view.x,y=shot.view.y;
       const step=ENEMY_SHOTS.speed*Math.min(delta,ENEMY_SHOTS.lifetime-shot.age)/1000;
       const nextX=x+shot.direction.x*step,nextY=y+shot.direction.y*step;
-      shot.age+=delta;shot.view.setPosition(nextX,nextY);
+      shot.age+=delta;
+      const pulse=1+Math.sin(shot.age*0.025)*0.08;
+      shot.view.setPosition(nextX,nextY).setDisplaySize(64*pulse,32*(2-pulse));
       const hit=segmentCircleHit(x,y,nextX,nextY,player.view.x,player.view.y,PLAYER.radius+ENEMY_SHOTS.radius)!==null;
       if(hit) player.hurt(shot.damage,x,y);
       if(hit||shot.age>=ENEMY_SHOTS.lifetime||nextX<ARENA.inset||nextX>ARENA.width-ARENA.inset||nextY<ARENA.inset||nextY>ARENA.height-ARENA.inset) {

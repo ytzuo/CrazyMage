@@ -2,6 +2,8 @@ import { audioFor } from '../audio/GameAudio';
 import Phaser from 'phaser';
 import { prepareEnemyAttackTextures } from '../art/EnemyAttackTextures';
 import type { Direction } from '../config';
+import type { EnemyKind } from '../enemies/roster';
+import type { EnemyVariant } from '../enemies/variants';
 import type { School } from '../upgrades/definitions';
 interface Mote { view:Phaser.GameObjects.Image; age:number; life:number; vx:number; vy:number; size:number; grow:number; spin:number }
 export const SCHOOL_COLOR:Record<School,number>={fire:0xffb36a,ice:0xa4eaff,lightning:0xeee3a0};
@@ -76,9 +78,10 @@ export class CombatEffects {
     }
   }
   hit(x:number,y:number,direction:Direction):void{
+    this.add(x,y,0xfff2d6,26,165,0,0,0.85,true);
     for(let i=0;i<3;i++){
       const angle=Math.atan2(direction.y,direction.x)+(i-1)*0.65;
-      this.add(x,y,0xffe2ba,9,240,Math.cos(angle)*110,Math.sin(angle)*110,-0.6);
+      this.add(x,y,i===1?0xffffff:0xffd89e,10,220,Math.cos(angle)*128,Math.sin(angle)*128,-0.55);
     }
   }
   muzzle(x:number,y:number,school:School,aim:Direction):void{
@@ -111,10 +114,71 @@ export class CombatEffects {
   death(x:number,y:number,color:number,radius:number):void{
     this.burst(x,y,color,8,12,85);this.add(x,y,color,radius*1.4,450,0,0,1.4,true);
   }
-  attack(x:number,y:number,direction:Direction,ranged:boolean):void{
-    const color=ranged?0xd9a8ff:0xff966b;
-    this.add(x+direction.x*22,y+direction.y*22,color,ranged?46:72,240,0,0,0.45,true,ranged?'enemy-range-ranged':'enemy-slash-detail',Math.atan2(direction.y,direction.x),false);
-    for(let i=-1;i<=1;i++)this.add(x,y,color,10,260,direction.x*100-direction.y*i*45,direction.y*100+direction.x*i*45,-0.6);
+  attack(x:number,y:number,direction:Direction,rangedOrKind:boolean|EnemyKind,variant:EnemyVariant='normal'):void{
+    const angle=Math.atan2(direction.y,direction.x);
+    if(typeof rangedOrKind==='boolean') {
+      const color=rangedOrKind?0xd9a8ff:0xff966b;
+      this.add(x+direction.x*22,y+direction.y*22,color,rangedOrKind?48:76,240,0,0,0.48,true,rangedOrKind?'enemy-range-ranged':'enemy-slash-detail',angle,true);
+      for(let i=-1;i<=1;i++)this.add(x,y,color,10,250,direction.x*105-direction.y*i*45,direction.y*105+direction.x*i*45,-0.6);
+      return;
+    }
+    const kind=rangedOrKind;
+    if(kind==='ranged') {
+      const color=variant==='volley'?0xff8ce0:0xd49eff;
+      const mx=x+direction.x*24, my=y+direction.y*24;
+      this.add(mx,my,color,48,220,0,0,0.55,true,'enemy-range-ranged',angle,true);
+      this.add(mx,my,0xffffff,24,150,0,0,0.75,true);
+      for(let i=-1;i<=1;i++)this.add(mx,my,i===0?0xffffff:color,9.5,230,direction.x*125-direction.y*i*42,direction.y*125+direction.x*i*42,-0.55);
+      return;
+    }
+    if(kind==='artillery') {
+      const color=variant==='triple'?0xf5a2eb:0xb89cff;
+      this.add(x,y-8,color,58,270,0,0,0.65,true,'enemy-range-ranged',angle,true);
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI*0.5+0.4;
+        this.add(x,y-10,i%2?0xfff0ff:color,9.5,280,Math.cos(a)*75,Math.sin(a)*55-45,-0.45);
+      }
+      return;
+    }
+    if(kind==='priest') {
+      const color=variant==='ward'?0xffe49e:0x7cf5cf;
+      this.add(x,y,color,74,320,0,0,0.9,true);
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI*0.5+0.35;
+        this.add(x+Math.cos(a)*14,y+Math.sin(a)*10,i%2?0xffffff:color,9,320,Math.cos(a)*68,Math.sin(a)*48-38,-0.4);
+      }
+      return;
+    }
+    if(kind==='bomber') {
+      const color=variant==='chain'?0xff7c3b:0xffad54;
+      this.add(x,y,color,92,320,0,0,1.25,true);
+      this.burst(x,y,color,8,13,155,'feedback-ember');
+      return;
+    }
+    if(kind==='brute') {
+      const color=variant==='guardian'?0x9ce8ff:0xffba63;
+      const sx=x+direction.x*32, sy=y+direction.y*32;
+      this.add(sx,sy,color,96,260,0,0,0.52,true,'enemy-slash-detail',angle,true);
+      this.add(sx,sy,0xfff0cc,64,250,0,0,1.15,true);
+      for(let i=0;i<4;i++){
+        const a=angle+(i-1.5)*0.48;
+        this.add(sx,sy,i%2?0xfff4d6:color,11.5,270,Math.cos(a)*135,Math.sin(a)*135,-0.5);
+      }
+      return;
+    }
+    if(kind==='swift') {
+      const color=variant==='dasher'?0xffa24a:0xa4f57a;
+      const sx=x+direction.x*22, sy=y+direction.y*22;
+      this.add(sx,sy,color,variant==='dasher'?82:78,210,0,0,0.58,true,'enemy-slash-detail',angle,true);
+      if(variant==='dasher') this.add(x,y,0xffcf80,44,210,0,0,1.1,true);
+      for(let i=-1;i<=1;i++)this.add(sx,sy,i===0?0xfff8d8:color,10,220,direction.x*145-direction.y*i*54,direction.y*145+direction.x*i*54,-0.55);
+      return;
+    }
+    // Chaser / Splitter: fierce crescent claw swipe + ember or spore sparks
+    const color=variant==='splitter'?0x72f5d4:0xff6e6e;
+    const sx=x+direction.x*24, sy=y+direction.y*24;
+    this.add(sx,sy,color,76,235,0,0,0.5,true,'enemy-slash-detail',angle,true);
+    for(let i=-1;i<=1;i++)this.add(sx,sy,i===0?0xfff0d4:color,10,240,direction.x*118-direction.y*i*48,direction.y*118+direction.x*i*48,-0.55);
   }
   cast(x:number,y:number,school:School,aim:Direction):void{
     const color=SCHOOL_COLOR[school], tex=this.schoolMote(school);

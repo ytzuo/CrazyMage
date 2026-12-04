@@ -60,11 +60,15 @@ export class SpecialEnemyCombat {
         enemy.warning.setVisible(false);enemy.cooldown=enemy.spec.cooldown;enemy.attackTime=230;
         if(enemy.spec.kind==='bomber') {
           // Reserve the delayed telegraph before consuming the actor. No unannounced ring.
+          system.effects.attack(enemy.view.x,enemy.view.y,enemy.aim,'bomber',enemy.variant);
           this.addBlast(enemy.view.x,enemy.view.y,enemy.spec.damage,false);
           if(enemy.variant==='chain')this.addBlast(enemy.view.x,enemy.view.y,enemy.spec.damage,true);
           if(distance<=CONFIG.bomber.radius+PLAYER.radius)player.hurt(enemy.spec.damage,enemy.view.x,enemy.view.y);
           system.selfDestruct(enemy);
-        }else this.castProtection(enemy,system);
+        }else {
+          system.effects.attack(enemy.view.x,enemy.view.y,enemy.aim,'priest',enemy.variant);
+          this.castProtection(enemy,system);
+        }
       }
       return true;
     }
