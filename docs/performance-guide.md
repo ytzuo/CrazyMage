@@ -392,6 +392,6 @@ Boss HUD 复用场景初始化已缓存的六张 Boss 纹理（守卫、织主�
 
 - **纹理复用**：裂隙织主「虚空坍缩」复用既有缓存纹理 `enemy-range-ranged`（规则柔和圆盘预警）与 `enemy-artillery-impact`（不规则爆发）；星轨仪枢「星象十字」复用既有缓存纹理 `astro-beam-warning`（规则射线预警）与 `astro-beam-active`（不规则爆发光束），均不新增纹理键，不在逐帧路径生成纹理。
 - **对象上限与生命周期**：
-  - 裂隙织主：每只 `wellsPerBoss = 4`（全局最多 6 套并发，总计 ≤24 枚坍缩裂隙 `Image`），每枚寿命 `1050 ms` 预警 + `300 ms` 爆发淡出；半血追加的最终切线复用既有 `linesPerBoss = 2` 预算；冻结、取消、击杀与重开在 `WeaverCombat.clear` 统一销毁。
+  - 裂隙织主：每只 `wellsPerBoss = 4`（全局 ≤24 枚坍缩裂隙 `Image`），每枚寿命 `1050 ms` 预警 + `300 ms` 爆发淡出；加强版「魔核回收」复用既有 `weaver-orb`、`weaver-line-warning`、`enemy-range-ranged` 与 `enemy-artillery-impact`（不新增纹理键），每只上限 `orbsPerBoss = 7`（普通 5 枚 / 半血 7 枚，全局 6 套 ≤42 枚，每枚附带停顿期至多 1 张末端爆裂图并于 `260 ms` 淡出销毁 + 1 张归位冲击环 `300 ms` 淡出）；半血追加的最终切线复用既有 `linesPerBoss = 2` 预算；冻结、取消、击杀与重开在 `WeaverCombat.clear` 统一销毁。
   - 星轨仪枢：「星象十字」复用既有 `f.beams` 与 `f.fades` 数组，单阶段最多 6 束射线（半血第三段六芒星），预警 `1050–1150 ms` 后转为 `300 ms` 淡出，全局仍受 `maximumFights = 6` 约束；冻结、取消、击杀与重开在 `AstrolabeCombat.clearVisuals` 统一销毁。
-- **验证与局限**：通过 Node 单元测试（`tests/weaver-animation.test.mjs`、`tests/astrolabe.test.mjs` 等 92 项）、`tsc --noEmit` 与 `vite build`；未进行浏览器实机高压帧率采样。
+- **验证与局限**：通过 Node 单元测试（`tests/weaver-animation.test.mjs`、`tests/astrolabe.test.mjs` 等 93 项）、`tsc --noEmit` 与 `vite build`；未进行浏览器实机高压帧率采样。

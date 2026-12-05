@@ -124,20 +124,20 @@ function checks():void {
         check(weaver.lineCount===0&&e.cooldown===5000,'lines leaked or rest started early');
         reports.push('two fixed parallel lines, endpoint sigils; warning safe for 1000ms, active strip for 1400ms, then full rest');
 
-        e=startOrbs();check(state(e).phase==='orb-warning'&&state(e).orbs.length===3,'three orbs missing');
-        const origin=state(e).orbs[1],orbHP=player.health.current;
-        player.view.setPosition(origin.endX,origin.endY);tick(999);check(state(e).orbs.every(o=>o.viewX===o.x)&&player.health.current===orbHP,'orb warning not safe');
+        e=startOrbs();check(state(e).phase==='orb-warning'&&state(e).orbs.length===WEAVER.orbsNormal,'five orbs missing');
+        const origin=state(e).orbs[2],orbHP=player.health.current;
+        player.view.setPosition(origin.endX,origin.endY);tick(WEAVER.orbWarning-1);check(state(e).orbs.every(o=>o.viewX===o.x)&&player.health.current===orbHP,'orb warning not safe');
         tick(1);check(state(e).phase==='orbs'&&state(e).orbs.every(o=>o.time===0),'orb consumed warning overflow');
-        tick(2000);check(state(e).orbs.every(o=>o.stage==='pause'&&Math.abs(o.viewX-o.endX)<.001),'outbound orb trajectory failed');
+        tick(WEAVER.orbTravel);check(state(e).orbs.every(o=>o.stage==='pause'&&Math.abs(o.viewX-o.endX)<.001),'outbound orb trajectory failed');
         check(player.health.current<orbHP,'outbound swept collision missed');
-        const atEnd=state(e).orbs.map(o=>[o.viewX,o.viewY]);tick(549);check(JSON.stringify(state(e).orbs.map(o=>[o.viewX,o.viewY]))===JSON.stringify(atEnd),'endpoint pause missing');
+        const atEnd=state(e).orbs.map(o=>[o.viewX,o.viewY]);tick(WEAVER.orbPause-1);check(JSON.stringify(state(e).orbs.map(o=>[o.viewX,o.viewY]))===JSON.stringify(atEnd),'endpoint pause missing');
         tick(1);check(state(e).orbs.every(o=>o.stage==='return'&&o.time===0),'return began incorrectly');
         player.reset();player.view.setPosition(origin.x,origin.y);const returnHP=player.health.current;
-        tick(1999);check(state(e).phase==='orbs'&&player.health.current<returnHP,'return leg missed swept collision');
-        tick(1);check(weaver.orbCount===0&&e.cooldown===5000,'return cleanup / rest failed');
-        e=startOrbs();tick(1000);tick(900);system.freeze(e,1000,false);
+        tick(WEAVER.orbReturnTravel-1);check(state(e).phase==='orbs'&&player.health.current<returnHP,'return leg missed swept collision');
+        tick(1+WEAVER.collapseFeedback);check(weaver.orbCount===0&&e.cooldown===5000,'return cleanup / rest failed');
+        e=startOrbs();tick(WEAVER.orbWarning);tick(900);system.freeze(e,1000,false);
         check(weaver.orbCount===0&&weaver.activeCount===0,'freeze leaked travelling orbs / paths');
-        reports.push('three locked slow rays: 1000ms warning, 2000ms out, 550ms pause, 2000ms back; swept collision on both legs and cleanup');
+        reports.push('five locked rays (7 enraged): 950ms warning, 1350ms out, 600ms pause+apex burst, 950ms curved return + recall nova; swept collision on both legs and cleanup');
 
         e=begin(true);check(state(e).visibleArms===6,'half health did not reveal six arms');tick(800);
         check(state(e).ghost&&state(e).lines.length===1&&state(e).lines[0].wait===1000&&state(e).timer===1200,'ghost supplemental line lost full warning');
@@ -180,7 +180,7 @@ function checks():void {
             (weaver as unknown as {fights:Map<number,{last:string}>}).fights.get(e.id)!.last=last;
           }
           player.view.setPosition(1200,900);tick(1);
-          check(weaver.activeCount===6&&(last==='teleport'?weaver.lineCount===12:weaver.orbCount===18),'full line / orb global cap');
+          check(weaver.activeCount===6&&(last==='teleport'?weaver.lineCount===12:weaver.orbCount===30),'full line / orb global cap');
           system.reset();check(this.children.list.length===baseline&&weaver.activeCount===0,'capped attacks leaked after reset');
         }
         for(let i=0;i<180;i++){
@@ -221,7 +221,7 @@ function stress():void {
       const now=performance.now();if(this.last)this.intervals.push(now-this.last);this.last=now;
       if(this.frames%120===0)result.textContent=JSON.stringify({running:true,seconds:Math.floor(this.elapsed/1000),maxLines:this.maxLines,maxOrbs:this.maxOrbs,moves:[...this.moves]});
       if(this.elapsed<180000)return;this.system.reset();this.spell.reset();this.ultimate.reset();
-      finish(this,{passed:this.children.list.length===1&&combat.rigCount===0&&w.activeCount===0&&w.lineCount===0&&w.orbCount===0&&this.maxZones<=24&&this.maxLines<=12&&this.maxOrbs<=18&&this.maxGhosts<=6&&this.maxShots<=64&&this.maxUltimates<=40&&this.moves.size===3,
+      finish(this,{passed:this.children.list.length===1&&combat.rigCount===0&&w.activeCount===0&&w.lineCount===0&&w.orbCount===0&&this.maxZones<=24&&this.maxLines<=12&&this.maxOrbs<=42&&this.maxGhosts<=6&&this.maxShots<=64&&this.maxUltimates<=40&&this.moves.size===4,
         seconds:this.elapsed/1000,frames:this.frames,maxZones:this.maxZones,maxLines:this.maxLines,maxOrbs:this.maxOrbs,maxGhosts:this.maxGhosts,maxObjects:this.maxObjects,maxShots:this.maxShots,maxUltimates:this.maxUltimates,
         moves:[...this.moves],objectsAfterReset:this.children.list.length,frame:stats(this.intervals),viewport:[900,540],dpr:devicePixelRatio,
         scope:'Two guardians + four weavers (half of each enraged) + 66 normal enemies; nine piercing/burning/exploding fireballs and repeated fire Q; fixture health prevents death. 180s active time; no arena/HUD, GPU or mobile measurement.'});

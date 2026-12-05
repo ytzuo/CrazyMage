@@ -497,8 +497,8 @@ export class PreviewScene extends Phaser.Scene {
       if (e.spec.kind === 'weaver') {
         const s = this.access.bosses.weavers.inspect(e.id);
         label = s?.phase === 'teleport' ? '落点预警' : s?.phase === 'landing' ? (s.ghost ? '残影切线 / 落地停顿' : '落地停顿') : s?.phase === 'lines'
-          ? (s.lines.some(l => l.active) ? '切线生效' : '切线预警') : s?.phase === 'orb-warning' ? '魔核路径预警' : s?.phase === 'orbs'
-          ? (s.orbs[0]?.stage === 'pause' ? '魔核停顿' : s.orbs[0]?.stage === 'return' ? '魔核返程' : '魔核飞出') : s?.phase === 'collapse'
+          ? (s.lines.some(l => l.active) ? '切线生效' : '切线预警') : s?.phase === 'orb-warning' ? '魔核扇形预警' : s?.phase === 'orbs'
+          ? (!s.orbs.length ? '魔核归位冲击波' : s.orbs[0]?.stage === 'pause' ? '末端停顿 · 共振爆裂预警' : s.orbs[0]?.stage === 'return' ? '魔核弧线高速回抽' : '魔核高速飞出') : s?.phase === 'collapse'
           ? (s.lines.length ? '虚空坍缩 · 残余切线' : '虚空坍缩 · 连锁裂隙爆发') : e.cooldown > 0 ? '休息 / 调整距离' : '准备施法';
       } else if (e.spec.kind === 'astrolabe') {
         const s = this.access.bosses.astrolabes.inspect(e.id);

@@ -5,29 +5,35 @@ import type { CombatEffects } from '../effects/CombatEffects';
 import type { Player } from '../entities/Player';
 import type { Enemy } from './EnemySystem';
 import { WeaverRig, type WeaverPose } from './WeaverRig';
-import { WEAVER, weaverCollapsePoint, weaverDestination, weaverMove, weaverRay, type WeaverMove } from './WeaverRules';
+import { WEAVER, weaverCollapsePoint, weaverDestination, weaverMove, weaverOrbAngles, weaverOrbReturnPoint, weaverRay, type WeaverMove } from './WeaverRules';
 interface Line {
   x:number;y:number;endX:number;endY:number;wait:number;life:number;hitWait:number;active:boolean;
   view:Phaser.GameObjects.Image;ends:Phaser.GameObjects.Image[];baseScaleY:number;
 }
 interface Orb {
   x:number;y:number;endX:number;endY:number;time:number;stage:'out'|'pause'|'return';hit:boolean;
-  view:Phaser.GameObjects.Image;path:Phaser.GameObjects.Image;baseScale:number;
+  curveDir:1|-1;view:Phaser.GameObjects.Image;path:Phaser.GameObjects.Image;baseScale:number;
+  apex:Phaser.GameObjects.Image|null;apexFade:number;apexBaseScale:number;
 }
 interface CollapseWell {
   x:number;y:number;wait:number;total:number;resolved:boolean;
+  view:Phaser.GameObjects.Image;baseScale:number;
+}
+interface RecallNova {
+  x:number;y:number;radius:number;wait:number;total:number;resolved:boolean;
   view:Phaser.GameObjects.Image;baseScale:number;
 }
 interface Fight {
   enemy:Enemy;rig:WeaverRig;phase:'idle'|'teleport'|'landing'|'lines'|'orb-warning'|'orbs'|'collapse';
   last:WeaverMove|null;timer:number;total:number;enraged:boolean;reserved:boolean;
   destination:{x:number;y:number};marker:Phaser.GameObjects.Image|null;ghost:Phaser.GameObjects.Image|null;
-  lines:Line[];orbs:Orb[];wells:CollapseWell[];wellsRemaining:number;wellWait:number;collapseLineAdded:boolean;lastWellX:number;lastWellY:number;
+  lines:Line[];orbs:Orb[];orbCurveDir:1|-1;recallNova:RecallNova|null;
+  wells:CollapseWell[];wellsRemaining:number;wellWait:number;collapseLineAdded:boolean;lastWellX:number;lastWellY:number;
   angle:number;pose:WeaverPose;
 }
-/** At most six simultaneous casts: 12 lines, 18 orbs, 24 collapse wells, six markers and six ghosts.
- * Each line lives 1s warning + 1.4s active; each orb lives 1s warning + 4.55s travel; each well lives 1.05s + 0.3s fade.
- * A cast reserves its entire budget before creating objects. Owner cancellation owns cleanup.
+/** At most six simultaneous casts: 12 lines, 42 orbs (5 normal / 7 enraged), 24 collapse wells, six markers and six ghosts.
+ * Each line lives 1s warning + 1.4s active; orbs live 0.95s warning + 1.35s out + 0.6s apex burst + 0.95s curved return + 0.3s recall nova fade.
+ * Each well lives 1.05s + 0.3s fade. A cast reserves its entire budget before creating objects. Owner cancellation owns cleanup.
  */
 export class WeaverCombat {
   private fights=new Map<number,Fight>();private reserved=0;
@@ -42,7 +48,8 @@ export class WeaverCombat {
   attach(enemy:Enemy):void {
     if(this.fights.has(enemy.id))return;
     this.fights.set(enemy.id,{enemy,rig:new WeaverRig(this.scene,enemy),phase:'idle',last:null,timer:0,total:1,enraged:false,reserved:false,
-      destination:{x:0,y:0},marker:null,ghost:null,lines:[],orbs:[],wells:[],wellsRemaining:0,wellWait:0,collapseLineAdded:false,lastWellX:0,lastWellY:0,angle:0,
+      destination:{x:0,y:0},marker:null,ghost:null,lines:[],orbs:[],orbCurveDir:1,recallNova:null,
+      wells:[],wellsRemaining:0,wellWait:0,collapseLineAdded:false,lastWellX:0,lastWellY:0,angle:0,
       pose:{phase:'idle',charge:0,actionProgress:0,linesActive:false,orbStage:'out',enraged:false}});
     enemy.cooldown=WEAVER.initialRest;this.pose(enemy);
   }
@@ -91,7 +98,7 @@ export class WeaverCombat {
         for(const o of f.orbs)o.view.setVisible(true).setBlendMode(Phaser.BlendModes.ADD);
       }
     } else if(f.phase==='orbs') {
-      this.updateOrbs(f,delta,player);if(!f.orbs.length)this.recover(f);
+      this.updateOrbs(f,delta,player);if(!f.orbs.length&&!f.recallNova)this.recover(f);
     } else if(f.phase==='collapse') {
       this.updateCollapse(f,delta,player);
       if(!f.wells.length&&f.wellsRemaining===0&&!f.lines.length)this.recover(f);
@@ -122,11 +129,12 @@ export class WeaverCombat {
       for(const offset of [-90,90])this.line(f,player.view.x+Math.cos(f.angle)*offset,player.view.y+Math.sin(f.angle)*offset,f.angle+Math.PI/2);
     } else if(f.last==='orbs') {
       f.phase='orb-warning';f.timer=f.total=WEAVER.orbWarning;e.windup=f.timer;
-      for(const offset of [-.4,0,.4]) {
+      f.orbCurveDir=f.orbCurveDir===1?-1:1;
+      for(const offset of weaverOrbAngles(f.enraged)) {
         const end=weaverRay(e.view.x,e.view.y,f.angle+offset,WEAVER.orbDistance,ARENA.inset+WEAVER.orbRadius);
-        const path=this.scene.add.image((e.view.x+end.x)/2,(e.view.y+end.y)/2,'weaver-line-warning').setRotation(f.angle+offset).setDisplaySize(end.length,18).setDepth(7).setAlpha(.25);
+        const path=this.scene.add.image((e.view.x+end.x)/2,(e.view.y+end.y)/2,'weaver-line-warning').setRotation(f.angle+offset).setDisplaySize(end.length,22).setDepth(7).setAlpha(.25);
         const view=this.scene.add.image(e.view.x,e.view.y,'weaver-orb').setDisplaySize(WEAVER.orbRadius*2.4,WEAVER.orbRadius*2.4).setDepth(10).setVisible(false);
-        f.orbs.push({x:e.view.x,y:e.view.y,endX:end.x,endY:end.y,time:0,stage:'out',hit:false,view,path,baseScale:view.scaleX});
+        f.orbs.push({x:e.view.x,y:e.view.y,endX:end.x,endY:end.y,time:0,stage:'out',hit:false,curveDir:f.orbCurveDir,view,path,baseScale:view.scaleX,apex:null,apexFade:0,apexBaseScale:1});
       }
     } else {
       f.phase='collapse';f.collapseLineAdded=false;
@@ -219,28 +227,91 @@ export class WeaverCombat {
     if(f.phase==='lines')f.enemy.windup=Math.max(0,f.enemy.windup-delta);
   }
   private updateOrbs(f:Fight,delta:number,player:Player):void {
+    let apexBurstTriggered=false;
     for(let i=f.orbs.length-1;i>=0;i--) {
       const o=f.orbs[i];
-      o.view.rotation += delta*(o.stage==='pause'?0.015:0.009);
+      o.view.rotation += delta*(o.stage==='pause'?0.018:o.stage==='return'?0.014:0.01);
       if(o.stage==='pause') {
         o.time=Math.min(WEAVER.orbPause,o.time+delta);
-        const pulse=Math.sin(o.time/90)**2;
-        o.view.setAlpha(.75+.25*pulse).setScale(o.baseScale*(1+0.22*pulse));
+        const prog=o.time/WEAVER.orbPause;
+        const pulse=Math.sin(o.time/80)**2;
+        o.view.setAlpha(.75+.25*pulse).setScale(o.baseScale*(1+0.26*pulse));
+        o.apex?.setAlpha(.3+.48*prog);
         if(o.time===WEAVER.orbPause){
-          o.stage='return';o.time=0;o.hit=false;o.path.setTint(0xffaee8).setAlpha(0.75);o.view.setAlpha(1).setScale(o.baseScale*1.12);
-          this.effects?.bossOrbPulse(o.view.x,o.view.y,true);
-        }continue;
+          if(Math.hypot(player.view.x-o.endX,player.view.y-o.endY)<=WEAVER.orbApexRadius+PLAYER.radius)player.hurt(f.enemy.spec.damage,o.endX,o.endY);
+          if(o.apex) {
+            o.apex.setTexture('enemy-artillery-impact').setDisplaySize(WEAVER.orbApexRadius*2.15,WEAVER.orbApexRadius*2.15)
+              .setTint(f.enraged?0xff92ef:0xd89eff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(1).setRotation(Math.atan2(o.endY-o.y,o.endX-o.x));
+            o.apexBaseScale=o.apex.scaleX;o.apexFade=WEAVER.orbApexFade;
+          }
+          o.stage='return';o.time=0;o.hit=false;o.path.setTint(0xffaee8).setAlpha(0.55);o.view.setAlpha(1).setScale(o.baseScale*1.22);
+          this.effects?.bossOrbPulse(o.endX,o.endY,true);
+          apexBurstTriggered=true;
+          if(!f.recallNova) {
+            const radius=f.enraged?WEAVER.orbRecallEnragedRadius:WEAVER.orbRecallRadius;
+            const view=this.scene.add.image(f.enemy.view.x,f.enemy.view.y,'enemy-range-ranged').setDisplaySize(radius*2,radius*2)
+              .setTint(f.enraged?0xff94ee:0xd8a6ff).setDepth(7).setAlpha(.3);
+            f.recallNova={x:f.enemy.view.x,y:f.enemy.view.y,radius,wait:WEAVER.orbReturnTravel,total:WEAVER.orbReturnTravel,resolved:false,view,baseScale:view.scaleX};
+          }
+        }
+        continue;
       }
-      const oldX=o.view.x,oldY=o.view.y;o.time=Math.min(WEAVER.orbTravel,o.time+delta);
-      const progress=o.time/WEAVER.orbTravel,ratio=o.stage==='out'?progress:1-progress;
-      const x=o.x+(o.endX-o.x)*ratio,y=o.y+(o.endY-o.y)*ratio;
+      if(o.apex&&o.stage==='return') {
+        o.apexFade-=delta;
+        if(o.apexFade<=0){o.apex.destroy();o.apex=null;}
+        else {
+          const fade=o.apexFade/WEAVER.orbApexFade;
+          o.apex.setAlpha(fade).setScale(o.apexBaseScale*(1+(1-fade)*0.24));
+        }
+      }
+      const oldX=o.view.x,oldY=o.view.y;
+      const travel=o.stage==='out'?WEAVER.orbTravel:WEAVER.orbReturnTravel;
+      o.time=Math.min(travel,o.time+delta);
+      const progress=o.time/travel;
+      let x:number,y:number;
+      if(o.stage==='out') {
+        x=o.x+(o.endX-o.x)*progress;y=o.y+(o.endY-o.y)*progress;
+      } else {
+        const pt=weaverOrbReturnPoint(o.x,o.y,o.endX,o.endY,progress,o.curveDir);
+        x=pt.x;y=pt.y;
+        o.path.setAlpha(0.55*(1-progress));
+      }
       o.view.setPosition(x,y);
       if(!o.hit&&segmentCircleHit(oldX,oldY,x,y,player.view.x,player.view.y,WEAVER.orbRadius+PLAYER.radius)!==null) {
         o.hit=true;player.hurt(f.enemy.spec.damage,x,y);
       }
-      if(o.time===WEAVER.orbTravel) {
-        if(o.stage==='out'){o.stage='pause';o.time=0;}
-        else {o.view.destroy();o.path.destroy();f.orbs.splice(i,1);}
+      if(o.time===travel) {
+        if(o.stage==='out'){
+          o.stage='pause';o.time=0;
+          o.apex=this.scene.add.image(o.endX,o.endY,'enemy-range-ranged').setDisplaySize(WEAVER.orbApexRadius*2,WEAVER.orbApexRadius*2)
+            .setTint(f.enraged?0xff9ef0:0xd8a6ff).setDepth(7).setAlpha(.3);
+          o.apexBaseScale=o.apex.scaleX;
+        } else {
+          o.view.destroy();o.path.destroy();o.apex?.destroy();f.orbs.splice(i,1);
+        }
+      }
+    }
+    if(apexBurstTriggered)this.effects?.shake(65,0.0018);
+    const n=f.recallNova;
+    if(n) {
+      if(!n.resolved) {
+        n.wait=Math.max(0,n.wait-delta);
+        n.view.setAlpha(.3+.54*(1-n.wait/n.total));
+        if(n.wait===0||!f.orbs.length) {
+          if(Math.hypot(player.view.x-n.x,player.view.y-n.y)<=n.radius+PLAYER.radius)player.hurt(f.enemy.spec.damage,n.x,n.y);
+          n.view.setTexture('enemy-artillery-impact').setDisplaySize(n.radius*2.15,n.radius*2.15)
+            .setTint(f.enraged?0xff8ef0:0xd69eff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(1);
+          n.baseScale=n.view.scaleX;
+          this.effects?.bossRiftBlink(n.x,n.y,true,f.enraged);
+          this.effects?.shake(85,0.0024);
+          n.resolved=true;n.wait=0;f.enemy.attackTime=240;
+        }
+      } else {
+        n.wait-=delta;
+        const fade=Math.max(0,1+n.wait/WEAVER.collapseFeedback);
+        n.view.setAlpha(fade).setScale(n.baseScale*(1+(1-fade)*0.22));
+        n.view.rotation+=delta*0.0025;
+        if(n.wait<=-WEAVER.collapseFeedback){n.view.destroy();f.recallNova=null;}
       }
     }
   }
@@ -270,7 +341,8 @@ export class WeaverCombat {
       }
     } else if(f.phase==='orbs') {
       const lead=f.orbs[0];
-      const dur=p.orbStage==='pause'?WEAVER.orbPause:WEAVER.orbTravel;
+      p.orbStage=lead?.stage??'return';
+      const dur=p.orbStage==='pause'?WEAVER.orbPause:p.orbStage==='return'?WEAVER.orbReturnTravel:WEAVER.orbTravel;
       p.actionProgress=lead?Math.max(0,Math.min(1,lead.time/dur)):1;
     } else if(f.phase==='collapse') {
       p.actionProgress=Math.max(0,Math.min(1,1-f.timer/Math.max(1,f.total)));
@@ -284,7 +356,8 @@ export class WeaverCombat {
   private clear(f:Fight):void {
     f.marker?.destroy();f.ghost?.destroy();f.marker=f.ghost=null;
     for(const l of f.lines){l.view.destroy();for(const end of l.ends)end.destroy();}f.lines.length=0;
-    for(const o of f.orbs){o.view.destroy();o.path.destroy();}f.orbs.length=0;
+    for(const o of f.orbs){o.view.destroy();o.path.destroy();o.apex?.destroy();}f.orbs.length=0;
+    f.recallNova?.view.destroy();f.recallNova=null;
     for(const w of f.wells)w.view.destroy();f.wells.length=0;
     f.wellsRemaining=f.wellWait=0;f.collapseLineAdded=false;
     if(f.reserved){this.reserved--;f.reserved=false;}

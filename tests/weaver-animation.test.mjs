@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARENA } from '../src/game/config.ts';
-import { WEAVER, weaverCollapsePoint, weaverMove } from '../src/game/enemies/WeaverRules.ts';
+import { WEAVER, weaverCollapsePoint, weaverMove, weaverOrbAngles, weaverOrbReturnPoint } from '../src/game/enemies/WeaverRules.ts';
 import { computeWeaverPose } from '../src/game/enemies/weaverAnimation.ts';
 
 function pose(overrides = {}) {
@@ -85,4 +85,24 @@ test('Rift Collapse choreographs alternating top arm snaps, mid arm squeeze, and
 
   // Enraged lower arms lift upward outward as void horns
   assert.ok(late.arms[4].rotation > early.arms[4].rotation, 'lower left arm lifts upward as collapse charges');
+});
+
+test('strengthened Mana Core Recall launches 5 normal / 7 enraged orbs and curves back cleanly to origin', () => {
+  const normal = weaverOrbAngles(false);
+  const enraged = weaverOrbAngles(true);
+  assert.equal(normal.length, WEAVER.orbsNormal);
+  assert.equal(enraged.length, WEAVER.orbsEnraged);
+  assert.equal(normal[2], 0);
+  assert.equal(enraged[3], 0);
+  assert.ok(enraged[enraged.length - 1] > normal[normal.length - 1], 'enraged fan spreads wider than normal');
+
+  const start = weaverOrbReturnPoint(1000, 900, 1500, 900, 0, 1);
+  const midPos = weaverOrbReturnPoint(1000, 900, 1500, 900, 0.5, 1);
+  const midNeg = weaverOrbReturnPoint(1000, 900, 1500, 900, 0.5, -1);
+  const end = weaverOrbReturnPoint(1000, 900, 1500, 900, 1, 1);
+
+  assert.ok(Math.hypot(start.x - 1500, start.y - 900) < 1e-6, 'return starts at apex');
+  assert.ok(Math.hypot(end.x - 1000, end.y - 900) < 1e-6, 'return converges exactly to origin');
+  assert.ok(midPos.y > 930 && midNeg.y < 870, 'curved magnetic pull sweeps sideways opposite for ±1 curveDir');
+  assert.ok(midPos.x > 1250, 'magnetic ease-in accelerates in the second half of return');
 });
