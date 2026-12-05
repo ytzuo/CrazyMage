@@ -63,7 +63,8 @@ export const WHIRLWIND = {
 } as const;
 export const BURROWER = {
   firstWave: 6,
-  diveDuration: 320,
+  diveDuration: 520,
+  emergeDuration: 480,
   burrowSpeed: 215,
   burrowMaxTime: 1800,
   emergeDist: 38,

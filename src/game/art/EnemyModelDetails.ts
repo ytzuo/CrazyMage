@@ -111,84 +111,150 @@ function rivet(c: Ctx, x: number, y: number, r = 1.9): void {
   c.fill();
 }
 
-/** Paint the articulated staff/orb/hook/worm-maw accessory in 128×128 logical space. */
-export function paintCoreEnemyFocusCanvas(
+/** Paint a single horizontal sandworm segment (64×64 logical space, facing +X, dorsal on -Y) for live articulated crawling & burrowing. */
+export function paintWormSegmentCanvas(
   c: Ctx,
-  kind: 'ranged' | 'artillery' | 'hook' | 'burrower',
+  part: 'head' | 'seg' | 'tail',
   variant: EnemyVariant = 'normal',
 ): void {
   c.lineJoin = 'round';
   c.lineCap = 'round';
+  const isSpine = variant === 'spine';
 
-  if (kind === 'burrower') {
-    // Segmented sandworm head & gaping circular toothed maw pivoted around (64, 48)
-    const isSpine = variant === 'spine';
-    // Fleshy-armored upper neck collar ring
-    const headGrad = c.createRadialGradient(58, 34, 4, 64, 40, 29);
-    headGrad.addColorStop(0, isSpine ? '#6da6a6' : '#f2bd7c');
-    headGrad.addColorStop(0.55, isSpine ? '#355f6b' : '#b86c36');
-    headGrad.addColorStop(1, isSpine ? '#1c2f3b' : '#572d18');
-    c.fillStyle = headGrad;
-    c.strokeStyle = INK;
-    c.lineWidth = 2.0;
-    c.beginPath();
-    c.ellipse(64, 42, 24, 21, 0, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-
-    // Inner dark gaping sandworm gullet with glowing molten / jade-crystal throat
-    c.fillStyle = isSpine ? '#0e242a' : '#261012';
-    c.strokeStyle = isSpine ? '#59e8c8' : '#e6a55c';
-    c.lineWidth = 1.7;
-    c.beginPath();
-    c.ellipse(64, 37, 15.5, 13.5, 0, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-
-    const gullet = c.createRadialGradient(64, 37, 1, 64, 37, 11);
-    gullet.addColorStop(0, isSpine ? '#e8fff9' : '#fff0be');
-    gullet.addColorStop(0.5, isSpine ? '#46e2be' : '#ff9138');
-    gullet.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    c.fillStyle = gullet;
-    c.beginPath();
-    c.arc(64, 37, 11, 0, Math.PI * 2);
-    c.fill();
-
-    // Ring of 6 inward-curving chitin/crystal predator teeth around the circular maw
-    const toothFill = isSpine ? '#c4fff0' : '#fff0cc';
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3 + Math.PI / 6;
-      const bx = 64 + Math.cos(a) * 16;
-      const by = 37 + Math.sin(a) * 13.5;
-      const tx = 64 + Math.cos(a) * 6.8;
-      const ty = 37 + Math.sin(a) * 5.8;
-      const px = -Math.sin(a) * 3.4;
-      const py = Math.cos(a) * 3.0;
-      poly(c, [bx - px, by - py, tx, ty, bx + px, by + py], toothFill, INK, 1.35);
+  if (part === 'tail') {
+    // Tapered ringed worm tail pointing -X (rear), connecting smoothly on +X
+    const tg = c.createLinearGradient(8, 22, 46, 44);
+    tg.addColorStop(0, isSpine ? '#203845' : '#6e361c');
+    tg.addColorStop(0.55, isSpine ? '#4c808a' : '#c9793d');
+    tg.addColorStop(1, isSpine ? '#79b3b3' : '#f2be7c');
+    poly(c, [8, 34, 24, 21, 46, 20, 48, 44, 24, 43], tg, INK, 2.0);
+    // Subtle ring crease & dorsal highlight
+    c.strokeStyle = isSpine ? 'rgba(180,255,244,0.45)' : 'rgba(255,232,190,0.45)';
+    c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(18, 26); c.quadraticCurveTo(32, 23, 44, 24); c.stroke();
+    if (isSpine) {
+      poly(c, [24, 22, 16, 10, 34, 21], '#58e8c8', INK, 1.4);
     }
-
-    // Four flared petal-like outer jaw mandibles framing the worm head
-    const jawFill = isSpine ? '#58e8c8' : '#e09d55';
-    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-      poly(
-        c,
-        [
-          64 + sx * 15, 37 + sy * 8,
-          64 + sx * 28, 37 + sy * 18,
-          64 + sx * 21, 37 + sy * 4,
-          64 + sx * 12, 37 + sy * 12,
-        ],
-        jawFill,
-        INK,
-        1.55,
-      );
-    }
-
-    // Small glowing sensory ocelli eyes tucked behind the jaw petals
-    glowEye(c, 50, 51, 3.2, 2.6, isSpine ? '#7af5d8' : '#ffbe4a', isSpine ? 'rgba(104,245,212,0.85)' : 'rgba(255,168,58,0.85)', false);
-    glowEye(c, 78, 51, 3.2, 2.6, isSpine ? '#7af5d8' : '#ffbe4a', isSpine ? 'rgba(104,245,212,0.85)' : 'rgba(255,168,58,0.85)', false);
     return;
   }
+
+  if (part === 'seg') {
+    // Plump armored sandworm ring segment (dorsal on -Y, flat belly on +Y)
+    const sg = c.createRadialGradient(28, 24, 3, 32, 32, 23);
+    sg.addColorStop(0, isSpine ? '#84bdbb' : '#f7c88b');
+    sg.addColorStop(0.52, isSpine ? '#396875' : '#be6e36');
+    sg.addColorStop(0.88, isSpine ? '#1f3945' : '#68351c');
+    sg.addColorStop(1, '#221414');
+    c.fillStyle = sg;
+    c.strokeStyle = INK;
+    c.lineWidth = 2.1;
+    c.beginPath();
+    c.ellipse(32, 33, 18.5, 16.5, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    // Forward-curving overlapping chitin collar crease
+    c.strokeStyle = isSpine ? '#182b36' : '#4a2414';
+    c.lineWidth = 2.0;
+    c.beginPath();
+    c.arc(27, 33, 15.5, -Math.PI * 0.42, Math.PI * 0.42);
+    c.stroke();
+    // Glossy dorsal highlight along top (-Y)
+    c.strokeStyle = isSpine ? 'rgba(205,255,246,0.52)' : 'rgba(255,234,194,0.52)';
+    c.lineWidth = 1.8;
+    c.beginPath();
+    c.arc(32, 32, 12.5, Math.PI * 1.12, Math.PI * 1.82);
+    c.stroke();
+    // Ventral pale crawl-rib at bottom (+Y)
+    c.fillStyle = isSpine ? 'rgba(130, 195, 198, 0.35)' : 'rgba(255, 224, 178, 0.35)';
+    c.beginPath();
+    c.ellipse(32, 44.5, 11, 3.2, 0, 0, Math.PI * 2);
+    c.fill();
+    if (isSpine) {
+      // Glowing emerald-jade dorsal crystal ridge pointing -Y
+      const cg = c.createLinearGradient(32, 20, 26, 4);
+      cg.addColorStop(0, '#1e5c63');
+      cg.addColorStop(0.55, '#59e8c8');
+      cg.addColorStop(1, '#e8fff9');
+      poly(c, [24, 19, 26, 4, 38, 18], cg, INK, 1.55);
+    }
+    return;
+  }
+
+  // Head segment: rounded neck ring on -X opening into fierce forward-facing toothed sandworm maw on +X!
+  const hg = c.createRadialGradient(26, 25, 3, 30, 32, 25);
+  hg.addColorStop(0, isSpine ? '#84bdbb' : '#f7c88b');
+  hg.addColorStop(0.52, isSpine ? '#35606e' : '#bf7037');
+  hg.addColorStop(0.9, isSpine ? '#1c3340' : '#5e2f19');
+  hg.addColorStop(1, '#211314');
+  c.fillStyle = hg;
+  c.strokeStyle = INK;
+  c.lineWidth = 2.1;
+  c.beginPath();
+  c.ellipse(29, 32, 20, 17.5, 0, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+
+  // Dark gaping mouth rim facing +X (nose)
+  c.fillStyle = isSpine ? '#0d2229' : '#261012';
+  c.strokeStyle = isSpine ? '#59e8c8' : '#e6a55c';
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.ellipse(44, 32, 8.5, 12.5, 0, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+
+  // Glowing gullet inside maw
+  const gul = c.createRadialGradient(45, 32, 1, 45, 32, 8.5);
+  gul.addColorStop(0, isSpine ? '#e8fff9' : '#fff0be');
+  gul.addColorStop(0.55, isSpine ? '#46e2be' : '#ff9138');
+  gul.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = gul;
+  c.beginPath(); c.arc(45, 32, 8.5, 0, Math.PI * 2); c.fill();
+
+  // Upper & lower curved predator jaw fangs pointing forward (+X)
+  const fangFill = isSpine ? '#c4fff0' : '#fff0cc';
+  poly(c, [41, 18, 59, 22, 46, 27], fangFill, INK, 1.5);
+  poly(c, [41, 46, 59, 42, 46, 37], fangFill, INK, 1.5);
+  poly(c, [46, 27, 57, 32, 46, 37], fangFill, INK, 1.35);
+
+  // Dorsal sensory crest & glowing side ocelli eye (on dorsal half -Y)
+  if (isSpine) {
+    poly(c, [22, 17, 16, 4, 34, 15], '#59e8c8', INK, 1.5);
+  }
+  glowEye(c, 30, 24, 3.6, 2.9, isSpine ? '#7af5d8' : '#ffbe4a', isSpine ? 'rgba(104,245,212,0.85)' : 'rgba(255,168,58,0.85)', false);
+}
+
+/** Paint soft earthen burrow pit rim (96×48 logical space) shown while worm dives head-first or erupts head-first. */
+export function paintWormHoleCanvas(c: Ctx): void {
+  const outer = c.createRadialGradient(48, 24, 8, 48, 24, 44);
+  outer.addColorStop(0, 'rgba(14, 9, 8, 0.94)');
+  outer.addColorStop(0.55, 'rgba(54, 32, 20, 0.72)');
+  outer.addColorStop(0.82, 'rgba(138, 86, 46, 0.32)');
+  outer.addColorStop(1, 'rgba(138, 86, 46, 0)');
+  c.fillStyle = outer;
+  c.beginPath();
+  c.ellipse(48, 24, 44, 21, 0, 0, Math.PI * 2);
+  c.fill();
+  // Dark pit center
+  c.fillStyle = '#120b0c';
+  c.beginPath();
+  c.ellipse(48, 24, 24, 10.5, 0, 0, Math.PI * 2);
+  c.fill();
+  // Crumbled rim clods around opening
+  c.fillStyle = '#9e6236';
+  for (const [cx, cy, r] of [[24, 25, 3.5], [34, 33, 3.2], [62, 33, 3.6], [72, 24, 3.4], [52, 14, 2.8], [36, 15, 2.6]] as const) {
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+  }
+}
+
+/** Paint the articulated staff/orb/hook accessory in 128×128 logical space. */
+export function paintCoreEnemyFocusCanvas(
+  c: Ctx,
+  kind: 'ranged' | 'artillery' | 'hook',
+  variant: EnemyVariant = 'normal',
+): void {
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
 
   if (kind === 'hook') {
     // Floating iron chain ring + 3-prong grappling hook claw pivoted around (98, 66)
@@ -983,53 +1049,26 @@ export function paintCoreEnemyBodyCanvas(
       paintMeleeArmCanvas(c, 'whirlwind', 'normal', 'right');
     }
   } else if (kind === 'burrower') {
-    // Coiled S-curved subterranean sandworm body: stacked overlapping fleshy-terracotta worm rings
-    // curling from a tapered ground tail upward into the swaying head/maw (NO legs, NO arms!).
-    // Earthen burrow rim shadow beneath the coiled tail
-    c.fillStyle = 'rgba(26, 16, 12, 0.5)';
+    // Horizontal ground-crawling segmented sandworm portrait (tail on left -> ringed body -> toothed head on right)
+    c.fillStyle = 'rgba(26, 16, 12, 0.48)';
     c.beginPath();
-    c.ellipse(62, 111, 34, 10, 0, 0, Math.PI * 2);
+    c.ellipse(64, 96, 48, 11, 0, 0, Math.PI * 2);
     c.fill();
-
-    // Draw overlapping worm rings from tapered curling tail -> wide lower coil -> rising upper torso
-    const rings: [number, number, number, number, number][] = [
-      // [cx, cy, rx, ry, rot]
-      [94, 106, 10, 6.5, 0.35],
-      [84, 109, 14, 9, 0.18],
-      [68, 110, 18.5, 11, -0.05],
-      [50, 105, 20.5, 12.5, -0.22],
-      [43, 92, 21.5, 13, 0.14],
-      [54, 79, 23, 13.5, 0.24],
-      [66, 66, 23.5, 14, -0.06],
-      [64, 54, 22, 13, 0],
+    const parts: ['tail' | 'seg' | 'head', number, number, number][] = [
+      ['tail', 22, 82, 0.78],
+      ['seg', 40, 80, 0.88],
+      ['seg', 58, 74, 0.96],
+      ['seg', 76, 78, 1.0],
+      ['head', 96, 78, 1.08],
     ];
-    for (let i = 0; i < rings.length; i++) {
-      const [rx, ry, rw, rh, rot] = rings[i];
+    for (const [part, px, py, sc] of parts) {
       c.save();
-      c.translate(rx, ry);
-      c.rotate(rot);
-      const rg = c.createRadialGradient(-rw * 0.28, -rh * 0.32, 2, 0, 0, rw * 1.18);
-      rg.addColorStop(0, i % 2 === 0 ? '#f6c588' : '#e6a663');
-      rg.addColorStop(0.52, i % 2 === 0 ? '#bf6f37' : '#a85d2d');
-      rg.addColorStop(0.88, '#66341c');
-      rg.addColorStop(1, '#2b1612');
-      c.fillStyle = rg;
-      c.strokeStyle = INK;
-      c.lineWidth = 1.9;
-      c.beginPath();
-      c.ellipse(0, 0, rw, rh, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      // Glossy dorsal ridge highlight + pale ribbed belly crease
-      c.strokeStyle = 'rgba(255, 232, 188, 0.45)';
-      c.lineWidth = 1.5;
-      c.beginPath();
-      c.arc(0, -rh * 0.1, rw * 0.65, Math.PI * 1.15, Math.PI * 1.85);
-      c.stroke();
+      c.translate(px, py);
+      c.scale(sc, sc);
+      c.translate(-32, -32);
+      paintWormSegmentCanvas(c, part, 'normal');
       c.restore();
     }
-
-    if (includeFocus) paintCoreEnemyFocusCanvas(c, 'burrower', 'normal');
   } else if (kind === 'hook') {
     // Floating wrought-iron Chain Warden construct: forged indigo-iron mantle, shackle pauldrons,
     // glowing amber cage-lock chest core, hooded iron visor & floating chain-hook focus!
@@ -1355,24 +1394,27 @@ export function paintVariantDetails(ctx: Ctx, variant: EnemyVariant, includeFocu
       paintMeleeArmCanvas(ctx, 'whirlwind', 'gale', 'right');
     }
   } else if (variant === 'spine') {
-    // Crystalline jade-quartz dorsal spines erupting along every coiled worm ring!
-    const spines: [number, number, number, number][] = [
-      [31, 88, 13, 76],
-      [35, 72, 16, 58],
-      [85, 68, 105, 56],
-      [82, 85, 102, 78],
-      [68, 102, 80, 90],
+    // Repaint portrait cleanly as horizontal crystalline jade-spine sandworm
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.fillStyle = 'rgba(14, 22, 28, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(64, 96, 48, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const parts: ['tail' | 'seg' | 'head', number, number, number][] = [
+      ['tail', 22, 82, 0.78],
+      ['seg', 40, 80, 0.88],
+      ['seg', 58, 74, 0.96],
+      ['seg', 76, 78, 1.0],
+      ['head', 96, 78, 1.08],
     ];
-    for (const [bx, by, tx, ty] of spines) {
-      const cg = ctx.createLinearGradient(bx, by, tx, ty);
-      cg.addColorStop(0, '#1e5c63');
-      cg.addColorStop(0.5, '#59e8c8');
-      cg.addColorStop(1, '#e8fff9');
-      poly(ctx, [bx - 5, by + 4, tx, ty, bx + 5, by - 4], cg, INK, 1.65);
+    for (const [part, px, py, sc] of parts) {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(sc, sc);
+      ctx.translate(-32, -32);
+      paintWormSegmentCanvas(ctx, part, 'spine');
+      ctx.restore();
     }
-    jewel(ctx, 57, 78, 6.2, '#4de6c2', '#e8fff9', 'rgba(104, 245, 212, 0.82)');
-    jewel(ctx, 48, 98, 5.2, '#4de6c2', '#e8fff9', 'rgba(104, 245, 212, 0.72)');
-    if (includeFocus) paintCoreEnemyFocusCanvas(ctx, 'burrower', 'spine');
   } else if (variant === 'tether') {
     // Twin lightning-coil conductor pylons crowning the helm + electric cyan chest core
     for (const side of [-1, 1] as const) {

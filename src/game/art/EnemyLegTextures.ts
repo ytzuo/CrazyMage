@@ -18,6 +18,8 @@ import {
   paintMeleeArmCanvas,
   paintTripleArtilleryBodyCanvas,
   paintVariantDetails,
+  paintWormHoleCanvas,
+  paintWormSegmentCanvas,
 } from './EnemyModelDetails';
 import { paintPriestFocusCanvas, paintSpecialEnemyBodyCanvas } from './SpecialEnemyTextures';
 
@@ -112,13 +114,12 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
     torso.refresh();
   }
 
-  // 3. Articulated caster / floating focus & legless worm torso + independent focus/maw layers
-  const casterForms: ['ranged' | 'artillery' | 'priest' | 'hook' | 'burrower', EnemyVariant][] = [
+  // 3. Articulated caster / floating focus torso + independent staff/orb/arch/hook focus layers
+  const casterForms: ['ranged' | 'artillery' | 'priest' | 'hook', EnemyVariant][] = [
     ['ranged', 'normal'], ['ranged', 'volley'],
     ['artillery', 'normal'], ['artillery', 'triple'],
     ['priest', 'normal'], ['priest', 'ward'],
     ['hook', 'normal'], ['hook', 'tether'],
-    ['burrower', 'normal'], ['burrower', 'spine'],
   ];
   for (const [kind, variant] of casterForms) {
     const key = `enemy-${kind}-detail${variant === 'normal' ? '' : `-${variant}`}`;
@@ -127,7 +128,7 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
     const torso = scene.textures.createCanvas(`${key}-torso`, full, full)!;
     torso.context.save();
     torso.context.scale(S, S);
-    if (kind === 'ranged' || kind === 'hook' || kind === 'burrower') {
+    if (kind === 'ranged' || kind === 'hook') {
       paintCoreEnemyBodyCanvas(torso.context, kind, false);
       if (variant !== 'normal') paintVariantDetails(torso.context, variant, false);
     } else if (kind === 'artillery') {
@@ -142,12 +143,36 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
     const focus = scene.textures.createCanvas(`${key}-focus`, full, full)!;
     focus.context.save();
     focus.context.scale(S, S);
-    if (kind === 'ranged' || kind === 'artillery' || kind === 'hook' || kind === 'burrower') {
+    if (kind === 'ranged' || kind === 'artillery' || kind === 'hook') {
       paintCoreEnemyFocusCanvas(focus.context, kind, variant);
     } else {
       paintPriestFocusCanvas(focus.context, variant === 'ward' ? 'ward' : 'normal');
     }
     focus.context.restore();
     focus.refresh();
+  }
+
+  // 4. Multi-segment horizontal crawling sandworm parts (head, ring seg, tail) + shared burrow hole
+  if (!scene.textures.exists('enemy-worm-hole')) {
+    const hole = scene.textures.createCanvas('enemy-worm-hole', 96 * S, 48 * S)!;
+    hole.context.save();
+    hole.context.scale(S, S);
+    paintWormHoleCanvas(hole.context);
+    hole.context.restore();
+    hole.refresh();
+  }
+  const segSize = 64 * S;
+  for (const variant of ['normal', 'spine'] as const) {
+    const baseKey = `enemy-burrower-detail${variant === 'normal' ? '' : `-${variant}`}`;
+    for (const part of ['head', 'seg', 'tail'] as const) {
+      const partKey = `${baseKey}-worm-${part}`;
+      if (scene.textures.exists(partKey)) continue;
+      const tex = scene.textures.createCanvas(partKey, segSize, segSize)!;
+      tex.context.save();
+      tex.context.scale(S, S);
+      paintWormSegmentCanvas(tex.context, part, variant);
+      tex.context.restore();
+      tex.refresh();
+    }
   }
 }

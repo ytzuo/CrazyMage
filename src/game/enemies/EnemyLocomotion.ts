@@ -9,14 +9,17 @@ import {
   type EnemyFocusLayout,
 } from '../art/EnemyLegTextures';
 import { computeEnemyPose, type EnemyPoseOutput } from './enemyAnimation';
+import { computeWormSegments, type WormPoseOutput } from './wormAnimation';
 import type { EnemyKind } from './roster';
 import type { EnemyVariant } from './variants';
 
-/** Distance-driven gait & active-time idle/arm/focus motion. Every sub-image is owned by the enemy container. */
+/** Distance-driven gait & active-time idle/arm/focus/worm motion. Every sub-image is owned by the enemy container. */
 export class EnemyLocomotion {
   readonly legs: Phaser.GameObjects.Image[] = [];
   readonly arms: Phaser.GameObjects.Image[] = [];
   readonly focus: Phaser.GameObjects.Image | null = null;
+  readonly wormSegments: Phaser.GameObjects.Image[] = [];
+  readonly wormHole: Phaser.GameObjects.Image | null = null;
   phase: number;
   idlePhase: number;
   amount = 0;
@@ -26,6 +29,8 @@ export class EnemyLocomotion {
   private readonly layout;
   private readonly armLayout: EnemyArmLayout | null;
   private readonly focusLayout: EnemyFocusLayout | null;
+
+  get isWorm(): boolean { return this.wormSegments.length > 0; }
 
   constructor(
     scene: Phaser.Scene,
@@ -42,6 +47,33 @@ export class EnemyLocomotion {
     this.armLayout = enemyArmLayout(kind);
     this.focusLayout = enemyFocusLayout(kind, variant);
     const key = body.texture.key;
+    if (kind === 'burrower' && scene.textures.exists(`${key}-worm-head`)) {
+      const hole = scene.add.image(0, 10, 'enemy-worm-hole').setVisible(false);
+      this.wormHole = hole;
+      // Create 5 segments ordered [0=head, 1..3=seg, 4=tail]; add tail -> head in container so head overlaps cleanly on top!
+      const partNames = ['head', 'seg', 'seg', 'seg', 'tail'] as const;
+      for (const part of partNames) {
+        this.wormSegments.push(scene.add.image(0, 0, `${key}-worm-${part}`));
+      }
+      const bodyIndex = view.getIndex(body);
+      view.addAt([hole, ...[...this.wormSegments].reverse()], bodyIndex);
+      body.setVisible(false);
+      this.applyWormPose(
+        body,
+        computeWormSegments({
+          facing: this.facing,
+          aimX: 1,
+          idlePhase: this.idlePhase,
+          walkPhase: this.phase,
+          walkAmount: 0,
+          burrowPhase: 'surface',
+          phaseProgress: 0,
+          flash: 0,
+          sizeScale: 1,
+        }),
+      );
+      return;
+    }
     if (this.layout) {
       for (const side of ['left', 'right']) this.legs.push(scene.add.image(0, 0, `${key}-${side}`).setOrigin(0, 0));
       view.addAt(this.legs, view.getIndex(body));
@@ -104,8 +136,33 @@ export class EnemyLocomotion {
   setPartsVisible(visible: boolean): void {
     for (const leg of this.legs) leg.setVisible(visible);
     for (const arm of this.arms) arm.setVisible(visible);
+    for (const seg of this.wormSegments) seg.setVisible(visible);
+    if (!visible) this.wormHole?.setVisible(false);
     this.focus?.setVisible(visible);
     this.shadow.setVisible(visible);
+  }
+
+  applyWormPose(body: Phaser.GameObjects.Image, pose: WormPoseOutput): void {
+    body.setVisible(false);
+    const scaleFactor = 0.52 / ENEMY_ART_RES;
+    if (this.wormHole) {
+      this.wormHole
+        .setVisible(pose.holeVisible)
+        .setPosition(pose.holeX, pose.holeY)
+        .setScale((0.55 / ENEMY_ART_RES) * pose.holeScale);
+    }
+    for (let i = 0; i < this.wormSegments.length; i++) {
+      const img = this.wormSegments[i];
+      const tr = pose.segments[i];
+      img
+        .setVisible(tr.visible)
+        .setPosition(tr.x, tr.y)
+        .setRotation(tr.rotation)
+        .setScale(tr.scaleX * scaleFactor, tr.scaleY * scaleFactor)
+        .setFlipY(tr.flipY);
+    }
+    this.shadow.setVisible(pose.shadowVisible).setScale(pose.shadowScaleX, pose.shadowScaleY);
+    this.syncTint(body);
   }
 
   apply(body: Phaser.GameObjects.Image, attacking: boolean): void {
@@ -205,6 +262,7 @@ export class EnemyLocomotion {
     };
     for (const leg of this.legs) sync(leg);
     for (const arm of this.arms) sync(arm);
+    for (const seg of this.wormSegments) sync(seg);
     if (this.focus) sync(this.focus);
   }
 }

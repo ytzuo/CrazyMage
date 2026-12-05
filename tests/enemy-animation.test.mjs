@@ -9,6 +9,7 @@ import {
   enemyLegLayout,
   isFloatingCaster,
 } from '../src/game/enemies/enemyAnimation.ts';
+import { computeWormSegments, WORM_SEGMENT_COUNT } from '../src/game/enemies/wormAnimation.ts';
 
 function baseInput(overrides = {}) {
   return {
@@ -47,7 +48,7 @@ test('all ten regular enemy kinds partition cleanly into legged actors, floating
     assert.equal(isFloatingCaster(kind), false);
   }
   assert.equal(enemyLegLayout('burrower'), null);
-  assert.ok(enemyFocusLayout('burrower'), 'burrower worm should have articulated head/maw focus layout');
+  assert.equal(enemyFocusLayout('burrower'), null, 'burrower uses dedicated 5-segment worm rig instead of focus layer');
   assert.equal(isFloatingCaster('burrower'), false);
   for (const [kind, variant, behind] of [
     ['ranged', 'normal', false],
@@ -145,11 +146,46 @@ test('all four melee enemies have articulated arm layouts and visibly swing arms
   }
   const guardWindup = computeEnemyPose(baseInput({ kind: 'brute', variant: 'guardian', charge: 0.9 }));
   assert.ok(guardWindup.leftArmRotation < 0 && guardWindup.rightArmRotation > 1.8, 'guardian braces shield while raising right fist');
+});
 
-  const wormSlither = computeEnemyPose(baseInput({ kind: 'burrower', walkAmount: 1, walkPhase: 1.2 }));
-  const wormDive = computeEnemyPose(baseInput({ kind: 'burrower', burrowPhase: 'diving', burrowProgress: 0.75 }));
-  const wormEmerge = computeEnemyPose(baseInput({ kind: 'burrower', strike: 1 }));
-  assert.notEqual(wormSlither.focusX, 0, 'worm head/maw sways out of phase while slithering');
-  assert.ok(wormDive.bodyY > 5 && wormDive.focusY > 8, 'worm plunges head-first into soil while diving');
-  assert.ok(wormEmerge.bodyY < -10 && wormEmerge.focusScaleX > 1.2, 'worm stretches skyward and flares toothed maw wide on emergence');
+test('burrower worm crawls flat on ground and dives/emerges strictly head-first', () => {
+  const wormBase = {
+    facing: 1,
+    aimX: 1,
+    idlePhase: 0,
+    walkPhase: 0,
+    walkAmount: 0,
+    burrowPhase: 'surface',
+    phaseProgress: 0,
+    flash: 0,
+    sizeScale: 1,
+  };
+
+  // Flat horizontal peristaltic crawl along the ground
+  const crawlA = computeWormSegments({ ...wormBase, walkAmount: 1, walkPhase: 0.4 });
+  const crawlB = computeWormSegments({ ...wormBase, walkAmount: 1, walkPhase: 2.4 });
+  assert.equal(crawlA.segments.length, WORM_SEGMENT_COUNT);
+  assert.ok(crawlA.segments.every(s => s.visible), 'all 5 worm segments visible while crawling');
+  assert.ok(crawlA.segments[0].x > crawlA.segments[4].x + 25, 'head leads ahead of tail horizontally when facing right');
+  assert.ok(crawlA.segments.every(s => s.y >= 1 && s.y <= 9), 'crawling worm stays low and flat on the ground');
+  assert.notEqual(crawlA.segments[2].scaleX, crawlB.segments[2].scaleX, 'peristaltic wave stretches and compresses rings');
+
+  // Head-first dive: head pitches straight down and vanishes underground BEFORE the tail!
+  const diveEarly = computeWormSegments({ ...wormBase, burrowPhase: 'diving', phaseProgress: 0.25 });
+  const diveMid = computeWormSegments({ ...wormBase, burrowPhase: 'diving', phaseProgress: 0.55 });
+  const diveDone = computeWormSegments({ ...wormBase, burrowPhase: 'diving', phaseProgress: 1.0 });
+  assert.equal(diveEarly.holeVisible, true);
+  assert.ok(diveEarly.segments[0].rotation > 0.8, 'head pitches sharply nose-down into burrow hole first');
+  assert.equal(diveMid.segments[0].visible, false, 'head has already entered underground mid-dive');
+  assert.equal(diveMid.segments[4].visible, true, 'tail is still visibly above ground following head in');
+  assert.ok(diveDone.segments.every(s => !s.visible), 'all segments completely submerged at end of dive');
+
+  // Head-first emerge: head bursts straight upward out of hole FIRST while tail is still underground!
+  const emergeEarly = computeWormSegments({ ...wormBase, burrowPhase: 'emerge', phaseProgress: 0.14 });
+  const emergeDone = computeWormSegments({ ...wormBase, burrowPhase: 'emerge', phaseProgress: 1.0 });
+  assert.equal(emergeEarly.holeVisible, true);
+  assert.equal(emergeEarly.segments[0].visible, true, 'head emerges out of ground first');
+  assert.ok(emergeEarly.segments[0].rotation < -1.2, 'head points straight upward breaking out of burrow hole');
+  assert.equal(emergeEarly.segments[4].visible, false, 'tail remains underground until head and torso clear hole');
+  assert.ok(emergeDone.segments.every(s => s.visible), 'all 5 segments emerge cleanly onto the floor');
 });

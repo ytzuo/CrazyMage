@@ -46,7 +46,6 @@ export function enemyFocusLayout(kind: EnemyKind, variant: EnemyVariant = 'norma
   if (kind === 'artillery') return { pivotX: 64, pivotY: 21, behind: false };
   if (kind === 'priest') return variant === 'ward' ? { pivotX: 64, pivotY: 38, behind: true } : { pivotX: 98, pivotY: 40, behind: false };
   if (kind === 'hook') return { pivotX: 98, pivotY: 66, behind: false };
-  if (kind === 'burrower') return { pivotX: 64, pivotY: 48, behind: false };
   return null;
 }
 

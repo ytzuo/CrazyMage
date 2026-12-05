@@ -36,6 +36,7 @@ import { CombatEffects } from '../effects/CombatEffects';
 import { prepareEnemyTextures, enemyTexture, enemyArtScale } from '../art/CharacterTextures';
 import { EnemyLocomotion } from './EnemyLocomotion';
 import { computeEnemyPose } from './enemyAnimation';
+import { computeWormSegments, type WormBurrowPhase } from './wormAnimation';
 
 interface Burning { spec:BurnSpec; remaining:number; wait:number; spread:boolean; view:Phaser.GameObjects.Image }
 export interface Enemy {
@@ -58,6 +59,7 @@ export interface Enemy {
   spinVortex: Phaser.GameObjects.Image | null;
   burrowState: 'surface' | 'diving' | 'under' | 'emerging';
   burrowTime: number;
+  burrowEmergeTime: number;
   burrowTrailWait: number;
   burrowed: boolean;
   burstRemaining: number;
@@ -206,7 +208,7 @@ export class EnemySystem {
       bossMark = this.scene.add.image(0, -spec.radius - 68, 'boss-skull-mark').setDisplaySize(28, 28);
       view.add(bossMark);
     }
-    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, elite, dashTime: 0, dashHit: false, spinTime: 0, spinTick: 0, spinPhase: 0, spinVortex, burrowState: 'surface', burrowTime: 0, burrowTrailWait: 0, burrowed: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, barBg: background, bossMark, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
+    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, elite, dashTime: 0, dashHit: false, spinTime: 0, spinTick: 0, spinPhase: 0, spinVortex, burrowState: 'surface', burrowTime: 0, burrowEmergeTime: 0, burrowTrailWait: 0, burrowed: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, barBg: background, bossMark, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
     this.enemies.push(enemy);
     this.enemyById.set(enemy.id, enemy);
     if (isBoss(spec.kind)) this.bosses.attach(enemy);
@@ -239,7 +241,7 @@ export class EnemySystem {
   private whirlwindDuration(enemy: Enemy): number { return enemy.variant === 'gale' ? WHIRLWIND.galeDuration : WHIRLWIND.duration; }
   private setBurrowHidden(enemy: Enemy, hidden: boolean): void {
     enemy.burrowed = hidden;
-    enemy.body.setVisible(!hidden);
+    enemy.body.setVisible(!hidden && !enemy.motion.isWorm);
     enemy.motion.setPartsVisible(!hidden);
     enemy.bar.setVisible(!hidden);
     enemy.barBg.setVisible(!hidden);
@@ -297,6 +299,7 @@ export class EnemySystem {
       const cdMult = this.elites.allyCooldownMultiplier(enemy);
       enemy.cooldown = Math.round((enemy.variant === 'spine' ? BURROWER.spineSurfaceRecovery : BURROWER.surfaceRecovery) * cdMult);
       enemy.attackTime = 260;
+      enemy.burrowEmergeTime = BURROWER.emergeDuration;
       const rad = enemy.variant === 'spine' ? BURROWER.spineEmergeRadius : BURROWER.emergeRadius;
       const curDist = Math.hypot(player.view.x - enemy.view.x, player.view.y - enemy.view.y);
       enemy.aim.x = curDist > 0 ? (player.view.x - enemy.view.x) / curDist : 1;
@@ -480,6 +483,7 @@ export class EnemySystem {
       if (!isBoss(spec.kind)) enemy.cooldown = Math.max(0, enemy.cooldown - delta);
       enemy.blockCooldown = Math.max(0, enemy.blockCooldown - delta);
       enemy.attackTime = Math.max(0, enemy.attackTime - delta);
+      enemy.burrowEmergeTime = Math.max(0, enemy.burrowEmergeTime - delta);
       const dx = player.view.x - enemy.view.x;
       const dy = player.view.y - enemy.view.y;
       const distance = Math.hypot(dx, dy);
@@ -583,6 +587,8 @@ export class EnemySystem {
         }
       } else if (spec.kind === 'hook' && this.hooks.hasActive(enemy.id)) {
         // Hold ground while chain hook or tripwire tether is deployed.
+      } else if (enemy.burrowEmergeTime > 0) {
+        // Complete head-first emergence arc out of burrow hole before crawling.
       } else if (distance <= this.attackRange(enemy) && enemy.cooldown === 0) {
         if (spec.kind === 'burrower') {
           enemy.burrowState = 'diving';
@@ -590,19 +596,21 @@ export class EnemySystem {
           enemy.burrowTrailWait = 40;
           enemy.aim.x = distance > 0 ? dx / distance : 1;
           enemy.aim.y = distance > 0 ? dy / distance : 0;
+        } else if (spec.kind === 'hook' && (this.hooks.count >= HOOK.maximumHooks || this.hooks.hasActive(enemy.id))) {
           continue;
+        } else if (spec.kind === 'artillery' && !this.areaAttacks.begin(enemy.id, player.view.x, player.view.y, spec.damage, spec.windup, enemy.variant==='triple')) {
+          continue;
+        } else {
+          enemy.windup = this.attackWindup(enemy);
+          const ranged = spec.kind === 'ranged' || spec.kind === 'artillery' || spec.kind === 'hook';
+          enemy.aim.x = distance > 0 ? dx / distance : 1;
+          enemy.aim.y = distance > 0 ? dy / distance : 0;
+          const warningRadius = ranged ? spec.radius + 10 : spec.kind === 'whirlwind' ? this.whirlwindRadius(enemy) : spec.range;
+          enemy.warning.setTexture(ranged ? 'enemy-range-ranged' : 'enemy-range-melee').setDisplaySize(warningRadius * 2, warningRadius * 2).setRotation((enemy.id * 2.39996 + enemy.view.x * 0.03) % (Math.PI * 2)).setAlpha(0.55).setVisible(true);
+          if (spec.kind === 'ranged' || spec.kind === 'hook' || enemy.variant === 'dasher') enemy.aimLine.setDisplaySize(this.attackRange(enemy), enemy.variant === 'dasher' ? 24 : spec.kind === 'hook' ? 16 : 12)
+            .setTint(enemy.variant === 'dasher' ? 0xffad75 : enemy.variant === 'volley' ? 0xff94d5 : enemy.variant === 'tether' ? 0x72ebff : spec.kind === 'hook' ? 0xffc67d : 0xd9a8ff)
+            .setRotation(Math.atan2(dy,dx)).setAlpha(1).setVisible(true);
         }
-        if (spec.kind === 'hook' && (this.hooks.count >= HOOK.maximumHooks || this.hooks.hasActive(enemy.id))) continue;
-        if (spec.kind === 'artillery' && !this.areaAttacks.begin(enemy.id, player.view.x, player.view.y, spec.damage, spec.windup, enemy.variant==='triple')) continue;
-        enemy.windup = this.attackWindup(enemy);
-        const ranged = spec.kind === 'ranged' || spec.kind === 'artillery' || spec.kind === 'hook';
-        enemy.aim.x = distance > 0 ? dx / distance : 1;
-        enemy.aim.y = distance > 0 ? dy / distance : 0;
-        const warningRadius = ranged ? spec.radius + 10 : spec.kind === 'whirlwind' ? this.whirlwindRadius(enemy) : spec.range;
-        enemy.warning.setTexture(ranged ? 'enemy-range-ranged' : 'enemy-range-melee').setDisplaySize(warningRadius * 2, warningRadius * 2).setRotation((enemy.id * 2.39996 + enemy.view.x * 0.03) % (Math.PI * 2)).setAlpha(0.55).setVisible(true);
-        if (spec.kind === 'ranged' || spec.kind === 'hook' || enemy.variant === 'dasher') enemy.aimLine.setDisplaySize(this.attackRange(enemy), enemy.variant === 'dasher' ? 24 : spec.kind === 'hook' ? 16 : 12)
-          .setTint(enemy.variant === 'dasher' ? 0xffad75 : enemy.variant === 'volley' ? 0xff94d5 : enemy.variant === 'tether' ? 0x72ebff : spec.kind === 'hook' ? 0xffc67d : 0xd9a8ff)
-          .setRotation(Math.atan2(dy,dx)).setAlpha(1).setVisible(true);
       } else if (distance > 0) {
         const movement = spec.kind === 'ranged' || spec.kind === 'artillery' || spec.kind === 'hook' ? (distance < 180 ? -1 : distance > 320 ? 1 : 0) : Number(distance > spec.radius + 18);
         const step = spec.speed * this.elites.allySpeedMultiplier(enemy) * (1 - enemy.slow.strength) * delta / 1000 * movement;
@@ -613,7 +621,7 @@ export class EnemySystem {
       // Actual voluntary travel drives the feet; wall clamping and knockback never do.
       const travelX = Phaser.Math.Clamp(enemy.view.x, margin, ARENA.width - margin) - oldX;
       const travelY = Phaser.Math.Clamp(enemy.view.y, margin, ARENA.height - margin) - oldY;
-      const walking = !dashing && enemy.dashTime === 0 && enemy.spinTime === 0 && enemy.burrowState === 'surface' && enemy.windup === 0 && enemy.attackTime === 0;
+      const walking = !dashing && enemy.dashTime === 0 && enemy.spinTime === 0 && enemy.burrowState === 'surface' && enemy.burrowEmergeTime === 0 && enemy.windup === 0 && enemy.attackTime === 0;
       enemy.motion.advance(actionDelta, walking ? travelX : 0, walking ? travelY : 0);
       enemy.view.x = Phaser.Math.Clamp(enemy.view.x + enemy.knockback.x * delta / 1000, margin, ARENA.width - margin);
       enemy.view.y = Phaser.Math.Clamp(enemy.view.y + enemy.knockback.y * delta / 1000, margin, ARENA.height - margin);
@@ -633,6 +641,33 @@ export class EnemySystem {
   private animate(enemy: Enemy): void {
     const { spec, body, aim } = enemy;
     if (isBoss(spec.kind)) { this.bosses.pose(enemy); return; }
+    if (enemy.motion.isWorm) {
+      let burrowPhase: WormBurrowPhase = enemy.burrowState;
+      let phaseProgress = 0;
+      if (enemy.burrowState === 'diving') {
+        phaseProgress = 1 - enemy.burrowTime / BURROWER.diveDuration;
+      } else if (enemy.burrowState === 'emerging') {
+        phaseProgress = 1 - enemy.windup / BURROWER.emergeWindup;
+      } else if (enemy.burrowEmergeTime > 0) {
+        burrowPhase = 'emerge';
+        phaseProgress = 1 - enemy.burrowEmergeTime / BURROWER.emergeDuration;
+      }
+      enemy.motion.applyWormPose(
+        body,
+        computeWormSegments({
+          facing: enemy.motion.facing,
+          aimX: aim.x,
+          idlePhase: enemy.motion.idlePhase,
+          walkPhase: enemy.motion.phase,
+          walkAmount: enemy.motion.amount,
+          burrowPhase,
+          phaseProgress,
+          flash: enemy.flash > 0 ? Math.min(1, enemy.flash / 110) : 0,
+          sizeScale: spec.radius / 19,
+        }),
+      );
+      return;
+    }
     const base = enemyArtScale(spec.kind, spec.radius);
     const charge = enemy.windup > 0 ? 1 - enemy.windup / this.attackWindup(enemy) : 0;
     const strike = enemy.attackTime > 0 ? Math.sin((1 - enemy.attackTime / 230) * Math.PI) : 0;
@@ -674,7 +709,7 @@ export class EnemySystem {
     this.special.frozen(enemy);
     this.elites.onFrozen(enemy);
     if (enemy.spec.kind !== 'bomber') enemy.windup = 0;
-    enemy.attackTime = enemy.dashTime = enemy.spinTime = enemy.spinTick = enemy.burstRemaining = enemy.burstWait = enemy.burrowTime = 0;
+    enemy.attackTime = enemy.dashTime = enemy.spinTime = enemy.spinTick = enemy.burstRemaining = enemy.burstWait = enemy.burrowTime = enemy.burrowEmergeTime = 0;
     if (enemy.burrowState !== 'surface') { enemy.burrowState = 'surface'; this.setBurrowHidden(enemy, false); }
     enemy.knockback.x = enemy.knockback.y = 0;
     enemy.warning.setVisible(false); enemy.aimLine.setVisible(false); enemy.spinVortex?.setVisible(false);
