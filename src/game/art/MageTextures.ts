@@ -669,13 +669,16 @@ export function paintMageStaffCanvas(c: Ctx, school: School): void {
   c.lineJoin = 'round';
   c.lineCap = 'round';
 
-  const aura = c.createRadialGradient(44, 15, 2, 44, 15, 23);
-  aura.addColorStop(0, `${crystalHex}cc`);
+  // Keep baked-in glow strictly within [0, 64] × [0, 112] (center 44,15 -> top clearance 15, right clearance 20)
+  // so rotated staff sprites and main-menu portraits never show rectangular canvas clipping.
+  const aura = c.createRadialGradient(44, 15, 2, 44, 15, 14);
+  aura.addColorStop(0, `${crystalHex}b8`);
   aura.addColorStop(0.5, `${crystalHex}42`);
+  aura.addColorStop(0.82, `${crystalHex}10`);
   aura.addColorStop(1, `${crystalHex}00`);
   c.fillStyle = aura;
   c.beginPath();
-  c.arc(44, 15, 23, 0, Math.PI * 2);
+  c.arc(44, 15, 14, 0, Math.PI * 2);
   c.fill();
 
   const shaft = c.createLinearGradient(39.5, 20, 48, 20);

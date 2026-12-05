@@ -91,7 +91,7 @@
 .launch-body { display: block; width: 192px; height: 288px; object-fit: contain; pointer-events: none; }
 .launch-staff-wrap { position: absolute; left: 86px; top: 118px; width: 96px; height: 168px; transform-origin: 65% 60%; pointer-events: none; animation: launch-idle-staff 3600ms ease-in-out infinite; }
 .launch-staff { display: block; width: 96px; height: 168px; object-fit: contain; }
-.launch-staff-aura { position: absolute; left: 46px; top: 2px; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle, #fff9dc 0%, var(--launch-accent) 34%, color-mix(in srgb, var(--launch-glow) 60%, transparent) 62%, transparent 74%); mix-blend-mode: screen; opacity: .48; animation: launch-aura-pulse 2600ms ease-in-out infinite; }
+.launch-staff-aura { position: absolute; left: 30px; top: -14px; width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(circle closest-side, #fff9dc 0%, var(--launch-accent) 28%, color-mix(in srgb, var(--launch-glow) 52%, transparent) 58%, transparent 100%); mix-blend-mode: screen; opacity: .54; animation: launch-aura-pulse 2600ms ease-in-out infinite; }
 .launch-orbit { position: absolute; left: 50%; bottom: 38%; width: 250px; height: 74px; margin-left: -125px; pointer-events: none; }
 .launch-wisp { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff8de; box-shadow: 0 0 12px var(--launch-accent), 0 0 22px var(--launch-glow); opacity: .72; animation: launch-wisp-orbit 6.4s ease-in-out infinite; }
 .launch-motes { position: absolute; left: 50%; bottom: 18%; width: 240px; height: 280px; margin-left: -120px; pointer-events: none; }
