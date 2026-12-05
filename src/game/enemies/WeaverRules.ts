@@ -3,10 +3,20 @@ export const WEAVER = {
   initialRest:1800, rest:5000, teleportWarning:800, landing:800, enragedLanding:1200,
   lineWarning:1000, lineLife:1400, lineRadius:18, lineLength:600,
   orbWarning:1000, orbTravel:2000, orbPause:550, orbDistance:420, orbRadius:12,
-  maximumFights:6, linesPerBoss:2, orbsPerBoss:3,
+  collapseWarning:1050, collapseStagger:360, collapseRadius:88, collapseCount:3, collapseEnragedCount:4, collapseFeedback:300,
+  maximumFights:6, linesPerBoss:2, orbsPerBoss:3, wellsPerBoss:4,
 } as const;
-export type WeaverMove = 'teleport' | 'lines' | 'orbs';
-export const weaverMove = (last:WeaverMove|null):WeaverMove => last==='teleport'?'lines':last==='lines'?'orbs':'teleport';
+export type WeaverMove = 'teleport' | 'lines' | 'orbs' | 'collapse';
+export const weaverMove = (last:WeaverMove|null):WeaverMove =>
+  last==='teleport'?'lines':last==='lines'?'orbs':last==='orbs'?'collapse':'teleport';
+/** Clamp a Rift Collapse well cleanly inside playable arena walls. */
+export function weaverCollapsePoint(px:number,py:number):{x:number;y:number} {
+  const margin=ARENA.inset+WEAVER.collapseRadius;
+  return {
+    x:Math.max(margin,Math.min(ARENA.width-margin,px)),
+    y:Math.max(margin,Math.min(ARENA.height-margin,py)),
+  };
+}
 /** Clip a ray without bending it at the arena walls. */
 export function weaverRay(x:number,y:number,angle:number,length:number,margin:number) {
   const dx=Math.cos(angle),dy=Math.sin(angle);

@@ -5,7 +5,7 @@ import type { CombatEffects } from '../effects/CombatEffects';
 import type { Player } from '../entities/Player';
 import type { Enemy } from './EnemySystem';
 import { WeaverRig, type WeaverPose } from './WeaverRig';
-import { WEAVER, weaverDestination, weaverMove, weaverRay, type WeaverMove } from './WeaverRules';
+import { WEAVER, weaverCollapsePoint, weaverDestination, weaverMove, weaverRay, type WeaverMove } from './WeaverRules';
 interface Line {
   x:number;y:number;endX:number;endY:number;wait:number;life:number;hitWait:number;active:boolean;
   view:Phaser.GameObjects.Image;ends:Phaser.GameObjects.Image[];baseScaleY:number;
@@ -14,14 +14,19 @@ interface Orb {
   x:number;y:number;endX:number;endY:number;time:number;stage:'out'|'pause'|'return';hit:boolean;
   view:Phaser.GameObjects.Image;path:Phaser.GameObjects.Image;baseScale:number;
 }
+interface CollapseWell {
+  x:number;y:number;wait:number;total:number;resolved:boolean;
+  view:Phaser.GameObjects.Image;baseScale:number;
+}
 interface Fight {
-  enemy:Enemy;rig:WeaverRig;phase:'idle'|'teleport'|'landing'|'lines'|'orb-warning'|'orbs';
+  enemy:Enemy;rig:WeaverRig;phase:'idle'|'teleport'|'landing'|'lines'|'orb-warning'|'orbs'|'collapse';
   last:WeaverMove|null;timer:number;total:number;enraged:boolean;reserved:boolean;
   destination:{x:number;y:number};marker:Phaser.GameObjects.Image|null;ghost:Phaser.GameObjects.Image|null;
-  lines:Line[];orbs:Orb[];angle:number;pose:WeaverPose;
+  lines:Line[];orbs:Orb[];wells:CollapseWell[];wellsRemaining:number;wellWait:number;collapseLineAdded:boolean;lastWellX:number;lastWellY:number;
+  angle:number;pose:WeaverPose;
 }
-/** At most six simultaneous casts: 12 lines, 18 orbs, six markers and six ghosts.
- * Each line lives 1s warning + 1.4s active; each orb lives 1s warning + 4.55s travel.
+/** At most six simultaneous casts: 12 lines, 18 orbs, 24 collapse wells, six markers and six ghosts.
+ * Each line lives 1s warning + 1.4s active; each orb lives 1s warning + 4.55s travel; each well lives 1.05s + 0.3s fade.
  * A cast reserves its entire budget before creating objects. Owner cancellation owns cleanup.
  */
 export class WeaverCombat {
@@ -31,12 +36,13 @@ export class WeaverCombat {
   get activeCount():number {return this.reserved;}
   get lineCount():number {let n=0;for(const f of this.fights.values())n+=f.lines.length;return n;}
   get orbCount():number {let n=0;for(const f of this.fights.values())n+=f.orbs.length;return n;}
+  get wellCount():number {let n=0;for(const f of this.fights.values())n+=f.wells.length;return n;}
   get markerCount():number {let n=0;for(const f of this.fights.values())n+=Number(!!f.marker);return n;}
   get ghostCount():number {let n=0;for(const f of this.fights.values())n+=Number(!!f.ghost);return n;}
   attach(enemy:Enemy):void {
     if(this.fights.has(enemy.id))return;
     this.fights.set(enemy.id,{enemy,rig:new WeaverRig(this.scene,enemy),phase:'idle',last:null,timer:0,total:1,enraged:false,reserved:false,
-      destination:{x:0,y:0},marker:null,ghost:null,lines:[],orbs:[],angle:0,
+      destination:{x:0,y:0},marker:null,ghost:null,lines:[],orbs:[],wells:[],wellsRemaining:0,wellWait:0,collapseLineAdded:false,lastWellX:0,lastWellY:0,angle:0,
       pose:{phase:'idle',charge:0,actionProgress:0,linesActive:false,orbStage:'out',enraged:false}});
     enemy.cooldown=WEAVER.initialRest;this.pose(enemy);
   }
@@ -45,7 +51,8 @@ export class WeaverCombat {
       destination:{...f.destination},ghost:!!f.ghost,marker:!!f.marker,rigImages:f.rig.parts.length,
       visibleArms:f.rig.parts.slice(0,6).filter(p=>p.visible).length,
       lines:f.lines.map(l=>({x:l.x,y:l.y,endX:l.endX,endY:l.endY,wait:l.wait,life:l.life,active:l.active})),
-      orbs:f.orbs.map(o=>({x:o.x,y:o.y,endX:o.endX,endY:o.endY,time:o.time,stage:o.stage,viewX:o.view.x,viewY:o.view.y}))}:null;
+      orbs:f.orbs.map(o=>({x:o.x,y:o.y,endX:o.endX,endY:o.endY,time:o.time,stage:o.stage,viewX:o.view.x,viewY:o.view.y})),
+      wells:f.wells.map(w=>({x:w.x,y:w.y,wait:w.wait,resolved:w.resolved}))}:null;
   }
   update(enemy:Enemy,delta:number,player:Player):void {
     const f=this.fights.get(enemy.id);if(!f||delta<=0)return;
@@ -85,6 +92,9 @@ export class WeaverCombat {
       }
     } else if(f.phase==='orbs') {
       this.updateOrbs(f,delta,player);if(!f.orbs.length)this.recover(f);
+    } else if(f.phase==='collapse') {
+      this.updateCollapse(f,delta,player);
+      if(!f.wells.length&&f.wellsRemaining===0&&!f.lines.length)this.recover(f);
     } else {
       enemy.cooldown=Math.max(0,enemy.cooldown-delta);
       const dx=player.view.x-enemy.view.x,dy=player.view.y-enemy.view.y,distance=Math.hypot(dx,dy);
@@ -110,7 +120,7 @@ export class WeaverCombat {
       f.phase='lines';f.timer=f.total=WEAVER.lineWarning;e.windup=f.timer;
       // Two parallel strips leave a broad open lane between them; lock once at cast start.
       for(const offset of [-90,90])this.line(f,player.view.x+Math.cos(f.angle)*offset,player.view.y+Math.sin(f.angle)*offset,f.angle+Math.PI/2);
-    } else {
+    } else if(f.last==='orbs') {
       f.phase='orb-warning';f.timer=f.total=WEAVER.orbWarning;e.windup=f.timer;
       for(const offset of [-.4,0,.4]) {
         const end=weaverRay(e.view.x,e.view.y,f.angle+offset,WEAVER.orbDistance,ARENA.inset+WEAVER.orbRadius);
@@ -118,6 +128,54 @@ export class WeaverCombat {
         const view=this.scene.add.image(e.view.x,e.view.y,'weaver-orb').setDisplaySize(WEAVER.orbRadius*2.4,WEAVER.orbRadius*2.4).setDepth(10).setVisible(false);
         f.orbs.push({x:e.view.x,y:e.view.y,endX:end.x,endY:end.y,time:0,stage:'out',hit:false,view,path,baseScale:view.scaleX});
       }
+    } else {
+      f.phase='collapse';f.collapseLineAdded=false;
+      const totalCount=f.enraged?WEAVER.collapseEnragedCount:WEAVER.collapseCount;
+      f.wellsRemaining=totalCount-1;f.wellWait=WEAVER.collapseStagger;
+      f.timer=f.total=WEAVER.collapseWarning+f.wellsRemaining*WEAVER.collapseStagger;e.windup=f.timer;
+      this.spawnWell(f,player.view.x,player.view.y);
+    }
+  }
+  private spawnWell(f:Fight,px:number,py:number):void {
+    if(f.wells.length>=WEAVER.wellsPerBoss)throw Error('Weaver collapse well reservation exceeded');
+    const pt=weaverCollapsePoint(px,py);
+    f.lastWellX=pt.x;f.lastWellY=pt.y;
+    const view=this.scene.add.image(pt.x,pt.y,'enemy-range-ranged').setDisplaySize(WEAVER.collapseRadius*2,WEAVER.collapseRadius*2).setTint(0xd4a6ff).setDepth(7).setAlpha(.42);
+    f.wells.push({x:pt.x,y:pt.y,wait:WEAVER.collapseWarning,total:WEAVER.collapseWarning,resolved:false,view,baseScale:view.scaleX});
+  }
+  private updateCollapse(f:Fight,delta:number,player:Player):void {
+    f.timer=Math.max(0,f.timer-delta);f.enemy.windup=f.timer;
+    if(f.wellsRemaining>0) {
+      f.wellWait-=delta;
+      if(f.wellWait<=0){this.spawnWell(f,player.view.x,player.view.y);f.wellsRemaining--;f.wellWait=WEAVER.collapseStagger;}
+    }
+    for(let i=f.wells.length-1;i>=0;i--) {
+      const w=f.wells[i];
+      if(w.resolved) {
+        w.wait-=delta;
+        const fade=Math.max(0,1+w.wait/WEAVER.collapseFeedback);
+        w.view.setAlpha(fade).setScale(w.baseScale*(1+(1-fade)*0.22));
+        w.view.rotation+=delta*0.002;
+        if(w.wait<=-WEAVER.collapseFeedback){w.view.destroy();f.wells.splice(i,1);}
+        continue;
+      }
+      w.wait=Math.max(0,w.wait-delta);
+      w.view.setAlpha(.42+.48*(1-w.wait/w.total));
+      if(w.wait===0) {
+        if(Math.hypot(player.view.x-w.x,player.view.y-w.y)<=WEAVER.collapseRadius+PLAYER.radius)player.hurt(f.enemy.spec.damage,w.x,w.y);
+        w.view.setTexture('enemy-artillery-impact').setDisplaySize(WEAVER.collapseRadius*2.15,WEAVER.collapseRadius*2.15)
+          .setTint(f.enraged?0xff92ef:0xd49eff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(1)
+          .setRotation(Math.atan2(w.y-f.enemy.view.y,w.x-f.enemy.view.x));
+        w.baseScale=w.view.scaleX;
+        this.effects?.bossRiftBlink(w.x,w.y,true,f.enraged);
+        this.effects?.shake(65,0.0018);
+        w.resolved=true;w.wait=0;f.enemy.attackTime=230;
+      }
+    }
+    if(f.enraged&&!f.collapseLineAdded&&f.wellsRemaining===0&&!f.wells.some(w=>!w.resolved)) {
+      f.collapseLineAdded=true;
+      const ang=Math.atan2(player.view.y-f.lastWellY,player.view.x-f.lastWellX);
+      this.line(f,f.lastWellX,f.lastWellY,ang+Math.PI/2);
     }
   }
   private line(f:Fight,x:number,y:number,angle:number):void {
@@ -214,6 +272,10 @@ export class WeaverCombat {
       const lead=f.orbs[0];
       const dur=p.orbStage==='pause'?WEAVER.orbPause:WEAVER.orbTravel;
       p.actionProgress=lead?Math.max(0,Math.min(1,lead.time/dur)):1;
+    } else if(f.phase==='collapse') {
+      p.actionProgress=Math.max(0,Math.min(1,1-f.timer/Math.max(1,f.total)));
+      const activeWell=f.wells.find(w=>!w.resolved);
+      p.charge=activeWell?Math.max(0,Math.min(1,1-activeWell.wait/activeWell.total)):1;
     }
     f.rig.pose(p);
   }
@@ -223,6 +285,8 @@ export class WeaverCombat {
     f.marker?.destroy();f.ghost?.destroy();f.marker=f.ghost=null;
     for(const l of f.lines){l.view.destroy();for(const end of l.ends)end.destroy();}f.lines.length=0;
     for(const o of f.orbs){o.view.destroy();o.path.destroy();}f.orbs.length=0;
+    for(const w of f.wells)w.view.destroy();f.wells.length=0;
+    f.wellsRemaining=f.wellWait=0;f.collapseLineAdded=false;
     if(f.reserved){this.reserved--;f.reserved=false;}
   }
   cancel(id:number):void {

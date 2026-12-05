@@ -1,4 +1,4 @@
-export type WeaverPhase = 'idle' | 'teleport' | 'landing' | 'lines' | 'orb-warning' | 'orbs';
+export type WeaverPhase = 'idle' | 'teleport' | 'landing' | 'lines' | 'orb-warning' | 'orbs' | 'collapse';
 export type WeaverOrbStage = 'out' | 'pause' | 'return';
 
 export interface WeaverPose {
@@ -402,6 +402,49 @@ export function computeWeaverPose(
       shardSpread = 39 - pull * 18;
       shardYOffset = pull * 6;
     }
+  } else if (pose.phase === 'collapse') {
+    // Rift Collapse — Void Conductor:
+    // Top arms alternate sharp downward snaps opening staggered rift wells,
+    // Mid arms cradle & squeeze an inward gravity sphere, Lower arms flare upward like void horns!
+    const snapWave = Math.sin(act * Math.PI * 4);
+    const leftSnap = Math.max(0, snapWave);
+    const rightSnap = Math.max(0, -snapWave);
+    const squeeze = easeInOut(charge);
+    const tremor = Math.sin(timeMs * 0.042) * 0.045;
+    torsoY = -15 + bob - 8 - squeeze * 4;
+    torsoRotation = (rightSnap - leftSnap) * 0.11;
+    torsoScaleX = scale * (1 - squeeze * 0.12);
+    torsoScaleY = scale * (1 + squeeze * 0.1);
+    coreScale = scale * (0.94 + squeeze * 0.34 + Math.abs(snapWave) * 0.1);
+    coreAlpha = 0.98;
+
+    // Row 0 (Top): alternating left/right conductor snaps downward
+    lifts[0] = 0.95 - leftSnap * 1.35 + tremor;
+    lifts[1] = 0.95 - rightSnap * 1.35 - tremor;
+    offX[0] = -6 + leftSnap * 10;
+    offX[1] = 6 - rightSnap * 10;
+    offY[0] = -8 + leftSnap * 14;
+    offY[1] = -8 + rightSnap * 14;
+    stretchX[0] = 1.06 + leftSnap * 0.18;
+    stretchX[1] = 1.06 + rightSnap * 0.18;
+
+    // Row 1 (Mid): wide framing cradle squeezing inward as the wells implode
+    lifts[2] = 0.14 - squeeze * 0.34 - tremor;
+    lifts[3] = 0.14 - squeeze * 0.34 + tremor;
+    offX[2] = -10 + squeeze * 22;
+    offX[3] = 10 - squeeze * 22;
+    stretchX[2] = stretchX[3] = 1.12 - squeeze * 0.42;
+
+    // Row 2 (Lower, enraged): lift upward outward like void horns resonating
+    lifts[4] = -0.18 + squeeze * 0.56 + tremor;
+    lifts[5] = -0.18 + squeeze * 0.52 - tremor;
+    offX[4] = -9 - squeeze * 5;
+    offX[5] = 9 + squeeze * 5;
+    stretchX[4] = stretchX[5] = 1.08 + squeeze * 0.12;
+
+    shardSpread = 34 - squeeze * 18;
+    shardYOffset = -6 + Math.abs(snapWave) * 8;
+    shardOrbit = 0.45 * squeeze;
   }
 
   const arms = Array.from({ length: 6 }, (_, i): WeaverArmTransform => {

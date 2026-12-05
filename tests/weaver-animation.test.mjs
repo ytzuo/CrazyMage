@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ARENA } from '../src/game/config.ts';
+import { WEAVER, weaverCollapsePoint, weaverMove } from '../src/game/enemies/WeaverRules.ts';
 import { computeWeaverPose } from '../src/game/enemies/weaverAnimation.ts';
 
 function pose(overrides = {}) {
@@ -51,4 +53,36 @@ test('Rift Weaver teleport, cut lines, and boomerang orbs produce distinct multi
   assert.ok(orbWarn.arms[2].scaleX < orbOut.arms[2].scaleX, 'mid arms foreshorten inward on orb conjure then thrust wide on release');
   assert.ok(orbReturn.arms[2].scaleX < orbOut.arms[2].scaleX, 'mid arms reel inward during orb return');
   assert.ok(orbOut.arms[0].rotation !== -orbOut.arms[1].rotation, 'top left and right arms wave with staggered timing on release');
+});
+
+test('Rift Weaver cycles four moves including Rift Collapse and clamps collapse wells inside arena walls', () => {
+  assert.equal(weaverMove(null), 'teleport');
+  assert.equal(weaverMove('teleport'), 'lines');
+  assert.equal(weaverMove('lines'), 'orbs');
+  assert.equal(weaverMove('orbs'), 'collapse');
+  assert.equal(weaverMove('collapse'), 'teleport');
+
+  const margin = ARENA.inset + WEAVER.collapseRadius;
+  const clampedLow = weaverCollapsePoint(0, -100);
+  const clampedHigh = weaverCollapsePoint(ARENA.width + 500, ARENA.height + 500);
+  assert.equal(clampedLow.x, margin);
+  assert.equal(clampedLow.y, margin);
+  assert.equal(clampedHigh.x, ARENA.width - margin);
+  assert.equal(clampedHigh.y, ARENA.height - margin);
+});
+
+test('Rift Collapse choreographs alternating top arm snaps, mid arm squeeze, and upward enraged lower arms', () => {
+  const early = pose({ phase: 'collapse', charge: 0.1, actionProgress: 0.125, enraged: true });
+  const late = pose({ phase: 'collapse', charge: 0.92, actionProgress: 0.375, enraged: true });
+
+  // Alternating top arms snap downward one side at a time
+  assert.ok(early.arms[0].rotation < 0 && early.arms[1].rotation < -0.5, 'left top arm snaps downward while right holds high');
+  assert.ok(late.arms[0].rotation > 0.5 && late.arms[1].rotation > 0, 'right top arm snaps downward while left rises high');
+
+  // Mid arms visibly squeeze inward as charge builds
+  assert.ok(late.arms[2].scaleX < early.arms[2].scaleX, 'mid arms foreshorten inward as gravity squeeze peaks');
+  assert.ok(Math.abs(late.arms[2].x) < Math.abs(early.arms[2].x), 'mid arms pull horizontally inward on collapse');
+
+  // Enraged lower arms lift upward outward as void horns
+  assert.ok(late.arms[4].rotation > early.arms[4].rotation, 'lower left arm lifts upward as collapse charges');
 });
