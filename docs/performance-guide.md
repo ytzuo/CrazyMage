@@ -398,7 +398,7 @@ Boss HUD 复用场景初始化已缓存的六张 Boss 纹理（守卫、织主�
 
 ## 新增普通敌人：掘地潜虫与晶刺潜虫（2026-12-05）
 
-- **纹理缓存**：初始化一次性生成并缓存 `burrower` 与 `spine` 两套 256×256 本体/躯干/双腿/双钻臂贴图，复用既有 `enemy-range-melee`、`enemy-impact-detail` 与 `CombatEffects` 反馈贴图，不在逐帧路径生成纹理。
+- **纹理缓存**：初始化一次性生成并缓存 `burrower` 与 `spine` 两套 256×256 蠕虫环状躯干与独立摆动虫首口器贴图（无额外腿臂图层），复用既有 `enemy-range-melee`、`enemy-impact-detail` 与 `CombatEffects` 反馈贴图，不在逐帧路径生成纹理。
 - **对象上限与生命周期**：计入既有 72 敌人容量，不新增常驻显示对象；地下潜行沙土轨迹每 `110 ms` 复用 `CombatEffects` 96 粒子预算（寿命 ≤220 ms），晶刺变种破土四向弹丸复用 `EnemyShots` 32 发预算；潜行最长 `1800 ms` 自动锁点破土，冻结/死亡/清场/重开统一清理。
 - **验证与局限**：通过 Node 单元测试（含 `tests/enemies.test.mjs`、`tests/enemy-animation.test.mjs`、`tests/special-enemies.test.mjs` 等 94 项）、`tsc --noEmit` 与 `vite build`；未进行浏览器实机高压帧率采样。
 

@@ -40,12 +40,15 @@ test('regular enemies use 2x supersampled scale while Bosses keep 1x logical sca
   assert.equal(enemyArtScale('boss', 44), 44 / 40);
 });
 
-test('all nine regular enemy kinds partition cleanly into legged ground actors or articulated focus casters', () => {
-  for (const kind of ['chaser', 'swift', 'brute', 'whirlwind', 'burrower', 'bomber']) {
+test('all ten regular enemy kinds partition cleanly into legged actors, floating focus casters, or legless worm', () => {
+  for (const kind of ['chaser', 'swift', 'brute', 'whirlwind', 'bomber']) {
     assert.ok(enemyLegLayout(kind), `${kind} should have leg layout`);
     assert.equal(enemyFocusLayout(kind), null);
     assert.equal(isFloatingCaster(kind), false);
   }
+  assert.equal(enemyLegLayout('burrower'), null);
+  assert.ok(enemyFocusLayout('burrower'), 'burrower worm should have articulated head/maw focus layout');
+  assert.equal(isFloatingCaster('burrower'), false);
   for (const [kind, variant, behind] of [
     ['ranged', 'normal', false],
     ['ranged', 'volley', false],
@@ -64,7 +67,7 @@ test('all nine regular enemy kinds partition cleanly into legged ground actors o
   }
 });
 
-test('grounded legged enemies settle bodyY at -3 when idle while breathing via scale', () => {
+test('grounded enemies settle bodyY at -3 when idle while breathing via scale', () => {
   for (const kind of ['chaser', 'swift', 'brute', 'whirlwind', 'burrower', 'bomber']) {
     const a = computeEnemyPose(baseInput({ kind, idlePhase: 0 }));
     const b = computeEnemyPose(baseInput({ kind, idlePhase: 0.65 }));
@@ -137,16 +140,16 @@ test('all four melee enemies have articulated arm layouts and visibly swing arms
   assert.equal(wwSpinA.legsLocked, true, 'whirlwind locks walk stride during spin');
   assert.notEqual(wwSpinA.flipX, wwSpinB.flipX, 'whirlwind flips facing smoothly across spin revolution');
   assert.ok(Math.abs(wwSpinA.leftArmRotation) > 1.2 && Math.abs(wwSpinA.rightArmRotation) > 1.2, 'whirlwind flings both blades outward horizontally during spin');
-  for (const kind of ['ranged', 'artillery', 'bomber', 'priest', 'hook']) {
+  for (const kind of ['ranged', 'artillery', 'bomber', 'priest', 'hook', 'burrower']) {
     assert.equal(enemyArmLayout(kind), null, `${kind} should not create melee arm layers`);
   }
   const guardWindup = computeEnemyPose(baseInput({ kind: 'brute', variant: 'guardian', charge: 0.9 }));
   assert.ok(guardWindup.leftArmRotation < 0 && guardWindup.rightArmRotation > 1.8, 'guardian braces shield while raising right fist');
 
-  assert.ok(enemyArmLayout('burrower'), 'burrower should expose articulated drill-claw arms');
-  const burDive = computeEnemyPose(baseInput({ kind: 'burrower', burrowPhase: 'diving', burrowProgress: 0.75 }));
-  const burEmerge = computeEnemyPose(baseInput({ kind: 'burrower', strike: 1 }));
-  assert.equal(burDive.legsLocked, true, 'burrower locks legs while diving');
-  assert.ok(burDive.bodyY > 5 && burDive.leftArmX > 4, 'burrower sinks nose-down with drill claws tucked inward while diving');
-  assert.ok(burEmerge.bodyY < -10 && burEmerge.leftArmRotation > 1.0 && burEmerge.rightArmRotation < -1.0, 'burrower launches upward flinging drill claws wide on emergence');
+  const wormSlither = computeEnemyPose(baseInput({ kind: 'burrower', walkAmount: 1, walkPhase: 1.2 }));
+  const wormDive = computeEnemyPose(baseInput({ kind: 'burrower', burrowPhase: 'diving', burrowProgress: 0.75 }));
+  const wormEmerge = computeEnemyPose(baseInput({ kind: 'burrower', strike: 1 }));
+  assert.notEqual(wormSlither.focusX, 0, 'worm head/maw sways out of phase while slithering');
+  assert.ok(wormDive.bodyY > 5 && wormDive.focusY > 8, 'worm plunges head-first into soil while diving');
+  assert.ok(wormEmerge.bodyY < -10 && wormEmerge.focusScaleX > 1.2, 'worm stretches skyward and flares toothed maw wide on emergence');
 });

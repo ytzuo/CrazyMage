@@ -10,7 +10,6 @@ export const ENEMY_LEGS = {
   brute: { y: 110, left: 34, right: 73, width: 26, pivotLeft: 46, pivotRight: 85 },
   bomber: { y: 104, left: 33, right: 72, width: 25, pivotLeft: 46, pivotRight: 84 },
   whirlwind: { y: 98, left: 31, right: 67, width: 30, pivotLeft: 46, pivotRight: 82 },
-  burrower: { y: 96, left: 28, right: 66, width: 34, pivotLeft: 45, pivotRight: 83 },
 } as const;
 export const LEG_OVERLAP = 8;
 
@@ -21,12 +20,11 @@ export interface EnemyArmLayout {
   readonly rightPivotY: number;
 }
 
-export const ENEMY_ARMS: Readonly<Record<'chaser' | 'swift' | 'brute' | 'whirlwind' | 'burrower', EnemyArmLayout>> = {
+export const ENEMY_ARMS: Readonly<Record<'chaser' | 'swift' | 'brute' | 'whirlwind', EnemyArmLayout>> = {
   chaser: { leftPivotX: 31, leftPivotY: 66, rightPivotX: 97, rightPivotY: 66 },
   swift: { leftPivotX: 35, leftPivotY: 65, rightPivotX: 93, rightPivotY: 65 },
   brute: { leftPivotX: 28, leftPivotY: 68, rightPivotX: 100, rightPivotY: 68 },
   whirlwind: { leftPivotX: 32, leftPivotY: 64, rightPivotX: 96, rightPivotY: 64 },
-  burrower: { leftPivotX: 31, leftPivotY: 67, rightPivotX: 97, rightPivotY: 67 },
 };
 
 export interface EnemyFocusLayout {
@@ -36,11 +34,11 @@ export interface EnemyFocusLayout {
 }
 
 export function enemyLegLayout(kind: EnemyKind) {
-  return kind === 'chaser' || kind === 'swift' || kind === 'brute' || kind === 'bomber' || kind === 'whirlwind' || kind === 'burrower' ? ENEMY_LEGS[kind] : null;
+  return kind === 'chaser' || kind === 'swift' || kind === 'brute' || kind === 'bomber' || kind === 'whirlwind' ? ENEMY_LEGS[kind] : null;
 }
 
 export function enemyArmLayout(kind: EnemyKind): EnemyArmLayout | null {
-  return kind === 'chaser' || kind === 'swift' || kind === 'brute' || kind === 'whirlwind' || kind === 'burrower' ? ENEMY_ARMS[kind] : null;
+  return kind === 'chaser' || kind === 'swift' || kind === 'brute' || kind === 'whirlwind' ? ENEMY_ARMS[kind] : null;
 }
 
 export function enemyFocusLayout(kind: EnemyKind, variant: EnemyVariant = 'normal'): EnemyFocusLayout | null {
@@ -48,6 +46,7 @@ export function enemyFocusLayout(kind: EnemyKind, variant: EnemyVariant = 'norma
   if (kind === 'artillery') return { pivotX: 64, pivotY: 21, behind: false };
   if (kind === 'priest') return variant === 'ward' ? { pivotX: 64, pivotY: 38, behind: true } : { pivotX: 98, pivotY: 40, behind: false };
   if (kind === 'hook') return { pivotX: 98, pivotY: 66, behind: false };
+  if (kind === 'burrower') return { pivotX: 64, pivotY: 48, behind: false };
   return null;
 }
 
@@ -399,60 +398,51 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
       sy *= 1 - strike * 0.06;
     }
   } else if (kind === 'burrower') {
-    // Armored subterranean drill beetle: low chittering scuttle -> nose-down spinning burrow dive -> explosive skyward emergence!
-    legSwingScale = 0.28;
-    legLiftScale = 2.8;
-    legStrideX = 4.6;
-    legStrideY = 1.8;
+    // Segmented subterranean sandworm: legless peristaltic slither -> head-first corkscrew burrow plunge -> towering maw-flare eruption!
+    const sway = Math.sin(idlePhase * 2.6);
     if (activeWalk > 0) {
-      bob = bounce * activeWalk * 1.9;
-      bodyY -= bob;
-      rotation += step * activeWalk * 0.07 + moveDx * activeWalk * 0.05;
-      sx *= 1 + impact * activeWalk * 0.04;
-      sy *= 1 - impact * activeWalk * 0.035;
-      // Alternating digging foreclaw scuttle
-      leftArmRotation = -step * activeWalk * 0.36;
-      rightArmRotation = step * activeWalk * 0.36;
-      leftArmY = -Math.max(0, step) * activeWalk * 2.4;
-      rightArmY = -Math.max(0, -step) * activeWalk * 2.4;
+      // Peristaltic inchworm compression/extension wave + S-curve wriggle
+      const wave = Math.sin(walkPhase);
+      const waveCos = Math.cos(walkPhase);
+      sx *= 1 + wave * activeWalk * 0.11;
+      sy *= 1 - wave * activeWalk * 0.1;
+      rotation += waveCos * activeWalk * 0.14 + moveDx * activeWalk * 0.06;
+      bodyY -= Math.max(0, -wave) * activeWalk * 2.2;
+      // Head/maw leads the S-curve slightly out of phase
+      focusX = waveCos * activeWalk * 4.5 * dirSign;
+      focusY = -Math.max(0, wave) * activeWalk * 2.5;
+      focusRotation = wave * activeWalk * 0.22 * dirSign;
     } else if (!attacking) {
-      sx *= 1 + breath * 0.025;
-      sy *= 1 - breath * 0.025;
-      leftArmRotation = breath * 0.09;
-      rightArmRotation = -breath * 0.09;
+      sx *= 1 + breath * 0.032;
+      sy *= 1 - breath * 0.03;
+      focusX = sway * 2.6;
+      focusY = Math.cos(idlePhase * 2.6) * 1.6;
+      focusRotation = sway * 0.11;
     }
     if (burrowPhase === 'diving') {
-      // Nose-first corkscrew drill into the earth
+      // Arch head-first straight down into the soil with rapid corkscrew tremor
       const p = Math.max(0, Math.min(1, burrowProgress));
-      const drillVib = Math.sin(p * Math.PI * 10) * 0.14;
-      bodyY += p * 18;
-      sx *= 1 - p * 0.42;
-      sy *= 1 + p * 0.16 - p * p * 0.6;
-      rotation += (aimX < 0 ? -1 : 1) * (p * 0.55) + drillVib;
-      // Both drill-claws tuck tightly forward & down like an auger tip
-      leftArmRotation = -0.65 - p * 0.6 + drillVib;
-      rightArmRotation = 0.65 + p * 0.6 - drillVib;
-      leftArmX = p * 12;
-      rightArmX = -p * 12;
-      leftArmY = p * 9;
-      rightArmY = p * 9;
-      legSpread = -p * 3;
-      shadowScaleX = 1 + p * 0.24;
+      const drillVib = Math.sin(p * Math.PI * 10) * 0.16;
+      bodyY += p * 19;
+      sx *= 1 - p * 0.36;
+      sy *= 1 + p * 0.22 - p * p * 0.65;
+      rotation += (aimX < 0 ? -1 : 1) * (p * 0.48) + drillVib * 0.6;
+      focusX = dirSign * p * 5;
+      focusY = p * 14;
+      focusRotation = dirSign * (p * 0.85) + drillVib;
+      focusScaleX = 1 - p * 0.2;
+      focusScaleY = 1 + p * 0.12;
+      shadowScaleX = 1 + p * 0.22;
     } else if (strike > 0) {
-      // Explosive subterranean eruption: launches upward with drill claws flung wide!
-      bodyY -= strike * 16;
-      sx *= 1 + strike * 0.18;
-      sy *= 1 + strike * 0.14;
-      rotation += (aimX < 0 ? -1 : 1) * strike * 0.14;
-      leftArmRotation = strike * 1.45;
-      rightArmRotation = -strike * 1.45;
-      leftArmX = -strike * 10;
-      rightArmX = strike * 10;
-      leftArmY = -strike * 12;
-      rightArmY = -strike * 12;
-      armScaleX = 1 + strike * 0.2;
-      armScaleY = 1 + strike * 0.2;
-      legSpread = strike * 4;
+      // Towering sandworm eruption: body stretches skyward & circular toothed maw flares wide open!
+      bodyY -= strike * 17;
+      sx *= 1 - strike * 0.06;
+      sy *= 1 + strike * 0.24;
+      rotation += (aimX < 0 ? -1 : 1) * strike * 0.12;
+      focusY = -strike * 10;
+      focusRotation = (aimX < 0 ? -1 : 1) * strike * 0.18;
+      focusScaleX = 1 + strike * 0.3;
+      focusScaleY = 1 + strike * 0.28;
       shadowScaleX = 1.24;
     }
   } else if (kind === 'bomber') {
