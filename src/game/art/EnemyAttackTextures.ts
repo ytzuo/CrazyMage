@@ -57,6 +57,185 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
     });
   }
 
+  // Artillery Arcane Rune Telegraph (256×256): subtle regular circle inscribed with delicate glowing arcane runes
+  paint('enemy-artillery-sigil', 256, 256, ctx => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const cx = 128, cy = 128;
+
+    // Subtle low-contrast regular circular arcane mist (no harsh outer stroke!)
+    const fog = ctx.createRadialGradient(cx, cy, 4, cx, cy, 128);
+    fog.addColorStop(0, 'rgba(180, 146, 255, 0.05)');
+    fog.addColorStop(0.58, 'rgba(176, 134, 255, 0.14)');
+    fog.addColorStop(0.84, 'rgba(204, 168, 255, 0.28)');
+    fog.addColorStop(0.95, 'rgba(184, 142, 255, 0.12)');
+    fog.addColorStop(1, 'rgba(166, 124, 255, 0)');
+    ctx.fillStyle = fog;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 128, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Delicate luminous inner geometric starlight threads (low opacity so it stays understated)
+    ctx.strokeStyle = 'rgba(232, 212, 255, 0.28)';
+    ctx.lineWidth = 1.4;
+    for (const offset of [0, Math.PI / 4]) {
+      ctx.beginPath();
+      for (let i = 0; i <= 4; i++) {
+        const a = offset + (i * Math.PI) / 2;
+        const x = cx + Math.cos(a) * 74, y = cy + Math.sin(a) * 74;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // Soft faint guide halo where the 8 arcane rune glyphs float
+    const band = ctx.createRadialGradient(cx, cy, 80, cx, cy, 114);
+    band.addColorStop(0, 'rgba(220, 192, 255, 0)');
+    band.addColorStop(0.5, 'rgba(220, 192, 255, 0.16)');
+    band.addColorStop(1, 'rgba(220, 192, 255, 0)');
+    ctx.fillStyle = band;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 114, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eight distinct Eldritch / Arcane rune glyphs arranged around the regular circle
+    const drawRune = (idx: number, x: number, y: number, rot: number, alpha: number, scale = 1): void => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(scale, scale);
+      ctx.strokeStyle = `rgba(244, 228, 255, ${alpha})`;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      switch (idx % 8) {
+        case 0: // Algiz-like trident rune
+          ctx.moveTo(0, -8); ctx.lineTo(0, 8);
+          ctx.moveTo(-6, -3); ctx.lineTo(0, 2); ctx.lineTo(6, -3);
+          break;
+        case 1: // Othala-like diamond tail rune
+          ctx.moveTo(0, -8); ctx.lineTo(6, -1); ctx.lineTo(-5, 7);
+          ctx.moveTo(0, -8); ctx.lineTo(-6, -1); ctx.lineTo(5, 7);
+          break;
+        case 2: // Thurisaz-like arcane barb
+          ctx.moveTo(-3, -8); ctx.lineTo(-3, 8);
+          ctx.moveTo(-3, -4); ctx.lineTo(5, 0); ctx.lineTo(-3, 4);
+          break;
+        case 3: // Eihwaz-like lightning staff rune
+          ctx.moveTo(0, -8); ctx.lineTo(0, 8);
+          ctx.moveTo(0, -8); ctx.lineTo(6, -3);
+          ctx.moveTo(0, 8); ctx.lineTo(-6, 3);
+          break;
+        case 4: // Dagaz-like hourglass rune
+          ctx.moveTo(-5, -6); ctx.lineTo(5, 6); ctx.lineTo(5, -6); ctx.lineTo(-5, 6); ctx.closePath();
+          break;
+        case 5: // Raidho-like sigil rune
+          ctx.moveTo(-4, -8); ctx.lineTo(-4, 8);
+          ctx.moveTo(-4, -8); ctx.lineTo(4, -3); ctx.lineTo(-4, 1); ctx.lineTo(5, 8);
+          break;
+        case 6: // Ingwaz-like arcane diamond
+          ctx.moveTo(0, -7); ctx.lineTo(6, 0); ctx.lineTo(0, 7); ctx.lineTo(-6, 0); ctx.closePath();
+          ctx.moveTo(0, -3); ctx.lineTo(0, 3);
+          break;
+        default: // Sowilo-like star bolt rune
+          ctx.moveTo(4, -8); ctx.lineTo(-4, -1); ctx.lineTo(4, 1); ctx.lineTo(-4, 8);
+          break;
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      drawRune(i, cx + Math.cos(a) * 95, cy + Math.sin(a) * 95, a + Math.PI / 2, 0.56, 1.0);
+    }
+
+    // Center focal arcane glyph + soft starlight flare
+    const core = ctx.createRadialGradient(cx, cy, 2, cx, cy, 34);
+    core.addColorStop(0, 'rgba(246, 232, 255, 0.5)');
+    core.addColorStop(1, 'rgba(186, 146, 255, 0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    ctx.fill();
+    drawRune(6, cx, cy, 0, 0.62, 1.35);
+  });
+
+  // Artillery Arcane Rune Detonation (256×256): organic irregular violet-starlight burst + shattered glowing runes
+  paint('enemy-artillery-impact', 256, 256, ctx => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const cx = 128, cy = 128;
+
+    fillOrganicAura(
+      ctx,
+      cx,
+      cy,
+      104,
+      18,
+      37.4,
+      [
+        [0, 'rgba(255, 252, 255, 0.98)'],
+        [0.24, 'rgba(232, 198, 255, 0.88)'],
+        [0.56, 'rgba(164, 114, 255, 0.52)'],
+        [0.84, 'rgba(116, 76, 230, 0.16)'],
+        [1, 'rgba(116, 76, 230, 0)'],
+      ],
+      3,
+    );
+    paintOrganicPuffs(ctx, cx, cy, 20, 54, 112, 10, 22, 'rgba(218, 178, 255, 0.5)', 'rgba(130, 84, 240, 0)', 39.2);
+
+    // Jagged starlight arcane fractures radiating unevenly
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI * 2) / 12 + (hash(61.1 + i * 5.7) - 0.5) * 0.3;
+      const r1 = 16 + hash(63.3 + i * 3.1) * 10;
+      const r2 = 52 + hash(65.9 + i * 7.3) * 28;
+      const r3 = 86 + hash(67.7 + i * 9.1) * 38;
+      const kink = (hash(69.1 + i * 4.3) - 0.5) * 0.28;
+      const x1 = cx + Math.cos(a) * r1, y1 = cy + Math.sin(a) * r1;
+      const x2 = cx + Math.cos(a + kink) * r2, y2 = cy + Math.sin(a + kink) * r2;
+      const x3 = cx + Math.cos(a + kink * 0.35) * r3, y3 = cy + Math.sin(a + kink * 0.35) * r3;
+      const rg = ctx.createLinearGradient(x1, y1, x3, y3);
+      rg.addColorStop(0, 'rgba(255, 252, 255, 0.96)');
+      rg.addColorStop(0.55, 'rgba(214, 176, 255, 0.72)');
+      rg.addColorStop(1, 'rgba(154, 102, 255, 0)');
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = 1.8 + hash(71.3 + i * 3.7) * 3.0;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
+    }
+
+    // Incandescent arcane rune fragments erupting outward at staggered distances & tilts
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + (hash(73.5 + i * 6.1) - 0.5) * 0.26;
+      const r = 64 + hash(75.1 + i * 8.3) * 36;
+      const rx = cx + Math.cos(a) * r, ry = cy + Math.sin(a) * r;
+      const glow = ctx.createRadialGradient(rx, ry, 1, rx, ry, 16);
+      glow.addColorStop(0, 'rgba(255, 248, 255, 0.85)');
+      glow.addColorStop(1, 'rgba(182, 130, 255, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(rx, ry, 16, 0, Math.PI * 2); ctx.fill();
+
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.rotate(a + Math.PI / 2 + (hash(77.9 + i * 3.7) - 0.5) * 0.6);
+      const sc = 0.95 + hash(79.3 + i * 2.9) * 0.45;
+      ctx.scale(sc, sc);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      if (i % 4 === 0) {
+        ctx.moveTo(0, -8); ctx.lineTo(0, 8); ctx.moveTo(-6, -3); ctx.lineTo(0, 2); ctx.lineTo(6, -3);
+      } else if (i % 4 === 1) {
+        ctx.moveTo(0, -7); ctx.lineTo(6, 0); ctx.lineTo(0, 7); ctx.lineTo(-6, 0); ctx.closePath();
+      } else if (i % 4 === 2) {
+        ctx.moveTo(-5, -6); ctx.lineTo(5, 6); ctx.lineTo(5, -6); ctx.lineTo(-5, 6); ctx.closePath();
+      } else {
+        ctx.moveTo(4, -8); ctx.lineTo(-4, -1); ctx.lineTo(4, 1); ctx.lineTo(-4, 8);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+
   // Chain bomber molten blast annulus: subtle regular warning band -> organic irregular fiery impact
   paint('enemy-bomb-ring', 256, 256, ctx => {
     const inner = 128 * SPECIAL_ENEMIES.bomber.ringInner / SPECIAL_ENEMIES.bomber.ringOuter;

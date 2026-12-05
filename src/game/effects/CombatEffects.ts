@@ -132,10 +132,10 @@ export class CombatEffects {
     }
     if(kind==='artillery') {
       const color=variant==='triple'?0xf5a2eb:0xb89cff;
-      this.add(x,y-8,color,58,270,0,0,0.65,true,'enemy-range-ranged',angle,true);
+      this.add(x,y-8,color,64,290,0,0,0.55,true,'enemy-artillery-sigil',angle,true);
       for(let i=0;i<4;i++){
         const a=i*Math.PI*0.5+0.4;
-        this.add(x,y-10,i%2?0xfff0ff:color,9.5,280,Math.cos(a)*75,Math.sin(a)*55-45,-0.45);
+        this.add(x,y-10,i%2?0xfff2ff:color,9.5,280,Math.cos(a)*75,Math.sin(a)*55-45,-0.45);
       }
       return;
     }
@@ -189,6 +189,13 @@ export class CombatEffects {
     const sx=x+direction.x*24, sy=y+direction.y*24;
     this.add(sx,sy,color,76,235,0,0,0.5,true,'enemy-slash-detail',angle,true);
     for(let i=-1;i<=1;i++)this.add(sx,sy,i===0?0xfff0d4:color,10,240,direction.x*118-direction.y*i*48,direction.y*118+direction.x*i*48,-0.55);
+  }
+  artilleryRuneBurst(x:number,y:number,color:number):void {
+    this.add(x,y,color,88,260,0,0,0.58,true);
+    for(let i=0;i<5;i++){
+      const a=i*(Math.PI*2/5)+0.35;
+      this.add(x+Math.cos(a)*16,y+Math.sin(a)*16,i%2===0?0xfff4ff:color,10.5,290,Math.cos(a)*118,Math.sin(a)*118-24,-0.5);
+    }
   }
   cast(x:number,y:number,school:School,aim:Direction):void{
     const color=SCHOOL_COLOR[school], tex=this.schoolMote(school);
