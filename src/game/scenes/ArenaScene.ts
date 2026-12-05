@@ -534,7 +534,7 @@ export class ArenaScene extends Phaser.Scene {
     const reach = spec.reach + (school === 'fire' ? spec.radius : 0);
     let best = Infinity, result = fallback;
     for (const enemy of this.enemies.enemies) {
-      if (enemy.spawning > 0 || enemy.health.dead) continue;
+      if (enemy.spawning > 0 || enemy.burrowed || enemy.health.dead) continue;
       const dx = enemy.view.x - this.player.view.x, dy = enemy.view.y - this.player.view.y;
       const distance = Math.hypot(dx,dy);
       if (!distance || distance > reach + enemy.spec.radius) continue;
@@ -633,7 +633,7 @@ export class ArenaScene extends Phaser.Scene {
     let closest = effective.school === 'ice' ? (effective.ice.reach ?? 560) : effective.school === 'lightning' ? effective.lightning.range : FIREBALL.speed * FIREBALL.lifetime / 1000;
     let aim: Direction | null = null;
     for (const enemy of this.enemies.enemies) {
-      if (enemy.spawning > 0 || enemy.health.dead) continue;
+      if (enemy.spawning > 0 || enemy.burrowed || enemy.health.dead) continue;
       const x = enemy.view.x - this.player.view.x;
       const y = enemy.view.y - (this.player.view.y - (effective.school === 'fire' ? 12 : 0));
       const distance = Math.hypot(x, y);

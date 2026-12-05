@@ -73,7 +73,7 @@ export class LightningSpell {
   }
   private charge(enemy:Enemy,enemies:EnemySystem,burstHits:Set<number>,source:DamageSource='spell'):void {
     const spec=this.spec.charge;
-    if(!spec||enemy.health.dead||enemy.spawning>0||!enemies.has(enemy))return;
+    if(!spec||enemy.health.dead||enemy.spawning>0||enemy.burrowed||!enemies.has(enemy))return;
     let charge=this.charges.get(enemy.id);
     if(!charge){
       if(this.charges.size>=72)return;
@@ -105,7 +105,7 @@ export class LightningSpell {
     const r2=spec.radius*spec.radius;
     for(let i=0;i<enemies.enemies.length;i++){
       const other=enemies.enemies[i];
-      if(other.id===id||other.health.dead||other.spawning>0||burstHits.has(other.id))continue;
+      if(other.id===id||other.health.dead||other.spawning>0||other.burrowed||burstHits.has(other.id))continue;
       const dx=other.view.x-x,dy=other.view.y-y;
       if(dx*dx+dy*dy<=r2)candidates.push(other);
     }
@@ -143,7 +143,7 @@ export class LightningSpell {
     let count=0;
     for(let i=0;i<enemies.enemies.length;i++){
       const e=enemies.enemies[i];
-      if(e.spawning>0||e.health.dead)continue;
+      if(e.spawning>0||e.burrowed||e.health.dead)continue;
       let slot=this.chainPool[count];
       if(!slot){slot={id:e.id,x:e.view.x,y:e.view.y};this.chainPool[count]=slot;}
       else{slot.id=e.id;slot.x=e.view.x;slot.y=e.view.y;}
@@ -184,7 +184,7 @@ export class LightningSpell {
           const r2=fork.range*fork.range;
           for(let j=0;j<enemies.enemies.length;j++){
             const other=enemies.enemies[j];
-            if(other.spawning>0||other.health.dead||visited.has(other.id))continue;
+            if(other.spawning>0||other.burrowed||other.health.dead||visited.has(other.id))continue;
             const ox=other.view.x-target.x,oy=other.view.y-target.y;
             if(ox*ox+oy*oy<=r2)extras.push(other);
           }

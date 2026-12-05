@@ -204,6 +204,7 @@ export class PreviewScene extends Phaser.Scene {
       : entry.kind === 'priest' ? 300
       : entry.kind === 'ranged' ? 250
       : entry.kind === 'artillery' ? 340
+      : entry.kind === 'burrower' ? 280
       : form.variant === 'dasher' ? 210
       : spec.range * 0.95;
 
@@ -511,7 +512,10 @@ export class PreviewScene extends Phaser.Scene {
         const s = this.access.bosses.inspect(e.id);
         label = s?.exposure ? '露核 · 所受伤害 ×1.3' : s?.phase === 'dash' ? '锁向冲撞' : s?.phase === 'attack' ? '预警 / 连续招式' : e.cooldown > 0 ? '休息 / 接近目标' : '准备攻击';
       }
-    } else if (e?.windup) label = this.selection.entry.kind === 'bomber' ? '自爆倒数' : '蓄力预警';
+    } else if (e?.burrowState === 'diving') label = '钻地潜入 · 受击可打断';
+    else if (e?.burrowState === 'under') label = '地下高速潜行 · 不可直接命中';
+    else if (e?.burrowState === 'emerging') label = '锁定破土点 · 0.75 秒规则预警';
+    else if (e?.windup) label = this.selection.entry.kind === 'bomber' ? '自爆倒数' : '蓄力预警';
     else if (e?.spinTime) label = this.selection.form.variant === 'gale' ? '狂岚旋风 · 扩大范围追击' : '旋风斩 · 持续范围斩击';
     else if (e?.dashTime) label = '锁向突刺';
     else if (e?.burstRemaining) label = '三连发';

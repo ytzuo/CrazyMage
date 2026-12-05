@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enemyKind, enemySpec, ENEMY_TYPES, WHIRLWIND } from '../src/game/enemies/roster.ts';
+import { enemyKind, enemySpec, ENEMY_TYPES, WHIRLWIND, BURROWER } from '../src/game/enemies/roster.ts';
 import { rollVariant } from '../src/game/enemies/variants.ts';
 import { waveDifficulty } from '../src/game/enemies/difficulty.ts';
 
@@ -35,7 +35,9 @@ test('new threats enter progressively and all normal types remain in later waves
   assert.deepEqual(kinds(4),new Set(['chaser','swift','ranged','brute','artillery']));
   assert.ok(!kinds(4).has('whirlwind'));
   assert.ok(kinds(5).has('whirlwind'));
-  assert.equal(kinds(100).size,8);
+  assert.ok(!kinds(5).has('burrower'));
+  assert.ok(kinds(6).has('burrower'));
+  assert.equal(kinds(100).size,9);
 });
 test('fragile enemies trade health for range or speed; brutes retain size and power', () => {
   const {chaser,swift,ranged,brute}=ENEMY_TYPES;
@@ -59,4 +61,13 @@ test('whirlwind melee enemy enters at wave five with gale variant and bounded sp
   assert.ok(WHIRLWIND.galeSpeedScale > WHIRLWIND.spinSpeedScale && WHIRLWIND.spinKnockbackScale > 0 && WHIRLWIND.spinKnockbackScale < 1);
   assert.equal(rollVariant('whirlwind', () => 0.1, 5), 'gale');
   assert.equal(rollVariant('whirlwind', () => 0.99, 5), 'normal');
+});
+
+test('burrower enemy enters at wave six with spine variant and bounded subterranean timings', () => {
+  assert.equal(BURROWER.firstWave, 6);
+  assert.ok(BURROWER.burrowSpeed > ENEMY_TYPES.burrower.speed);
+  assert.ok(BURROWER.spineEmergeRadius > BURROWER.emergeRadius && BURROWER.spineSurfaceRecovery > BURROWER.surfaceRecovery);
+  assert.equal(BURROWER.spineShotCount, 4);
+  assert.equal(rollVariant('burrower', () => 0.1, 6), 'spine');
+  assert.equal(rollVariant('burrower', () => 0.99, 6), 'normal');
 });

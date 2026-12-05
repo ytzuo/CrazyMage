@@ -226,7 +226,7 @@ export function paintCoreEnemyFocusCanvas(
 /** Paint an articulated melee arm for chaser/splitter, swift/dasher, or brute/guardian in 128×128 logical space. */
 export function paintMeleeArmCanvas(
   c: Ctx,
-  kind: 'chaser' | 'swift' | 'brute' | 'whirlwind',
+  kind: 'chaser' | 'swift' | 'brute' | 'whirlwind' | 'burrower',
   variant: EnemyVariant,
   side: 'left' | 'right',
 ): void {
@@ -377,6 +377,46 @@ export function paintMeleeArmCanvas(
     return;
   }
 
+  if (kind === 'burrower') {
+    // Segmented chitin forelimb + heavy spiral rock-auger drill claw pivoted around (31, 67) / (97, 67)
+    const px = 64 + s * 33;
+    const isSpine = variant === 'spine';
+    const limbGrad = c.createLinearGradient(px - s * 6, 60, px + s * 14, 82);
+    limbGrad.addColorStop(0, isSpine ? '#79a8a6' : '#e0a25e');
+    limbGrad.addColorStop(0.55, isSpine ? '#365863' : '#945427');
+    limbGrad.addColorStop(1, '#261a18');
+    poly(c, [px - s * 6, 60, px + s * 9, 61, px + s * 14, 74, px + s * 6, 82, px - s * 5, 76], limbGrad, INK, 1.8);
+    c.fillStyle = isSpine ? '#4c7b82' : '#b86c34';
+    c.beginPath();
+    c.arc(px, 67, 5.8, 0, Math.PI * 2);
+    c.fill();
+
+    // Heavy faceted conical earth-drill claw with spiral flutes
+    const drillPts = [
+      px + s * 3, 76,
+      px + s * 19, 73,
+      px + s * 25, 96,
+      px + s * 11, 108,
+      px + s * 1, 90,
+    ];
+    const dg = c.createLinearGradient(px + s * 2, 73, px + s * 24, 108);
+    dg.addColorStop(0, isSpine ? '#d6fff4' : '#ffe8b8');
+    dg.addColorStop(0.42, isSpine ? '#58e8c8' : '#c98849');
+    dg.addColorStop(0.82, isSpine ? '#22696c' : '#633820');
+    dg.addColorStop(1, '#231716');
+    poly(c, drillPts, dg, INK, 1.85);
+
+    c.strokeStyle = isSpine ? '#e8fff9' : '#fff0cc';
+    c.lineWidth = 1.8;
+    for (const [y1, y2] of [[80, 84], [88, 93], [96, 100]] as const) {
+      c.beginPath();
+      c.moveTo(px + s * 4, y1);
+      c.lineTo(px + s * 20, y2);
+      c.stroke();
+    }
+    return;
+  }
+
   // Brute / Guardian: colossal riveted siege gauntlets (and Frost-Steel Tower Shield on Guardian left arm)
   if (side === 'left') {
     const gg = c.createLinearGradient(12, 64, 42, 108);
@@ -426,7 +466,7 @@ export function paintMeleeArmCanvas(
 /** Paint upgraded supersampled body artwork for core enemies in 128×128 logical space. */
 export function paintCoreEnemyBodyCanvas(
   c: Ctx,
-  kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery' | 'whirlwind',
+  kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery' | 'whirlwind' | 'burrower',
   includeFocus = true,
 ): void {
   c.lineJoin = 'round';
@@ -882,6 +922,73 @@ export function paintCoreEnemyBodyCanvas(
       paintMeleeArmCanvas(c, 'whirlwind', 'normal', 'left');
       paintMeleeArmCanvas(c, 'whirlwind', 'normal', 'right');
     }
+  } else if (kind === 'burrower') {
+    // Subterranean rock-drill beetle: sandstone-amber segmented carapace, glowing amber compound eyes,
+    // heavy snout drill horn, sturdy insectoid scuttling legs (y>=96, left 28..62 pivot 45, right 66..100 pivot 83).
+    for (const [cx, flip] of [[45, -1], [83, 1]] as const) {
+      const lg = c.createLinearGradient(cx - 10, 94, cx + 10, 121);
+      lg.addColorStop(0, '#c98544');
+      lg.addColorStop(0.55, '#784422');
+      lg.addColorStop(1, '#2b1915');
+      poly(c, [cx - 8, 94, cx + 8, 94, cx + 11 * flip, 111, cx + 14 * flip, 120, cx - 7 * flip, 120, cx - 9, 110], lg, INK, 1.85);
+      // Chitin knee ridge
+      poly(c, [cx - 6, 104, cx + 6, 104, cx + 8 * flip, 109, cx - 6 * flip, 109], '#f2be7e', INK, 1.15);
+    }
+
+    // Layered domed sandstone-bronze beetle carapace
+    const shellPts = [26, 62, 34, 34, 64, 24, 94, 34, 102, 62, 95, 91, 80, 99, 48, 99, 33, 91];
+    const sg = c.createRadialGradient(54, 42, 6, 64, 62, 46);
+    sg.addColorStop(0, '#f2b872');
+    sg.addColorStop(0.42, '#ba6d32');
+    sg.addColorStop(0.82, '#69371d');
+    sg.addColorStop(1, '#2b1815');
+    poly(c, shellPts, sg, INK, 2.0);
+
+    clipPoly(c, shellPts, () => {
+      // Segmented overlapping dorsal carapace plates
+      c.strokeStyle = '#381e15';
+      c.lineWidth = 2.4;
+      for (const y of [48, 66, 82]) {
+        c.beginPath();
+        c.moveTo(28, y + 6);
+        c.quadraticCurveTo(64, y - 6, 100, y + 6);
+        c.stroke();
+      }
+      // Warm sandstone specular highlights on each armor plate
+      c.strokeStyle = 'rgba(255, 224, 170, 0.45)';
+      c.lineWidth = 1.6;
+      for (const y of [45, 63, 79]) {
+        c.beginPath();
+        c.moveTo(36, y + 4);
+        c.quadraticCurveTo(64, y - 5, 86, y + 2);
+        c.stroke();
+      }
+    });
+
+    // Armored brow plate & central rock-boring nasal horn
+    const hornGrad = c.createLinearGradient(54, 8, 74, 38);
+    hornGrad.addColorStop(0, '#fff2cc');
+    hornGrad.addColorStop(0.45, '#d99a52');
+    hornGrad.addColorStop(1, '#5e321a');
+    poly(c, [52, 34, 64, 7, 76, 34, 64, 41], hornGrad, INK, 1.9);
+    // Spiral drill flutes on crown horn
+    c.strokeStyle = '#fff3d4';
+    c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(57, 24); c.lineTo(70, 21); c.moveTo(55, 31); c.lineTo(72, 28); c.stroke();
+
+    // Recessed dark mandible visor + glowing molten-amber compound eyes & serrated pincers
+    poly(c, [40, 50, 64, 54, 88, 50, 84, 65, 64, 68, 44, 65], '#211514', '#e0a360', 1.45);
+    glowEye(c, 51, 57, 4.8, 3.8, '#ffbe4a', 'rgba(255, 162, 54, 0.85)', true);
+    glowEye(c, 77, 57, 4.8, 3.8, '#ffbe4a', 'rgba(255, 162, 54, 0.85)', true);
+    // Twin serrated mandibles below visor
+    for (const side of [-1, 1] as const) {
+      poly(c, [64 + side * 16, 65, 64 + side * 6, 75, 64 + side * 12, 62], '#f5d9a8', INK, 1.35);
+    }
+
+    if (includeFocus) {
+      paintMeleeArmCanvas(c, 'burrower', 'normal', 'left');
+      paintMeleeArmCanvas(c, 'burrower', 'normal', 'right');
+    }
   } else {
     // Artillery: levitating astral chronomancer with layered sapphire vestments & twin hand foci.
     c.fillStyle = 'rgba(20, 16, 36, 0.45)';
@@ -952,7 +1059,7 @@ export function paintCoreEnemyBodyCanvas(
 }
 
 /** Paint full core enemy artwork (body + any static focus) for previews and portraits. */
-export function paintCoreEnemyCanvas(c: Ctx, kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery' | 'whirlwind'): void {
+export function paintCoreEnemyCanvas(c: Ctx, kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery' | 'whirlwind' | 'burrower'): void {
   paintCoreEnemyBodyCanvas(c, kind, true);
 }
 
@@ -1145,6 +1252,20 @@ export function paintVariantDetails(ctx: Ctx, variant: EnemyVariant, includeFocu
     if (includeFocus) {
       paintMeleeArmCanvas(ctx, 'whirlwind', 'gale', 'left');
       paintMeleeArmCanvas(ctx, 'whirlwind', 'gale', 'right');
+    }
+  } else if (variant === 'spine') {
+    // Jade-quartz dorsal spines crowning the burrower's back & glowing turquoise core crystal
+    for (const [bx, by, tx, ty] of [[42, 34, 24, 14], [64, 24, 64, 3], [86, 34, 104, 14]] as const) {
+      const cg = ctx.createLinearGradient(bx, by, tx, ty);
+      cg.addColorStop(0, '#1e5c63');
+      cg.addColorStop(0.5, '#59e8c8');
+      cg.addColorStop(1, '#e8fff9');
+      poly(ctx, [bx - 7, by, tx, ty, bx + 7, by, bx, by + 6], cg, INK, 1.75);
+    }
+    jewel(ctx, 64, 80, 7.6, '#4de6c2', '#e8fff9', 'rgba(104, 245, 212, 0.8)');
+    if (includeFocus) {
+      paintMeleeArmCanvas(ctx, 'burrower', 'spine', 'left');
+      paintMeleeArmCanvas(ctx, 'burrower', 'spine', 'right');
     }
   }
 }

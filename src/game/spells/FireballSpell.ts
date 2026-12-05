@@ -65,7 +65,7 @@ export class FireballSpell {
       const x = previousX + dx * fraction, y = previousY + dy * fraction;
       this.hits.length = 0;
       if(projectile.context.directTargets.size<spec.maxTargets) for (const enemy of enemies.enemies) {
-        if (enemy.spawning > 0 || enemy.health.dead || projectile.context.directTargets.has(enemy.id)) continue;
+        if (enemy.spawning > 0 || enemy.burrowed || enemy.health.dead || projectile.context.directTargets.has(enemy.id)) continue;
         const t = segmentCircleHit(previousX, previousY, x, y, enemy.view.x, enemy.view.y, enemy.spec.radius + FIREBALL.radius);
         if (t !== null) this.hits.push({ enemy, t, x: enemy.view.x, y: enemy.view.y });
       }
@@ -80,7 +80,7 @@ export class FireballSpell {
           let count = 0;
           for (let j = 0; j < enemies.enemies.length; j++) {
             const enemy = enemies.enemies[j];
-            if (enemy.spawning > 0 || enemy.health.dead) continue;
+            if (enemy.spawning > 0 || enemy.burrowed || enemy.health.dead) continue;
             const ex = enemy.view.x, ey = enemy.view.y;
             const ddx = ex - impactX, ddy = ey - impactY;
             if (ddx * ddx + ddy * ddy > r2) continue;

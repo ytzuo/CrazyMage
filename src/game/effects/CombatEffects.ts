@@ -184,6 +184,17 @@ export class CombatEffects {
       }
       return;
     }
+    if(kind==='burrower') {
+      const spine=variant==='spine';
+      const color=spine?0x68f5d4:0xebb067;
+      this.add(x,y,color,spine?144:128,270,0,0,0.45,true,'enemy-impact-detail',angle,true);
+      for(let i=0;i<6;i++){
+        const a=i*(Math.PI/3)+0.3;
+        this.add(x+Math.cos(a)*14,y+Math.sin(a)*14,i%2===0?0xfff4d6:color,spine?11.5:10.5,280,Math.cos(a)*132,Math.sin(a)*110-32,-0.5,false,spine?'feedback-frost':'feedback-ember');
+      }
+      this.shake(50,0.0014);
+      return;
+    }
     // Chaser / Splitter: fierce crescent claw swipe + ember or spore sparks
     const color=variant==='splitter'?0x72f5d4:0xff6e6e;
     const sx=x+direction.x*24, sy=y+direction.y*24;
@@ -196,6 +207,11 @@ export class CombatEffects {
       const a=i*(Math.PI*2/5)+0.35;
       this.add(x+Math.cos(a)*16,y+Math.sin(a)*16,i%2===0?0xfff4ff:color,10.5,290,Math.cos(a)*118,Math.sin(a)*118-24,-0.5);
     }
+  }
+  burrowTrail(x:number,y:number,spine:boolean):void {
+    const color=spine?0x68f5d4:0xd99b57;
+    this.add(x,y+4,color,30,220,0,0,0.42,true);
+    this.add(x,y+2,spine?0xd8fff6:0xffe4b8,8.5,200,(this.seq%2===0?1:-1)*28,-48,-0.55,false,spine?'feedback-frost':'feedback-ember');
   }
   cast(x:number,y:number,school:School,aim:Direction):void{
     const color=SCHOOL_COLOR[school], tex=this.schoolMote(school);

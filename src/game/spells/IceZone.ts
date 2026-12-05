@@ -45,7 +45,7 @@ export class IceZone {
     const damage=this.firstTick?(this.spec.initialDamage??this.spec.damage):this.spec.damage;
     this.firstTick=false;
     for(const enemy of [...this.enemies.enemies]) {
-      if(enemy.spawning>0||enemy.health.dead)continue;
+      if(enemy.spawning>0||enemy.burrowed||enemy.health.dead)continue;
       const dx=enemy.view.x-this.x,dy=enemy.view.y-this.y,d=Math.hypot(dx,dy);
       if(d>this.spec.radius+enemy.spec.radius)continue;
       if(this.spec.fan&&dx*this.aim.x+dy*this.aim.y<d*Math.cos(Math.PI*5/18)-enemy.spec.radius)continue;

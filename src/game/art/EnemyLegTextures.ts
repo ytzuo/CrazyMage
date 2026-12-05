@@ -38,12 +38,13 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
   const S = ENEMY_ART_RES;
   const full = 128 * S;
 
-  // 1. Melee legged enemies (chaser/splitter, swift/dasher, brute/guardian, whirlwind/gale): armless torso + 2 legs + 2 articulated arms
-  const meleeForms: ['chaser' | 'swift' | 'brute' | 'whirlwind', EnemyVariant][] = [
+  // 1. Melee legged enemies (chaser/splitter, swift/dasher, brute/guardian, whirlwind/gale, burrower/spine): armless torso + 2 legs + 2 articulated arms
+  const meleeForms: ['chaser' | 'swift' | 'brute' | 'whirlwind' | 'burrower', EnemyVariant][] = [
     ['chaser', 'normal'], ['chaser', 'splitter'],
     ['swift', 'normal'], ['swift', 'dasher'],
     ['brute', 'normal'], ['brute', 'guardian'],
     ['whirlwind', 'normal'], ['whirlwind', 'gale'],
+    ['burrower', 'normal'], ['burrower', 'spine'],
   ];
   for (const [kind, variant] of meleeForms) {
     const key = `enemy-${kind}-detail${variant === 'normal' ? '' : `-${variant}`}`;
@@ -62,9 +63,9 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
     for (const [side, x] of [['left', layout.left], ['right', layout.right]] as const) {
       const foot = scene.textures.createCanvas(`${key}-${side}`, layout.width * S, (128 - layout.y + LEG_OVERLAP) * S)!;
       const pivot = (side === 'left' ? layout.pivotLeft : layout.pivotRight) - x;
-      foot.context.fillStyle = kind === 'chaser' ? '#96354e' : kind === 'swift' ? '#467a47' : kind === 'whirlwind' ? '#464d5e' : '#332c2b';
+      foot.context.fillStyle = kind === 'chaser' ? '#96354e' : kind === 'swift' ? '#467a47' : kind === 'whirlwind' ? '#464d5e' : kind === 'burrower' ? '#784422' : '#332c2b';
       foot.context.fillRect((pivot - 5) * S, 0, 10 * S, (LEG_OVERLAP + 2) * S);
-      foot.context.fillStyle = kind === 'chaser' ? '#eb8192' : kind === 'swift' ? '#a6e36d' : kind === 'whirlwind' ? '#8590a3' : '#a88354';
+      foot.context.fillStyle = kind === 'chaser' ? '#eb8192' : kind === 'swift' ? '#a6e36d' : kind === 'whirlwind' ? '#8590a3' : kind === 'burrower' ? '#e0a25e' : '#a88354';
       foot.context.fillRect((pivot - 3) * S, 1 * S, 3 * S, LEG_OVERLAP * S);
       foot.context.drawImage(
         armlessSource,

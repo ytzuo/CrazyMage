@@ -55,7 +55,7 @@ export class UltimateSpell {
     this.visuals.push({view,age:0,life,size,ring,motion});
   }
   private targets(seq:Sequence) {
-    return seq.enemies.enemies.filter(e=>e.spawning===0&&!e.health.dead&&(e.view.x-seq.x)**2+(e.view.y-seq.y)**2<=(seq.spec.radius+e.spec.radius)**2)
+    return seq.enemies.enemies.filter(e=>e.spawning===0&&!e.burrowed&&!e.health.dead&&(e.view.x-seq.x)**2+(e.view.y-seq.y)**2<=(seq.spec.radius+e.spec.radius)**2)
       .filter(e=>seq.spec.school!=='fire'||this.inFan(seq,e.view.x,e.view.y,e.spec.radius))
       .sort((a,b)=>((a.view.x-seq.x)**2+(a.view.y-seq.y)**2)-((b.view.x-seq.x)**2+(b.view.y-seq.y)**2)||a.id-b.id).slice(0,seq.spec.targets);
   }
@@ -123,7 +123,7 @@ export class UltimateSpell {
         if(seq.fireHits[wave].length>=seq.spec.targets)break;
         if(this.sequence!==seq)return;
         const dx=enemy.view.x-seq.x,dy=enemy.view.y-seq.y,d=Math.hypot(dx,dy);
-        if(enemy.spawning>0||enemy.health.dead||d>seq.spec.radius+enemy.spec.radius||seq.fireHits[wave].includes(enemy.id)||Math.abs(d-front)>55+enemy.spec.radius||!this.inFan(seq,enemy.view.x,enemy.view.y,enemy.spec.radius))continue;
+        if(enemy.spawning>0||enemy.burrowed||enemy.health.dead||d>seq.spec.radius+enemy.spec.radius||seq.fireHits[wave].includes(enemy.id)||Math.abs(d-front)>55+enemy.spec.radius||!this.inFan(seq,enemy.view.x,enemy.view.y,enemy.spec.radius))continue;
         seq.fireHits[wave].push(enemy.id);
         const tx=enemy.view.x,ty=enemy.view.y;
         if(seq.enemies.hit(enemy,seq.spec.damage,{x:dx/(d||1),y:dy/(d||1)},'ultimate')){
@@ -146,7 +146,7 @@ export class UltimateSpell {
     // Each wall can splash a target once; splash never creates another explosion.
     for(const enemy of [...seq.enemies.enemies]){
       if(hits.size>=seq.spec.targets)break;
-      if(enemy.spawning>0||enemy.health.dead||hits.has(enemy.id))continue;
+      if(enemy.spawning>0||enemy.burrowed||enemy.health.dead||hits.has(enemy.id))continue;
       const dx=enemy.view.x-x,dy=enemy.view.y-y,d=Math.hypot(dx,dy);
       if(d>explosion.radius+enemy.spec.radius)continue;
       hits.add(enemy.id);

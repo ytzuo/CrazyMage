@@ -107,7 +107,7 @@ export class FireFields {
     const cleared=enemies.waves.cleared;
     const activeFields=[...this.fields];
     for(const enemy of [...enemies.enemies]) {
-      if(enemy.spawning>0||enemy.health.dead)continue;
+      if(enemy.spawning>0||enemy.burrowed||enemy.health.dead)continue;
       let damage=0;
       for(const field of activeFields) if((enemy.view.x-field.x)**2+(enemy.view.y-field.y)**2<=(field.spec.radius+enemy.spec.radius)**2) damage=Math.max(damage,field.spec.damage);
       if(damage>0)enemies.hit(enemy,damage,{x:0,y:0},'spell',null,true);

@@ -25,7 +25,7 @@ export class IceLanceFields {
     this.wait-=delta;if(this.wait>0)return false;this.wait+=300;
     const cleared=enemies.waves.cleared;
     for(const enemy of [...enemies.enemies]){
-      if(enemy.spawning>0||enemy.health.dead)continue;
+      if(enemy.spawning>0||enemy.burrowed||enemy.health.dead)continue;
       let strongest:Field|undefined;
       for(const field of this.fields)if((enemy.view.x-field.x)**2+(enemy.view.y-field.y)**2<=(field.spec.ground!.radius+enemy.spec.radius)**2 &&
         (!strongest||field.spec.ground!.damage>strongest.spec.ground!.damage))strongest=field;

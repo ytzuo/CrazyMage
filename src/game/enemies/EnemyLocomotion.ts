@@ -95,11 +95,18 @@ export class EnemyLocomotion {
     this.dx = dx / distance;
     this.dy = dy / distance;
     if (Math.abs(this.dx) > 0.15) this.facing = this.dx < 0 ? -1 : 1;
-    const stride = this.kind === 'swift' ? 58 : this.kind === 'brute' ? 58 : this.kind === 'whirlwind' ? 56 : this.kind === 'bomber' ? 46 : 60;
+    const stride = this.kind === 'swift' ? 58 : this.kind === 'brute' ? 58 : this.kind === 'whirlwind' ? 56 : this.kind === 'burrower' ? 48 : this.kind === 'bomber' ? 46 : 60;
     this.phase = (this.phase + (distance / stride) * Math.PI * 2) % (Math.PI * 2);
   }
 
   stop(): void { this.amount = 0; }
+
+  setPartsVisible(visible: boolean): void {
+    for (const leg of this.legs) leg.setVisible(visible);
+    for (const arm of this.arms) arm.setVisible(visible);
+    this.focus?.setVisible(visible);
+    this.shadow.setVisible(visible);
+  }
 
   apply(body: Phaser.GameObjects.Image, attacking: boolean): void {
     this.applyPose(

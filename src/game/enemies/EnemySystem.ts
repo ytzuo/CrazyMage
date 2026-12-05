@@ -23,7 +23,7 @@ import type { BossKind } from './bossHud';
 import { WaveClock } from './WaveClock';
 import { WaveTracker } from './WaveTracker';
 import { enemyCapacity, waveDifficulty } from './difficulty';
-import { bossKinds, bossSlots, isBoss, enemyKind, enemySpec, WHIRLWIND, type EnemyKind, type EnemySpec } from './roster';
+import { bossKinds, bossSlots, isBoss, enemyKind, enemySpec, WHIRLWIND, BURROWER, type EnemyKind, type EnemySpec } from './roster';
 import { VARIANTS, rollVariant, fragmentSpec, type EnemyVariant } from './variants';
 import { prepareIcePrisonTexture, prepareFireTextures } from '../art/SpellTextures';
 import { segmentCircleHit } from '../combat/collision';
@@ -54,6 +54,10 @@ export interface Enemy {
   spinTick: number;
   spinPhase: number;
   spinVortex: Phaser.GameObjects.Image | null;
+  burrowState: 'surface' | 'diving' | 'under' | 'emerging';
+  burrowTime: number;
+  burrowTrailWait: number;
+  burrowed: boolean;
   burstRemaining: number;
   burstWait: number;
   blockCooldown: number;
@@ -199,7 +203,7 @@ export class EnemySystem {
       bossMark = this.scene.add.image(0, -spec.radius - 68, 'boss-skull-mark').setDisplaySize(28, 28);
       view.add(bossMark);
     }
-    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, elite, dashTime: 0, dashHit: false, spinTime: 0, spinTick: 0, spinPhase: 0, spinVortex, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, barBg: background, bossMark, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
+    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, elite, dashTime: 0, dashHit: false, spinTime: 0, spinTick: 0, spinPhase: 0, spinVortex, burrowState: 'surface', burrowTime: 0, burrowTrailWait: 0, burrowed: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, barBg: background, bossMark, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
     this.enemies.push(enemy);
     this.enemyById.set(enemy.id, enemy);
     if (isBoss(spec.kind)) this.bosses.attach(enemy);
@@ -230,6 +234,83 @@ export class EnemySystem {
   private attackWindup(enemy: Enemy): number { return enemy.variant === 'dasher' ? VARIANTS.dashWindup : enemy.spec.windup + (enemy.variant==='triple'?VARIANTS.sigilInterval*2:0); }
   private whirlwindRadius(enemy: Enemy): number { return enemy.variant === 'gale' ? WHIRLWIND.galeRadius : WHIRLWIND.radius; }
   private whirlwindDuration(enemy: Enemy): number { return enemy.variant === 'gale' ? WHIRLWIND.galeDuration : WHIRLWIND.duration; }
+  private setBurrowHidden(enemy: Enemy, hidden: boolean): void {
+    enemy.burrowed = hidden;
+    enemy.body.setVisible(!hidden);
+    enemy.motion.setPartsVisible(!hidden);
+    enemy.bar.setVisible(!hidden);
+    enemy.barBg.setVisible(!hidden);
+  }
+  private updateBurrower(enemy: Enemy, delta: number, player: Player, dx: number, dy: number, distance: number): boolean {
+    if (enemy.burrowState === 'surface') return false;
+    const spec = enemy.spec;
+    const margin = ARENA.inset + spec.radius;
+    if (enemy.burrowState === 'diving') {
+      enemy.burrowTime = Math.max(0, enemy.burrowTime - delta);
+      enemy.burrowTrailWait -= delta;
+      if (enemy.burrowTrailWait <= 0) {
+        enemy.burrowTrailWait = 95;
+        this.effects.burrowTrail(enemy.view.x, enemy.view.y, enemy.variant === 'spine');
+      }
+      if (enemy.burrowTime === 0) {
+        enemy.burrowState = 'under';
+        enemy.burrowTime = BURROWER.burrowMaxTime;
+        enemy.burrowTrailWait = 0;
+        enemy.knockback.x = enemy.knockback.y = 0;
+        this.setBurrowHidden(enemy, true);
+        enemy.warning.setTexture('enemy-range-melee').setDisplaySize(44, 44)
+          .setTint(enemy.variant === 'spine' ? 0x6df5d4 : 0xd99b57).setAlpha(0.55).setVisible(true);
+      }
+      return true;
+    }
+    if (enemy.burrowState === 'under') {
+      enemy.burrowTime = Math.max(0, enemy.burrowTime - delta);
+      if (distance > 1) {
+        const step = Math.min(distance, BURROWER.burrowSpeed * this.elites.allySpeedMultiplier(enemy) * (1 - enemy.slow.strength) * delta / 1000);
+        enemy.view.x = Phaser.Math.Clamp(enemy.view.x + (dx / distance) * step, margin, ARENA.width - margin);
+        enemy.view.y = Phaser.Math.Clamp(enemy.view.y + (dy / distance) * step, margin, ARENA.height - margin);
+      }
+      enemy.burrowTrailWait -= delta;
+      if (enemy.burrowTrailWait <= 0) {
+        enemy.burrowTrailWait = BURROWER.trailInterval;
+        this.effects.burrowTrail(enemy.view.x, enemy.view.y, enemy.variant === 'spine');
+      }
+      const nextDist = Math.hypot(player.view.x - enemy.view.x, player.view.y - enemy.view.y);
+      if (nextDist <= BURROWER.emergeDist || enemy.burrowTime === 0) {
+        enemy.burrowState = 'emerging';
+        enemy.windup = BURROWER.emergeWindup;
+        const rad = enemy.variant === 'spine' ? BURROWER.spineEmergeRadius : BURROWER.emergeRadius;
+        enemy.warning.setTexture('enemy-range-melee').setDisplaySize(rad * 2, rad * 2).clearTint().setAlpha(0.45).setVisible(true);
+      }
+      return true;
+    }
+    // Emerging: locked ground warning -> rock/crystal burst!
+    enemy.windup = Math.max(0, enemy.windup - delta);
+    enemy.warning.setAlpha(0.45 + 0.48 * (1 - enemy.windup / BURROWER.emergeWindup));
+    if (enemy.windup === 0) {
+      this.setBurrowHidden(enemy, false);
+      enemy.burrowState = 'surface';
+      enemy.warning.setVisible(false);
+      const cdMult = this.elites.allyCooldownMultiplier(enemy);
+      enemy.cooldown = Math.round((enemy.variant === 'spine' ? BURROWER.spineSurfaceRecovery : BURROWER.surfaceRecovery) * cdMult);
+      enemy.attackTime = 260;
+      const rad = enemy.variant === 'spine' ? BURROWER.spineEmergeRadius : BURROWER.emergeRadius;
+      const curDist = Math.hypot(player.view.x - enemy.view.x, player.view.y - enemy.view.y);
+      enemy.aim.x = curDist > 0 ? (player.view.x - enemy.view.x) / curDist : 1;
+      enemy.aim.y = curDist > 0 ? (player.view.y - enemy.view.y) / curDist : 0;
+      this.effects.attack(enemy.view.x, enemy.view.y, enemy.aim, 'burrower', enemy.variant);
+      if (curDist <= rad + PLAYER.radius) player.hurt(spec.damage, enemy.view.x, enemy.view.y);
+      if (enemy.variant === 'spine' && !player.health.dead) {
+        const baseAngle = Math.atan2(enemy.aim.y, enemy.aim.x) + Math.PI / 4;
+        const shotDmg = Math.max(4, Math.round(spec.damage * 0.75));
+        for (let i = 0; i < BURROWER.spineShotCount; i++) {
+          const a = baseAngle + (i * Math.PI * 2) / BURROWER.spineShotCount;
+          this.shots.fire(enemy.view.x, enemy.view.y, { x: Math.cos(a), y: Math.sin(a) }, shotDmg, 0x6df5d4);
+        }
+      }
+    }
+    return true;
+  }
 
   private split(enemy: Enemy, x: number, y: number): void {
     // Spawn a complete pair or skip at capacity; never exceed the arena cap.
@@ -412,6 +493,8 @@ export class EnemySystem {
         if (this.clearedDuringUpdate || player.health.dead) return;
         // Self-detonation removes the actor; reverse traversal retains the next enemy.
         if (enemy.health.dead) continue;
+      } else if (this.updateBurrower(enemy, actionDelta, player, dx, dy, distance)) {
+        if (player.health.dead) { this.animate(enemy); break; }
       } else if (enemy.dashTime > 0) {
         const step = VARIANTS.dashSpeed * (1 - enemy.slow.strength) * Math.min(delta, enemy.dashTime) / 1000;
         const margin = ARENA.inset + spec.radius, x = enemy.view.x, y = enemy.view.y;
@@ -493,6 +576,14 @@ export class EnemySystem {
           }
         }
       } else if (distance <= this.attackRange(enemy) && enemy.cooldown === 0) {
+        if (spec.kind === 'burrower') {
+          enemy.burrowState = 'diving';
+          enemy.burrowTime = BURROWER.diveDuration;
+          enemy.burrowTrailWait = 40;
+          enemy.aim.x = distance > 0 ? dx / distance : 1;
+          enemy.aim.y = distance > 0 ? dy / distance : 0;
+          continue;
+        }
         if (spec.kind === 'artillery' && !this.areaAttacks.begin(enemy.id, player.view.x, player.view.y, spec.damage, spec.windup, enemy.variant==='triple')) continue;
         enemy.windup = this.attackWindup(enemy);
         const ranged = spec.kind === 'ranged' || spec.kind === 'artillery';
@@ -513,7 +604,7 @@ export class EnemySystem {
       // Actual voluntary travel drives the feet; wall clamping and knockback never do.
       const travelX = Phaser.Math.Clamp(enemy.view.x, margin, ARENA.width - margin) - oldX;
       const travelY = Phaser.Math.Clamp(enemy.view.y, margin, ARENA.height - margin) - oldY;
-      const walking = !dashing && enemy.dashTime === 0 && enemy.spinTime === 0 && enemy.windup === 0 && enemy.attackTime === 0;
+      const walking = !dashing && enemy.dashTime === 0 && enemy.spinTime === 0 && enemy.burrowState === 'surface' && enemy.windup === 0 && enemy.attackTime === 0;
       enemy.motion.advance(actionDelta, walking ? travelX : 0, walking ? travelY : 0);
       enemy.view.x = Phaser.Math.Clamp(enemy.view.x + enemy.knockback.x * delta / 1000, margin, ARENA.width - margin);
       enemy.view.y = Phaser.Math.Clamp(enemy.view.y + enemy.knockback.y * delta / 1000, margin, ARENA.height - margin);
@@ -550,6 +641,8 @@ export class EnemySystem {
       dashing: enemy.dashTime > 0,
       spinning: enemy.spinTime > 0,
       spinPhase: enemy.spinPhase,
+      burrowPhase: enemy.burrowState,
+      burrowProgress: enemy.burrowState === 'diving' ? 1 - enemy.burrowTime / BURROWER.diveDuration : 0,
       flash: enemy.flash > 0 ? Math.min(1, enemy.flash / 110) : 0,
       windupMs: enemy.windup,
     });
@@ -557,7 +650,7 @@ export class EnemySystem {
   }
 
   freeze(enemy: Enemy, duration: number, execution=true): void {
-    if (enemy.spawning > 0 || enemy.health.dead || !this.has(enemy)) return;
+    if (enemy.spawning > 0 || enemy.burrowed || enemy.health.dead || !this.has(enemy)) return;
     this.bosses.cancel(enemy.id); this.areaAttacks.cancel(enemy.id);
     enemy.frozenExecution ||= execution;
     enemy.frozen = Math.max(enemy.frozen, Math.min(6000, duration));
@@ -569,7 +662,8 @@ export class EnemySystem {
     this.special.frozen(enemy);
     this.elites.onFrozen(enemy);
     if (enemy.spec.kind !== 'bomber') enemy.windup = 0;
-    enemy.attackTime = enemy.dashTime = enemy.spinTime = enemy.spinTick = enemy.burstRemaining = enemy.burstWait = 0;
+    enemy.attackTime = enemy.dashTime = enemy.spinTime = enemy.spinTick = enemy.burstRemaining = enemy.burstWait = enemy.burrowTime = 0;
+    if (enemy.burrowState !== 'surface') { enemy.burrowState = 'surface'; this.setBurrowHidden(enemy, false); }
     enemy.knockback.x = enemy.knockback.y = 0;
     enemy.warning.setVisible(false); enemy.aimLine.setVisible(false); enemy.spinVortex?.setVisible(false);
     this.animate(enemy); enemy.body.setTint(0x80dfff); enemy.motion.syncTint(enemy.body); this.bosses.syncTint(enemy);
@@ -582,7 +676,7 @@ export class EnemySystem {
   }
 
   accumulateFrost(enemy:Enemy,gain:number,freeze:number):void {
-    if(enemy.health.dead||enemy.spawning>0||!this.has(enemy)||enemy.frozen>0||enemy.frostProtection>0)return;
+    if(enemy.health.dead||enemy.spawning>0||enemy.burrowed||!this.has(enemy)||enemy.frozen>0||enemy.frostProtection>0)return;
     enemy.frostStacks+=gain;enemy.frostRemaining=4000;
     if(enemy.frostStacks>=3){
       enemy.frostStacks=0;enemy.frostRemaining=0;
@@ -597,11 +691,11 @@ export class EnemySystem {
   }
 
   slow(enemy: Enemy, strength:number, duration:number): void {
-    if(enemy.spawning===0&&!enemy.health.dead&&this.has(enemy)) enemy.slow.apply(strength,duration);
+    if(enemy.spawning===0&&!enemy.burrowed&&!enemy.health.dead&&this.has(enemy)) enemy.slow.apply(strength,duration);
   }
 
   private ignite(enemy: Enemy, spec: BurnSpec, spread: boolean): void {
-    if(enemy.spawning>0 || enemy.health.dead) return;
+    if(enemy.spawning>0 || enemy.burrowed || enemy.health.dead) return;
     if(enemy.burn) {
       if(spec.damage > enemy.burn.spec.damage) enemy.burn.spec=spec;
       enemy.burn.remaining=Math.max(enemy.burn.remaining,spec.duration);
@@ -661,7 +755,7 @@ export class EnemySystem {
 
   /** True means contact settled, including a block. Disable deriveEffects for plain return hits. */
   hit(enemy: Enemy, damage: number, direction: Direction, source: DamageSource = 'spell', burn?: BurnSpec | null, periodic = false, ice?:IceEffectsSpec|null, shard=false, deriveEffects=true, channel?: DamageChannel): boolean {
-    if (enemy.spawning > 0 || enemy.health.dead || !this.has(enemy) || damage <= 0) return false;
+    if (enemy.spawning > 0 || (!periodic && enemy.burrowed) || enemy.health.dead || !this.has(enemy) || damage <= 0) return false;
     if (!periodic && enemy.variant === 'guardian' && enemy.frozen === 0 && enemy.blockCooldown === 0 && this.random() < VARIANTS.blockChance) {
       enemy.blockCooldown = VARIANTS.blockCooldown;
       enemy.body.setTintFill(0xbcecff); enemy.motion.syncTint(enemy.body); enemy.flash = 180;
@@ -692,7 +786,8 @@ export class EnemySystem {
     enemy.knockback.y = direction.y * enemy.spec.knockback * kbScale;
     this.areaAttacks.cancel(enemy.id);
     // A hit interrupts a pending contact attack, allowing a close-range escape (an active whirlwind spin keeps momentum).
-    if (!isBoss(enemy.spec.kind) && enemy.spec.kind !== 'bomber') enemy.windup = enemy.attackTime = enemy.dashTime = enemy.burstRemaining = enemy.burstWait = 0;
+    if (!isBoss(enemy.spec.kind) && enemy.spec.kind !== 'bomber') enemy.windup = enemy.attackTime = enemy.dashTime = enemy.burstRemaining = enemy.burstWait = enemy.burrowTime = 0;
+    if (enemy.burrowState === 'diving') enemy.burrowState = 'surface';
     enemy.motion.stop();
     this.animate(enemy);
     if (!isBoss(enemy.spec.kind)) enemy.cooldown = Math.max(enemy.cooldown, 250);
@@ -730,7 +825,7 @@ export class EnemySystem {
     if (isBoss(enemy.spec.kind)) {
       this.defeats.spawn(enemy.spec.kind as BossKind, x, y, enemy.spec.radius);
     } else {
-      const color = enemy.elite ? ELITE_AFFIX_SPECS[enemy.elite].color : enemy.variant === 'splitter' ? 0x76dac6 : enemy.variant === 'gale' ? 0x76e8ff : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79, whirlwind:0x9aa8bf }[enemy.spec.kind];
+      const color = enemy.elite ? ELITE_AFFIX_SPECS[enemy.elite].color : enemy.variant === 'splitter' ? 0x76dac6 : enemy.variant === 'gale' ? 0x76e8ff : enemy.variant === 'spine' ? 0x68f5d4 : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79, whirlwind:0x9aa8bf, burrower:0xd99b57 }[enemy.spec.kind];
       this.effects.death(x, y, color, enemy.spec.radius);
     }
     this.enemyById.delete(enemy.id);

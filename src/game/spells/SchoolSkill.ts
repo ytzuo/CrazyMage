@@ -80,7 +80,7 @@ export class SchoolSkill {
         let nx=release.x+(release.tx-release.x)*t,ny=release.y+(release.ty-release.y)*t,first=1;
         let touched=false;
         for(const enemy of release.enemies.enemies){
-          if(enemy.spawning>0||enemy.health.dead)continue;
+          if(enemy.spawning>0||enemy.burrowed||enemy.health.dead)continue;
           const hit=segmentCircleHit(previousX,previousY,nx,ny,enemy.view.x,enemy.view.y,enemy.spec.radius+12);
           if(hit!==null&&hit<=first){first=hit;touched=true;}
         }
@@ -140,7 +140,7 @@ export class SchoolSkill {
   private damage(spec:SkillSpec,x:number,y:number,tx:number,ty:number,direction:Direction,enemies:EnemySystem):void {
     const school=spec.school,cleared=enemies.waves.cleared,burstHits=new Set<number>();
     for(const enemy of [...enemies.enemies]){
-      if(enemy.spawning>0||enemy.health.dead)continue;
+      if(enemy.spawning>0||enemy.burrowed||enemy.health.dead)continue;
       const ex=enemy.view.x,ey=enemy.view.y;
       const hit=school==='fire'?Math.hypot(ex-tx,ey-ty)<=spec.radius+enemy.spec.radius
         :school==='ice'?Math.hypot(ex-x,ey-y)<=spec.radius+enemy.spec.radius

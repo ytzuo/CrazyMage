@@ -45,7 +45,7 @@ export function prepareEnemyTextures(scene: Phaser.Scene): void {
     art.context.restore();
     art.refresh();
   };
-  for (const kind of ['chaser', 'swift', 'ranged', 'brute', 'artillery', 'whirlwind'] as const) {
+  for (const kind of ['chaser', 'swift', 'ranged', 'brute', 'artillery', 'whirlwind', 'burrower'] as const) {
     canvasTex(enemyTexture(kind), ctx => paintCoreEnemyCanvas(ctx, kind));
   }
   prepareGuardianTextures(scene);
@@ -57,6 +57,7 @@ export function prepareEnemyTextures(scene: Phaser.Scene): void {
     ['ranged', 'volley'],
     ['brute', 'guardian'],
     ['whirlwind', 'gale'],
+    ['burrower', 'spine'],
   ];
   for (const [kind, variant] of variants) {
     const key = enemyTexture(kind, variant);

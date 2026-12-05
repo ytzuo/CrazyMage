@@ -59,7 +59,7 @@ export class IceSpell {
       const hitRadius=lance.spec.hitRadius??16;
       for(let j=0;j<enemies.enemies.length;j++){
         const enemy=enemies.enemies[j];
-        if(enemy.spawning>0||enemy.health.dead||lance.hits.has(enemy.id))continue;
+        if(enemy.spawning>0||enemy.burrowed||enemy.health.dead||lance.hits.has(enemy.id))continue;
         const t=segmentCircleHit(px,py,x,y,enemy.view.x,enemy.view.y,enemy.spec.radius+hitRadius);
         if(t!==null)this.hits.push({enemy,t});
       }

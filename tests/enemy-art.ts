@@ -8,6 +8,7 @@ const entries:[EnemyKind,EnemyVariant,string][]=[
   ['artillery','normal','咒印投手'],['boss','normal','魔核守卫'],['bomber','normal','爆核傀儡'],['bomber','chain','连爆傀儡'],
   ['priest','normal','魔核祭司'],['priest','ward','结界祭司'],
   ['artillery','triple','三重咒印'],['whirlwind','normal','旋风刃魔'],['whirlwind','gale','狂岚刃魔'],
+  ['burrower','normal','掘地潜虫'],['burrower','spine','晶刺潜虫'],
 ];
 class Gallery extends Phaser.Scene {
   create():void {

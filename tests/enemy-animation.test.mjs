@@ -40,8 +40,8 @@ test('regular enemies use 2x supersampled scale while Bosses keep 1x logical sca
   assert.equal(enemyArtScale('boss', 44), 44 / 40);
 });
 
-test('all eight regular enemy kinds partition cleanly into legged ground actors or articulated focus casters', () => {
-  for (const kind of ['chaser', 'swift', 'brute', 'whirlwind', 'bomber']) {
+test('all nine regular enemy kinds partition cleanly into legged ground actors or articulated focus casters', () => {
+  for (const kind of ['chaser', 'swift', 'brute', 'whirlwind', 'burrower', 'bomber']) {
     assert.ok(enemyLegLayout(kind), `${kind} should have leg layout`);
     assert.equal(enemyFocusLayout(kind), null);
     assert.equal(isFloatingCaster(kind), false);
@@ -63,7 +63,7 @@ test('all eight regular enemy kinds partition cleanly into legged ground actors 
 });
 
 test('grounded legged enemies settle bodyY at -3 when idle while breathing via scale', () => {
-  for (const kind of ['chaser', 'swift', 'brute', 'whirlwind', 'bomber']) {
+  for (const kind of ['chaser', 'swift', 'brute', 'whirlwind', 'burrower', 'bomber']) {
     const a = computeEnemyPose(baseInput({ kind, idlePhase: 0 }));
     const b = computeEnemyPose(baseInput({ kind, idlePhase: 0.65 }));
     assert.equal(a.bodyY, -3);
@@ -138,4 +138,11 @@ test('all four melee enemies have articulated arm layouts and visibly swing arms
   }
   const guardWindup = computeEnemyPose(baseInput({ kind: 'brute', variant: 'guardian', charge: 0.9 }));
   assert.ok(guardWindup.leftArmRotation < 0 && guardWindup.rightArmRotation > 1.8, 'guardian braces shield while raising right fist');
+
+  assert.ok(enemyArmLayout('burrower'), 'burrower should expose articulated drill-claw arms');
+  const burDive = computeEnemyPose(baseInput({ kind: 'burrower', burrowPhase: 'diving', burrowProgress: 0.75 }));
+  const burEmerge = computeEnemyPose(baseInput({ kind: 'burrower', strike: 1 }));
+  assert.equal(burDive.legsLocked, true, 'burrower locks legs while diving');
+  assert.ok(burDive.bodyY > 5 && burDive.leftArmX > 4, 'burrower sinks nose-down with drill claws tucked inward while diving');
+  assert.ok(burEmerge.bodyY < -10 && burEmerge.leftArmRotation > 1.0 && burEmerge.rightArmRotation < -1.0, 'burrower launches upward flinging drill claws wide on emergence');
 });
