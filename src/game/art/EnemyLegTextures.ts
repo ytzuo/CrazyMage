@@ -113,11 +113,12 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
     torso.refresh();
   }
 
-  // 3. Articulated caster torso + independent floating staff/orb/arch focus layers
-  const casterForms: ['ranged' | 'artillery' | 'priest', EnemyVariant][] = [
+  // 3. Articulated caster / floating focus torso + independent staff/orb/arch/hook focus layers
+  const casterForms: ['ranged' | 'artillery' | 'priest' | 'hook', EnemyVariant][] = [
     ['ranged', 'normal'], ['ranged', 'volley'],
     ['artillery', 'normal'], ['artillery', 'triple'],
     ['priest', 'normal'], ['priest', 'ward'],
+    ['hook', 'normal'], ['hook', 'tether'],
   ];
   for (const [kind, variant] of casterForms) {
     const key = `enemy-${kind}-detail${variant === 'normal' ? '' : `-${variant}`}`;
@@ -126,9 +127,9 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
     const torso = scene.textures.createCanvas(`${key}-torso`, full, full)!;
     torso.context.save();
     torso.context.scale(S, S);
-    if (kind === 'ranged') {
-      paintCoreEnemyBodyCanvas(torso.context, 'ranged', false);
-      if (variant === 'volley') paintVariantDetails(torso.context, 'volley', false);
+    if (kind === 'ranged' || kind === 'hook') {
+      paintCoreEnemyBodyCanvas(torso.context, kind, false);
+      if (variant !== 'normal') paintVariantDetails(torso.context, variant, false);
     } else if (kind === 'artillery') {
       if (variant === 'triple') paintTripleArtilleryBodyCanvas(torso.context, false);
       else paintCoreEnemyBodyCanvas(torso.context, 'artillery', false);
@@ -141,7 +142,7 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
     const focus = scene.textures.createCanvas(`${key}-focus`, full, full)!;
     focus.context.save();
     focus.context.scale(S, S);
-    if (kind === 'ranged' || kind === 'artillery') {
+    if (kind === 'ranged' || kind === 'artillery' || kind === 'hook') {
       paintCoreEnemyFocusCanvas(focus.context, kind, variant);
     } else {
       paintPriestFocusCanvas(focus.context, variant === 'ward' ? 'ward' : 'normal');

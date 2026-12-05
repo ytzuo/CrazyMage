@@ -53,6 +53,8 @@ test('all nine regular enemy kinds partition cleanly into legged ground actors o
     ['artillery', 'triple', false],
     ['priest', 'normal', false],
     ['priest', 'ward', true],
+    ['hook', 'normal', false],
+    ['hook', 'tether', false],
   ]) {
     assert.equal(enemyLegLayout(kind), null);
     const focus = enemyFocusLayout(kind, variant);
@@ -79,6 +81,8 @@ test('floating casters hover continuously and animate independent focus accessor
     ['artillery', 'triple'],
     ['priest', 'normal'],
     ['priest', 'ward'],
+    ['hook', 'normal'],
+    ['hook', 'tether'],
   ]) {
     const a = computeEnemyPose(baseInput({ kind, variant, idlePhase: 0.2 }));
     const b = computeEnemyPose(baseInput({ kind, variant, idlePhase: 1.4 }));
@@ -133,7 +137,7 @@ test('all four melee enemies have articulated arm layouts and visibly swing arms
   assert.equal(wwSpinA.legsLocked, true, 'whirlwind locks walk stride during spin');
   assert.notEqual(wwSpinA.flipX, wwSpinB.flipX, 'whirlwind flips facing smoothly across spin revolution');
   assert.ok(Math.abs(wwSpinA.leftArmRotation) > 1.2 && Math.abs(wwSpinA.rightArmRotation) > 1.2, 'whirlwind flings both blades outward horizontally during spin');
-  for (const kind of ['ranged', 'artillery', 'bomber', 'priest']) {
+  for (const kind of ['ranged', 'artillery', 'bomber', 'priest', 'hook']) {
     assert.equal(enemyArmLayout(kind), null, `${kind} should not create melee arm layers`);
   }
   const guardWindup = computeEnemyPose(baseInput({ kind: 'brute', variant: 'guardian', charge: 0.9 }));

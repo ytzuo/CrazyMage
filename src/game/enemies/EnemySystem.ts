@@ -29,6 +29,8 @@ import { prepareIcePrisonTexture, prepareFireTextures } from '../art/SpellTextur
 import { segmentCircleHit } from '../combat/collision';
 import { SlowStatus } from '../combat/SlowStatus';
 import { EnemyShots } from './EnemyShots';
+import { HookCombat } from './HookCombat';
+import { HOOK } from './HookRules';
 import type { DamageSource } from '../ultimates/UltimateCharge';
 import { CombatEffects } from '../effects/CombatEffects';
 import { prepareEnemyTextures, enemyTexture, enemyArtScale } from '../art/CharacterTextures';
@@ -93,6 +95,7 @@ export class EnemySystem {
   readonly waveClock = new WaveClock(ENEMY.waveInterval, wave => wave % 5 === 0 ? ENEMY.bossWaveInterval : ENEMY.waveInterval);
   readonly waves = new WaveTracker();
   readonly shots: EnemyShots;
+  readonly hooks: HookCombat;
   readonly effects: CombatEffects;
   readonly defeats: BossDefeatEffects;
   readonly special: SpecialEnemyCombat;
@@ -117,7 +120,7 @@ export class EnemySystem {
   private clearedDuringUpdate = false;
   private entranceTriggered = false;
 
-  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean, elite: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.effects = new CombatEffects(scene); this.special = new SpecialEnemyCombat(scene); this.elites = new EliteCombat(scene, this.random); this.bosses = new BossCombat(scene, this.effects); this.areaAttacks = new AreaAttacks(scene, this.effects); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.defeats = new BossDefeatEffects(scene, this.effects); }
+  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean, elite: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.effects = new CombatEffects(scene); this.special = new SpecialEnemyCombat(scene); this.elites = new EliteCombat(scene, this.random); this.bosses = new BossCombat(scene, this.effects); this.areaAttacks = new AreaAttacks(scene, this.effects); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.hooks = new HookCombat(scene, this.effects); this.defeats = new BossDefeatEffects(scene, this.effects); }
 
   private interactables: ArenaInteractables | null = null;
   playerDamageScale = 1;
@@ -334,6 +337,7 @@ export class EnemySystem {
     this.burning.length = 0;
     this.burnBuffer.length = 0;
     this.shots.reset();
+    this.hooks.reset();
     this.fireFields.reset();
     this.iceShards.reset();
     this.bosses.reset(); this.areaAttacks.reset(); this.bossWaves.clear();
@@ -551,6 +555,8 @@ export class EnemySystem {
           this.effects.attack(enemy.view.x, enemy.view.y, enemy.aim, spec.kind, enemy.variant);
           if (spec.kind === 'artillery') {
             // Its locked ground zone resolves in AreaAttacks, never fire a projectile.
+          } else if (spec.kind === 'hook') {
+            this.hooks.launch(enemy, enemy.aim, spec.damage);
           } else if (spec.kind === 'ranged') {
             this.shots.fire(enemy.view.x, enemy.view.y, enemy.aim, spec.damage, enemy.variant === 'volley' ? 0xff9ad8 : undefined);
             if (enemy.variant === 'volley') {
@@ -575,6 +581,8 @@ export class EnemySystem {
             if (player.health.dead) { this.animate(enemy); break; }
           }
         }
+      } else if (spec.kind === 'hook' && this.hooks.hasActive(enemy.id)) {
+        // Hold ground while chain hook or tripwire tether is deployed.
       } else if (distance <= this.attackRange(enemy) && enemy.cooldown === 0) {
         if (spec.kind === 'burrower') {
           enemy.burrowState = 'diving';
@@ -584,18 +592,19 @@ export class EnemySystem {
           enemy.aim.y = distance > 0 ? dy / distance : 0;
           continue;
         }
+        if (spec.kind === 'hook' && (this.hooks.count >= HOOK.maximumHooks || this.hooks.hasActive(enemy.id))) continue;
         if (spec.kind === 'artillery' && !this.areaAttacks.begin(enemy.id, player.view.x, player.view.y, spec.damage, spec.windup, enemy.variant==='triple')) continue;
         enemy.windup = this.attackWindup(enemy);
-        const ranged = spec.kind === 'ranged' || spec.kind === 'artillery';
+        const ranged = spec.kind === 'ranged' || spec.kind === 'artillery' || spec.kind === 'hook';
         enemy.aim.x = distance > 0 ? dx / distance : 1;
         enemy.aim.y = distance > 0 ? dy / distance : 0;
         const warningRadius = ranged ? spec.radius + 10 : spec.kind === 'whirlwind' ? this.whirlwindRadius(enemy) : spec.range;
         enemy.warning.setTexture(ranged ? 'enemy-range-ranged' : 'enemy-range-melee').setDisplaySize(warningRadius * 2, warningRadius * 2).setRotation((enemy.id * 2.39996 + enemy.view.x * 0.03) % (Math.PI * 2)).setAlpha(0.55).setVisible(true);
-        if (spec.kind === 'ranged' || enemy.variant === 'dasher') enemy.aimLine.setDisplaySize(this.attackRange(enemy), enemy.variant === 'dasher' ? 24 : 12)
-          .setTint(enemy.variant === 'dasher' ? 0xffad75 : enemy.variant === 'volley' ? 0xff94d5 : 0xd9a8ff)
+        if (spec.kind === 'ranged' || spec.kind === 'hook' || enemy.variant === 'dasher') enemy.aimLine.setDisplaySize(this.attackRange(enemy), enemy.variant === 'dasher' ? 24 : spec.kind === 'hook' ? 16 : 12)
+          .setTint(enemy.variant === 'dasher' ? 0xffad75 : enemy.variant === 'volley' ? 0xff94d5 : enemy.variant === 'tether' ? 0x72ebff : spec.kind === 'hook' ? 0xffc67d : 0xd9a8ff)
           .setRotation(Math.atan2(dy,dx)).setAlpha(1).setVisible(true);
       } else if (distance > 0) {
-        const movement = spec.kind === 'ranged' || spec.kind === 'artillery' ? (distance < 180 ? -1 : distance > 320 ? 1 : 0) : Number(distance > spec.radius + 18);
+        const movement = spec.kind === 'ranged' || spec.kind === 'artillery' || spec.kind === 'hook' ? (distance < 180 ? -1 : distance > 320 ? 1 : 0) : Number(distance > spec.radius + 18);
         const step = spec.speed * this.elites.allySpeedMultiplier(enemy) * (1 - enemy.slow.strength) * delta / 1000 * movement;
         enemy.view.x += dx / distance * step;
         enemy.view.y += dy / distance * step;
@@ -614,7 +623,10 @@ export class EnemySystem {
       this.animate(enemy);
     }
     this.special.flushFriendly(this);
-    if (!player.health.dead && !this.clearedDuringUpdate) this.shots.update(delta, player);
+    if (!player.health.dead && !this.clearedDuringUpdate) {
+      this.shots.update(delta, player);
+      this.hooks.update(delta, player);
+    }
   }
 
   /** Pose only moves the sprite inside its container; collision and warning stay fixed. */
@@ -651,7 +663,7 @@ export class EnemySystem {
 
   freeze(enemy: Enemy, duration: number, execution=true): void {
     if (enemy.spawning > 0 || enemy.burrowed || enemy.health.dead || !this.has(enemy)) return;
-    this.bosses.cancel(enemy.id); this.areaAttacks.cancel(enemy.id);
+    this.bosses.cancel(enemy.id); this.areaAttacks.cancel(enemy.id); this.hooks.cancel(enemy.id);
     enemy.frozenExecution ||= execution;
     enemy.frozen = Math.max(enemy.frozen, Math.min(6000, duration));
     if(!enemy.icePrison){
@@ -820,12 +832,12 @@ export class EnemySystem {
     if (deriveEffects && source) this.spreadBurn(enemy);
     if (source) { this.kills++; this.onKill(source, isBoss(enemy.spec.kind), !!enemy.elite); }
     this.special.onDeath(enemy, source);
-    this.bosses.remove(enemy.id); this.areaAttacks.cancel(enemy.id);
+    this.bosses.remove(enemy.id); this.areaAttacks.cancel(enemy.id); this.hooks.cancel(enemy.id);
     const x = enemy.view.x, y = enemy.view.y;
     if (isBoss(enemy.spec.kind)) {
       this.defeats.spawn(enemy.spec.kind as BossKind, x, y, enemy.spec.radius);
     } else {
-      const color = enemy.elite ? ELITE_AFFIX_SPECS[enemy.elite].color : enemy.variant === 'splitter' ? 0x76dac6 : enemy.variant === 'gale' ? 0x76e8ff : enemy.variant === 'spine' ? 0x68f5d4 : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79, whirlwind:0x9aa8bf, burrower:0xd99b57 }[enemy.spec.kind];
+      const color = enemy.elite ? ELITE_AFFIX_SPECS[enemy.elite].color : enemy.variant === 'splitter' ? 0x76dac6 : enemy.variant === 'gale' ? 0x76e8ff : enemy.variant === 'spine' ? 0x68f5d4 : enemy.variant === 'tether' ? 0x6cecff : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79, whirlwind:0x9aa8bf, burrower:0xd99b57, hook:0x8d97b0 }[enemy.spec.kind];
       this.effects.death(x, y, color, enemy.spec.radius);
     }
     this.enemyById.delete(enemy.id);
@@ -839,7 +851,7 @@ export class EnemySystem {
     if(deriveEffects && source && !shard && enemy.iceShard && (enemy.slow.strength>0 || enemy.frozen>0 || !!ice?.shards))
       this.iceShards.burst(x,y,enemy.iceShard.spec,this);
     // Clearing the arena schedules the next wave even when upgrades are exhausted.
-    if (this.enemies.length === 0) { this.waveClock.scheduleNext(ENEMY.clearDelay); this.shots.reset(); this.areaAttacks.reset(); this.special.reset(); this.elites.reset(); this.effects.clear(x, y); }
+    if (this.enemies.length === 0) { this.waveClock.scheduleNext(ENEMY.clearDelay); this.shots.reset(); this.hooks.reset(); this.areaAttacks.reset(); this.special.reset(); this.elites.reset(); this.effects.clear(x, y); }
     if (this.waves.defeat(enemy.wave)) {
       const bossDefeated = this.bossWaves.delete(enemy.wave);
       this.clearedDuringUpdate=true;

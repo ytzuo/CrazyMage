@@ -136,6 +136,16 @@ export const CATALOG: Entry[] = [
     ],
   },
   {
+    kind: 'hook', group: 'normal', name: '锁链钩爪', role: '中距 · 牵引控场', firstWave: 7, forms: [
+      form('锁链钩爪',
+        ['430 距离内挥转铁链预警 0.85 秒（直线标示锁向轨迹），随后高速掷出三爪铁钩。', '命中后造成伤害并将目标朝自身平滑拉近最多 170 距离（留有安全间距，不贴脸），冷却 3.2 秒。'],
+        ['蓄力与轨迹在起手时锁定，横向走位即可躲开；蓄力期受击或冻结可打断掷钩。', '拉扯中冻结或击杀施法者会立即断开锁链。']),
+      form('绊链傀儡',
+        ['保留锁链钩爪的牵引效果；若铁钩飞抵最远端未命中，则将钩爪钉入地面形成持续 2.2 秒的电弧绊索。', '横跨电弧锁链会受到持续间隔伤害，限制绕圈风筝路线。'],
+        ['绊索维持期间施法者停步拉紧铁链，击杀或冻结施法者可立刻解除绊索。', '蓄力阶段受击仍会打断掷钩，优先打断或绕开锚点。'], 'tether'),
+    ],
+  },
+  {
     kind: 'bomber', group: 'normal', name: '爆核傀儡', role: '近战 · 自爆', firstWave: 6, forms: [
       form('爆核傀儡',
         ['150 距离内开始 1.2 秒倒数，随后在自身位置引爆半径 110 的区域。', '开始倒数后不走路；普通受击不取消倒数，击退会移动爆心。'],
@@ -270,7 +280,7 @@ export function formHullKind(entry: Entry, item: Form): EnemyKind {
 /** Only offer distinct demonstrations; attack-like abilities share the mechanism view. */
 export function demoModes(entry: Entry, item: Form): DemoMode[] {
   if (item.elite) return ['movement', 'mechanic'];
-  if (entry.kind === 'priest' || ['dasher', 'volley', 'triple', 'gale', 'spine'].includes(item.variant)) return ['movement', 'mechanic'];
+  if (entry.kind === 'priest' || ['dasher', 'volley', 'triple', 'gale', 'spine', 'tether'].includes(item.variant)) return ['movement', 'mechanic'];
   if (entry.kind === 'bomber' || ['splitter', 'guardian'].includes(item.variant)) return ['movement', 'attack', 'mechanic'];
   return ['movement', 'attack'];
 }

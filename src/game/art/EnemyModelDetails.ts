@@ -111,14 +111,44 @@ function rivet(c: Ctx, x: number, y: number, r = 1.9): void {
   c.fill();
 }
 
-/** Paint the articulated staff/orb accessory for ranged/volley or artillery/triple in 128×128 logical space. */
+/** Paint the articulated staff/orb/hook accessory for ranged/volley, artillery/triple, or hook/tether in 128×128 logical space. */
 export function paintCoreEnemyFocusCanvas(
   c: Ctx,
-  kind: 'ranged' | 'artillery',
+  kind: 'ranged' | 'artillery' | 'hook',
   variant: EnemyVariant = 'normal',
 ): void {
   c.lineJoin = 'round';
   c.lineCap = 'round';
+
+  if (kind === 'hook') {
+    // Floating iron chain ring + 3-prong grappling hook claw pivoted around (98, 66)
+    const isTether = variant === 'tether';
+    // Glowing tension ring behind hook
+    c.strokeStyle = isTether ? 'rgba(110, 236, 255, 0.72)' : 'rgba(255, 190, 108, 0.65)';
+    c.lineWidth = 3.2;
+    c.beginPath();
+    c.arc(98, 66, 15, 0, Math.PI * 2);
+    c.stroke();
+    // Forged chain links leading from hand pivot to claw
+    for (const [cx, cy] of [[92, 66], [98, 62], [104, 57]] as const) {
+      c.strokeStyle = INK;
+      c.lineWidth = 4.0;
+      c.beginPath();
+      c.ellipse(cx, cy, 4.6, 3.0, -0.5, 0, Math.PI * 2);
+      c.stroke();
+      c.strokeStyle = isTether ? '#c8f6ff' : '#d2dae8';
+      c.lineWidth = 1.7;
+      c.stroke();
+    }
+    // 3-prong recurved grappling claw pointing upper-right
+    const metal = c.createLinearGradient(96, 36, 122, 64);
+    metal.addColorStop(0, isTether ? '#e8ffff' : '#f2f6ff');
+    metal.addColorStop(0.5, isTether ? '#6ce0f5' : '#96a2ba');
+    metal.addColorStop(1, '#394052');
+    poly(c, [96, 56, 114, 34, 120, 48, 108, 53, 123, 56, 110, 68, 103, 59], metal, INK, 1.85);
+    jewel(c, 106, 53, 5.2, isTether ? '#56e8ff' : '#ffad52', '#fff8e4', isTether ? 'rgba(104,240,255,0.8)' : 'rgba(255,180,90,0.75)');
+    return;
+  }
 
   if (kind === 'ranged') {
     // Ornate runic staff with gold ferrules & luminous amethyst finial (hand pivot ~100, 72)
@@ -466,7 +496,7 @@ export function paintMeleeArmCanvas(
 /** Paint upgraded supersampled body artwork for core enemies in 128×128 logical space. */
 export function paintCoreEnemyBodyCanvas(
   c: Ctx,
-  kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery' | 'whirlwind' | 'burrower',
+  kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery' | 'whirlwind' | 'burrower' | 'hook',
   includeFocus = true,
 ): void {
   c.lineJoin = 'round';
@@ -989,6 +1019,66 @@ export function paintCoreEnemyBodyCanvas(
       paintMeleeArmCanvas(c, 'burrower', 'normal', 'left');
       paintMeleeArmCanvas(c, 'burrower', 'normal', 'right');
     }
+  } else if (kind === 'hook') {
+    // Floating wrought-iron Chain Warden construct: forged indigo-iron mantle, shackle pauldrons,
+    // glowing amber cage-lock chest core, hooded iron visor & floating chain-hook focus!
+    c.fillStyle = 'rgba(16, 18, 30, 0.45)';
+    c.beginPath();
+    c.ellipse(64, 111, 28, 7.5, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Tattered dark-iron chain mantle floating above ground
+    const bodyPts = [33, 98, 39, 44, 64, 26, 89, 44, 95, 98, 76, 108, 64, 101, 52, 108];
+    const bg = c.createLinearGradient(34, 30, 94, 106);
+    bg.addColorStop(0, '#727c96');
+    bg.addColorStop(0.45, '#43495e');
+    bg.addColorStop(0.82, '#272a3b');
+    bg.addColorStop(1, '#151724');
+    poly(c, bodyPts, bg, INK, 2.0);
+
+    clipPoly(c, bodyPts, () => {
+      // Vertical iron rib plates & metallic highlight
+      poly(c, [42, 46, 56, 40, 52, 98, 36, 94], 'rgba(196, 210, 240, 0.2)', INK, 0);
+      // Heavy iron chest harness straps
+      c.strokeStyle = '#1f2230';
+      c.lineWidth = 4.2;
+      c.beginPath(); c.moveTo(36, 58); c.lineTo(92, 84); c.moveTo(92, 58); c.lineTo(36, 84); c.stroke();
+      c.strokeStyle = '#9aa6bf';
+      c.lineWidth = 1.4;
+      c.stroke();
+    });
+
+    // Heavy iron shackle rings hanging from both shoulders
+    for (const side of [-1, 1] as const) {
+      const sx = 64 + side * 30;
+      poly(c, [sx - 9, 48, sx + 9, 48, sx + 11, 66, sx - 11, 66], '#5a627a', INK, 1.8);
+      rivet(c, sx, 56, 2.1);
+      c.strokeStyle = INK;
+      c.lineWidth = 4.4;
+      c.beginPath();
+      c.arc(sx, 71, 6.5, 0, Math.PI * 2);
+      c.stroke();
+      c.strokeStyle = '#c8d2e6';
+      c.lineWidth = 1.8;
+      c.stroke();
+    }
+
+    // Iron cage-helm & blazing amber warden visor
+    const helmPts = [40, 46, 46, 23, 64, 15, 82, 23, 88, 46, 78, 58, 50, 58];
+    const hg = c.createRadialGradient(56, 28, 3, 64, 38, 30);
+    hg.addColorStop(0, '#a4b0c9');
+    hg.addColorStop(0.5, '#545c73');
+    hg.addColorStop(1, '#222536');
+    poly(c, helmPts, hg, INK, 2.0);
+    poly(c, [46, 39, 82, 39, 78, 51, 50, 51], '#171522', '#aeb9cf', 1.45);
+    glowEye(c, 56, 45, 4.2, 3.2, '#ffb552', 'rgba(255, 162, 64, 0.85)', true);
+    glowEye(c, 72, 45, 4.2, 3.2, '#ffb552', 'rgba(255, 162, 64, 0.85)', true);
+
+    // Central iron keyhole lock core glowing warm amber
+    poly(c, [54, 67, 74, 67, 71, 86, 57, 86], '#3a3f54', INK, 1.65);
+    jewel(c, 64, 76, 6.4, '#ff9e42', '#fff2cc', 'rgba(255, 168, 72, 0.78)');
+
+    if (includeFocus) paintCoreEnemyFocusCanvas(c, 'hook', 'normal');
   } else {
     // Artillery: levitating astral chronomancer with layered sapphire vestments & twin hand foci.
     c.fillStyle = 'rgba(20, 16, 36, 0.45)';
@@ -1059,7 +1149,7 @@ export function paintCoreEnemyBodyCanvas(
 }
 
 /** Paint full core enemy artwork (body + any static focus) for previews and portraits. */
-export function paintCoreEnemyCanvas(c: Ctx, kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery' | 'whirlwind' | 'burrower'): void {
+export function paintCoreEnemyCanvas(c: Ctx, kind: 'chaser' | 'swift' | 'ranged' | 'brute' | 'artillery' | 'whirlwind' | 'burrower' | 'hook'): void {
   paintCoreEnemyBodyCanvas(c, kind, true);
 }
 
@@ -1267,6 +1357,24 @@ export function paintVariantDetails(ctx: Ctx, variant: EnemyVariant, includeFocu
       paintMeleeArmCanvas(ctx, 'burrower', 'spine', 'left');
       paintMeleeArmCanvas(ctx, 'burrower', 'spine', 'right');
     }
+  } else if (variant === 'tether') {
+    // Twin lightning-coil conductor pylons crowning the helm + electric cyan chest core
+    for (const side of [-1, 1] as const) {
+      const bx = 64 + side * 16;
+      const cg = ctx.createLinearGradient(bx, 22, bx + side * 12, 4);
+      cg.addColorStop(0, '#364d6e');
+      cg.addColorStop(0.55, '#6ce8ff');
+      cg.addColorStop(1, '#edffff');
+      poly(ctx, [bx - 4, 24, bx + side * 12, 5, bx + 5, 22], cg, INK, 1.6);
+    }
+    // Electric arc bridging the twin helm pylons
+    ctx.strokeStyle = '#9cf5ff';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(49, 10); ctx.lineTo(58, 15); ctx.lineTo(66, 9); ctx.lineTo(79, 10);
+    ctx.stroke();
+    jewel(ctx, 64, 76, 6.8, '#58e8ff', '#ebffff', 'rgba(104, 240, 255, 0.85)');
+    if (includeFocus) paintCoreEnemyFocusCanvas(ctx, 'hook', 'tether');
   }
 }
 

@@ -47,6 +47,7 @@ export function enemyFocusLayout(kind: EnemyKind, variant: EnemyVariant = 'norma
   if (kind === 'ranged') return { pivotX: 100, pivotY: 72, behind: false };
   if (kind === 'artillery') return { pivotX: 64, pivotY: 21, behind: false };
   if (kind === 'priest') return variant === 'ward' ? { pivotX: 64, pivotY: 38, behind: true } : { pivotX: 98, pivotY: 40, behind: false };
+  if (kind === 'hook') return { pivotX: 98, pivotY: 66, behind: false };
   return null;
 }
 
@@ -56,7 +57,7 @@ export const enemyArtScale = (kind: EnemyKind, radius: number): number => {
   return isBoss(kind) ? logical : logical / ENEMY_ART_RES;
 };
 
-export const CASTER_FOCUS_KINDS = new Set<EnemyKind>(['ranged', 'artillery', 'priest']);
+export const CASTER_FOCUS_KINDS = new Set<EnemyKind>(['ranged', 'artillery', 'priest', 'hook']);
 export const isFloatingCaster = (kind: EnemyKind): boolean => CASTER_FOCUS_KINDS.has(kind);
 
 export interface EnemyPoseInput {
@@ -543,6 +544,37 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
     focusScaleX = haloScale;
     focusScaleY = haloScale;
     shadowScaleX = 0.92 - hover * 0.06 - blessRise * 0.01;
+  } else if (kind === 'hook') {
+    // Floating wrought-iron chain warden: menacing hover -> rapid lasso-whirl windup -> sharp forward cast thrust!
+    const hover = Math.sin(idlePhase * 2.4);
+    bodyY -= 3.2 + hover * 2.6 + activeWalk * 1.2;
+    rotation += moveDx * activeWalk * 0.09 + Math.sin(idlePhase * 1.5) * 0.025;
+    sx *= 1 - hover * 0.02;
+    sy *= 1 + hover * 0.022;
+
+    if (attacking) {
+      const lean = strike * 11 - charge * 6;
+      bodyX += aimX * lean;
+      bodyY += aimY * lean * 0.5 - charge * 2.5;
+      sx *= 1 - charge * 0.05 + strike * 0.12;
+      sy *= 1 + charge * 0.06 - strike * 0.08;
+      rotation += (aimX < 0 ? -1 : 1) * (-charge * 0.16 + strike * 0.24);
+    }
+
+    // Grappling hook focus whirls rapidly in lasso circles during windup, then snaps forward on throw!
+    const whirlAngle = charge > 0 ? charge * Math.PI * 5 : 0;
+    focusX = charge > 0
+      ? Math.cos(whirlAngle) * 7 * dirSign
+      : dirSign * (strike * 14 + Math.cos(idlePhase * 2.1) * 1.6);
+    focusY = charge > 0
+      ? Math.sin(whirlAngle) * 7 - charge * 4
+      : Math.sin(idlePhase * 2.4 - 0.7) * 2.6 + strike * 2;
+    focusRotation = charge > 0
+      ? dirSign * whirlAngle
+      : dirSign * (Math.sin(idlePhase * 2.0) * 0.08 - strike * 0.85);
+    focusScaleX = 1 + charge * 0.1 + strike * 0.15;
+    focusScaleY = 1 + charge * 0.1 + strike * 0.15;
+    shadowScaleX = 0.94 - hover * 0.05;
   }
 
   if (flash > 0) {

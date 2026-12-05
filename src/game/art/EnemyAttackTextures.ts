@@ -730,4 +730,92 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
     ctx.lineWidth = 1.5;
     for (const x of [20.5, 24, 27.5]) { ctx.beginPath(); ctx.moveTo(x, 32.5); ctx.lineTo(x, 37.5); ctx.stroke(); }
   });
+
+  // Forged Iron 3-Prong Grappling Hook Claw (64×64, points along +X)
+  paint('enemy-hook-claw', 64, 64, ctx => {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    // Soft luminous aura around core
+    const g = ctx.createRadialGradient(34, 32, 3, 34, 32, 26);
+    g.addColorStop(0, 'rgba(255, 244, 214, 0.72)');
+    g.addColorStop(0.55, 'rgba(255, 224, 178, 0.24)');
+    g.addColorStop(1, 'rgba(255, 224, 178, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(34, 32, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Central spear barb + upper/lower recurved iron grappling prongs
+    const metal = ctx.createLinearGradient(12, 16, 56, 48);
+    metal.addColorStop(0, '#edf4ff');
+    metal.addColorStop(0.5, '#a2aec4');
+    metal.addColorStop(1, '#4c5468');
+    ctx.fillStyle = metal;
+    ctx.strokeStyle = '#1b1d2b';
+    ctx.lineWidth = 2.4;
+
+    // Upper & lower curved barbs
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(22, 32 + side * 6);
+      ctx.quadraticCurveTo(38, 32 + side * 24, 48, 32 + side * 14);
+      ctx.lineTo(35, 32 + side * 22);
+      ctx.quadraticCurveTo(25, 32 + side * 18, 16, 32 + side * 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Central spear tip
+    ctx.beginPath();
+    ctx.moveTo(10, 27);
+    ctx.lineTo(42, 26);
+    ctx.lineTo(58, 32);
+    ctx.lineTo(42, 38);
+    ctx.lineTo(10, 37);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Bright rune eye at collar
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(28, 32, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Forged Arcane Chain Link Strip (128×24, horizontally stretched between caster and hook)
+  paint('enemy-hook-chain', 128, 24, ctx => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // Soft glowing tension core along centerline
+    const glow = ctx.createLinearGradient(0, 2, 0, 22);
+    glow.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    glow.addColorStop(0.35, 'rgba(255, 240, 200, 0.38)');
+    glow.addColorStop(0.5, 'rgba(255, 255, 255, 0.78)');
+    glow.addColorStop(0.65, 'rgba(255, 240, 200, 0.38)');
+    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 2, 128, 20);
+
+    // Repeating forged iron chain links
+    for (let x = 8; x < 126; x += 18) {
+      ctx.strokeStyle = '#202233';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.ellipse(x, 12, 7.5, 4.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#dce4f4';
+      ctx.lineWidth = 1.9;
+      ctx.stroke();
+      // Connecting vertical link bar
+      ctx.strokeStyle = '#202233';
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.moveTo(x + 6, 12);
+      ctx.lineTo(x + 12, 12);
+      ctx.stroke();
+      ctx.strokeStyle = '#f8faff';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+  });
 }

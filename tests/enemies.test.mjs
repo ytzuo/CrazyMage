@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { enemyKind, enemySpec, ENEMY_TYPES, WHIRLWIND, BURROWER } from '../src/game/enemies/roster.ts';
+import { HOOK, hookEndpoint, hookPullTarget } from '../src/game/enemies/HookRules.ts';
+import { ARENA, PLAYER } from '../src/game/config.ts';
 import { rollVariant } from '../src/game/enemies/variants.ts';
 import { waveDifficulty } from '../src/game/enemies/difficulty.ts';
 
@@ -37,7 +39,9 @@ test('new threats enter progressively and all normal types remain in later waves
   assert.ok(kinds(5).has('whirlwind'));
   assert.ok(!kinds(5).has('burrower'));
   assert.ok(kinds(6).has('burrower'));
-  assert.equal(kinds(100).size,9);
+  assert.ok(!kinds(6).has('hook'));
+  assert.ok(kinds(7).has('hook'));
+  assert.equal(kinds(100).size,10);
 });
 test('fragile enemies trade health for range or speed; brutes retain size and power', () => {
   const {chaser,swift,ranged,brute}=ENEMY_TYPES;
@@ -70,4 +74,23 @@ test('burrower enemy enters at wave six with spine variant and bounded subterran
   assert.equal(BURROWER.spineShotCount, 4);
   assert.equal(rollVariant('burrower', () => 0.1, 6), 'spine');
   assert.equal(rollVariant('burrower', () => 0.99, 6), 'normal');
+});
+
+test('hook enemy enters at wave seven with tether variant, clipped rays, and safe bounded pull', () => {
+  assert.equal(HOOK.firstWave, 7);
+  assert.equal(rollVariant('hook', () => 0.1, 7), 'tether');
+  assert.equal(rollVariant('hook', () => 0.99, 7), 'normal');
+
+  const end = hookEndpoint(ARENA.width - ARENA.inset - 50, 900, 1, 0, HOOK.range);
+  assert.ok(end.x <= ARENA.width - ARENA.inset - HOOK.hookRadius + 1e-6, 'hook clips cleanly at arena wall');
+
+  const pull = hookPullTarget(1000, 900, 1300, 900);
+  assert.equal(pull.x, 1300 - HOOK.pullDistance);
+  assert.equal(pull.y, 900);
+
+  const closePull = hookPullTarget(1000, 900, 1090, 900);
+  assert.equal(closePull.x, 1000 + HOOK.pullStopGap, 'pull stops at safe gap and never overlaps caster center');
+
+  const wallPull = hookPullTarget(ARENA.inset, 900, ARENA.inset + 40, 900);
+  assert.ok(wallPull.x >= ARENA.inset + PLAYER.radius, 'pull destination stays strictly inside playable walls');
 });

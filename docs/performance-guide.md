@@ -401,3 +401,9 @@ Boss HUD 复用场景初始化已缓存的六张 Boss 纹理（守卫、织主�
 - **纹理缓存**：初始化一次性生成并缓存 `burrower` 与 `spine` 两套 256×256 本体/躯干/双腿/双钻臂贴图，复用既有 `enemy-range-melee`、`enemy-impact-detail` 与 `CombatEffects` 反馈贴图，不在逐帧路径生成纹理。
 - **对象上限与生命周期**：计入既有 72 敌人容量，不新增常驻显示对象；地下潜行沙土轨迹每 `110 ms` 复用 `CombatEffects` 96 粒子预算（寿命 ≤220 ms），晶刺变种破土四向弹丸复用 `EnemyShots` 32 发预算；潜行最长 `1800 ms` 自动锁点破土，冻结/死亡/清场/重开统一清理。
 - **验证与局限**：通过 Node 单元测试（含 `tests/enemies.test.mjs`、`tests/enemy-animation.test.mjs`、`tests/special-enemies.test.mjs` 等 94 项）、`tsc --noEmit` 与 `vite build`；未进行浏览器实机高压帧率采样。
+
+## 新增普通敌人：锁链钩爪与绊链傀儡（2026-12-05）
+
+- **纹理缓存**：初始化一次性缓存 `hook` / `tether` 256×256 躯干与锁链钩爪独立法器层，以及两张紧凑攻击贴图（`enemy-hook-claw` 64×64、`enemy-hook-chain` 128×24），重开复用，不在逐帧路径生成纹理。
+- **对象上限与生命周期**：`HookCombat` 强制全局硬上限 `maximumHooks = 12`（每条至多 2 张 `Image`：铁链 + 钩爪），普通飞钩往返约 `1.2 s`，绊链变种电弧绊索 `2200 ms` 后自动收回；冻结、死亡、清场与重开立即销毁并释放拉扯状态。
+- **验证与局限**：通过 Node 单元测试（95 项）、`tsc --noEmit` 与 `vite build`；未进行浏览器实机高压帧率采样。

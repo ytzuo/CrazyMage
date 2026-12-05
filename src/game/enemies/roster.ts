@@ -1,10 +1,11 @@
 import { ASTROLABE } from './AstrolabeRules.ts';
 import { GUARDIAN } from './GuardianRules.ts';
+import { HOOK } from './HookRules.ts';
 import { WEAVER } from './WeaverRules.ts';
 import type { GameMode } from '../modes';
 import { SPECIAL_ENEMIES } from './specialConfig.ts';
 import { waveDifficulty } from './difficulty.ts';
-export type EnemyKind = 'chaser' | 'ranged' | 'brute' | 'swift' | 'whirlwind' | 'burrower' | 'boss' | 'weaver' | 'astrolabe' | 'artillery' | 'bomber' | 'priest';
+export type EnemyKind = 'chaser' | 'ranged' | 'brute' | 'swift' | 'whirlwind' | 'burrower' | 'hook' | 'boss' | 'weaver' | 'astrolabe' | 'artillery' | 'bomber' | 'priest';
 export const isBoss = (kind: EnemyKind): boolean => kind === 'boss' || kind === 'weaver' || kind === 'astrolabe';
 const BOSS_ROTATION: readonly EnemyKind[] = ['boss', 'weaver', 'astrolabe'];
 /** Rotate through Guardian, Weaver, and Astrolabe every five waves across both Race and Endless. */
@@ -47,6 +48,7 @@ export const ENEMY_TYPES: Readonly<Record<EnemyKind, EnemySpec>> = {
   brute: {kind:'brute',speed:58,radius:36,health:120,damage:24,range:74,windup:850,cooldown:1800,knockback:100},
   whirlwind: {kind:'whirlwind',speed:96,radius:22,health:58,damage:11,range:92,windup:620,cooldown:2400,knockback:180},
   burrower: {kind:'burrower',speed:84,radius:19,health:44,damage:13,range:400,windup:750,cooldown:2200,knockback:210},
+  hook: {kind:'hook',speed:74,radius:19,health:46,damage:9,range:HOOK.range,windup:850,cooldown:3200,knockback:210},
 };
 export const WHIRLWIND = {
   firstWave: 5,
@@ -76,6 +78,7 @@ export const BURROWER = {
 /** Introduce one threat at a time while retaining a mixed, deterministic roster. */
 export function enemyKind(wave: number, index: number): EnemyKind {
   if(wave>=SPECIAL_ENEMIES.priest.firstWave&&index%13===10) return 'priest';
+  if(wave>=HOOK.firstWave&&index%12===3) return 'hook';
   if(wave>=SPECIAL_ENEMIES.bomber.firstWave&&index%11===7) return 'bomber';
   if(wave>=BURROWER.firstWave&&index%10===9) return 'burrower';
   if(wave>=WHIRLWIND.firstWave&&index%9===8) return 'whirlwind';

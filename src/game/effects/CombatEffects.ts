@@ -195,6 +195,14 @@ export class CombatEffects {
       this.shake(50,0.0014);
       return;
     }
+    if(kind==='hook') {
+      const tether=variant==='tether';
+      const color=tether?0x6cecff:0xffbe6b;
+      const mx=x+direction.x*22, my=y+direction.y*22;
+      this.add(mx,my,color,54,220,0,0,0.55,true);
+      for(let i=-1;i<=1;i++)this.add(mx,my,i===0?0xffffff:color,10,230,direction.x*150-direction.y*i*46,direction.y*150+direction.x*i*46,-0.55,false,tether?'feedback-zap':'feedback-spark');
+      return;
+    }
     // Chaser / Splitter: fierce crescent claw swipe + ember or spore sparks
     const color=variant==='splitter'?0x72f5d4:0xff6e6e;
     const sx=x+direction.x*24, sy=y+direction.y*24;

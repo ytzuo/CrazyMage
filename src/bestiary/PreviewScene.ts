@@ -205,6 +205,7 @@ export class PreviewScene extends Phaser.Scene {
       : entry.kind === 'ranged' ? 250
       : entry.kind === 'artillery' ? 340
       : entry.kind === 'burrower' ? 280
+      : entry.kind === 'hook' ? 290
       : form.variant === 'dasher' ? 210
       : spec.range * 0.95;
 
@@ -313,7 +314,7 @@ export class PreviewScene extends Phaser.Scene {
         const a = this.elapsed / 1400;
         this.player.view.setPosition(1180 + Math.cos(a) * 230, 930 + Math.sin(a) * 120);
       } else {
-        const walking = form.variant === 'triple' || (entry.kind === 'weaver' && this.selection.move === 'collapse');
+        const walking = form.variant === 'triple' || form.variant === 'tether' || (entry.kind === 'weaver' && this.selection.move === 'collapse');
         this.player.view.setPosition(this.target.x, this.target.y + (walking ? Math.sin(this.elapsed / 1100) * 100 : 0));
       }
     }
@@ -515,6 +516,8 @@ export class PreviewScene extends Phaser.Scene {
     } else if (e?.burrowState === 'diving') label = '钻地潜入 · 受击可打断';
     else if (e?.burrowState === 'under') label = '地下高速潜行 · 不可直接命中';
     else if (e?.burrowState === 'emerging') label = '锁定破土点 · 0.75 秒规则预警';
+    else if (e && this.system.hooks.isTethering(e.id)) label = '电弧绊索生效 · 横穿受伤';
+    else if (e && this.system.hooks.hasActive(e.id)) label = '铁链飞钩 · 命中平滑拉近';
     else if (e?.windup) label = this.selection.entry.kind === 'bomber' ? '自爆倒数' : '蓄力预警';
     else if (e?.spinTime) label = this.selection.form.variant === 'gale' ? '狂岚旋风 · 扩大范围追击' : '旋风斩 · 持续范围斩击';
     else if (e?.dashTime) label = '锁向突刺';
