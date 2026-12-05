@@ -221,7 +221,7 @@ export class PreviewScene extends Phaser.Scene {
     }
     if (entry.kind === 'astrolabe') {
       const fight = (this.access.bosses.astrolabes as unknown as { fights: Map<number, { last: AstrolabeMove | null }> }).fights.get(this.primary.id)!;
-      fight.last = move === 'ring' ? 'prism' : move === 'sweep' ? 'ring' : 'sweep';
+      fight.last = move === 'ring' ? 'cross' : move === 'sweep' ? 'ring' : move === 'prism' ? 'sweep' : 'prism';
     }
 
     if (demo !== 'movement' && (entry.kind === 'priest' || entry.kind === 'bomber')) {
@@ -503,7 +503,9 @@ export class PreviewScene extends Phaser.Scene {
       } else if (e.spec.kind === 'astrolabe') {
         const s = this.access.bosses.astrolabes.inspect(e.id);
         label = s?.phase === 'ring' ? (s.stage === 1 ? '内核爆发预警' : '外环预警 · 内圈安全') : s?.phase === 'sweep-warning' ? '星轨射线静态预警' : s?.phase === 'sweep' ? '旋转扫射中'
-          : s?.phase === 'prism-drop' ? '棱镜锚点落点预警' : s?.phase === 'prism-aim' ? `折射预警 · 剩余 ${s.anchors.length} 枚可击碎锚点` : s?.phase === 'vent' ? '散热停顿 · 安全输出'
+          : s?.phase === 'prism-drop' ? '棱镜锚点落点预警' : s?.phase === 'prism-aim' ? `折射预警 · 剩余 ${s.anchors.length} 枚可击碎锚点`
+          : s?.phase === 'cross' ? (s.stage === 2 ? '六芒星射线预警' : s.stage === 1 ? '斜交十字射线预警' : '正交十字射线预警')
+          : s?.phase === 'vent' ? '散热停顿 · 安全输出'
           : e.cooldown > 0 ? '休息 / 调整距离' : '准备施法';
       } else {
         const s = this.access.bosses.inspect(e.id);

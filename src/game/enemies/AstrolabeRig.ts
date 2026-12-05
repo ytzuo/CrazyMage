@@ -84,6 +84,13 @@ export class AstrolabeRig {
       needleDist = 68 + state.charge * 16;
       innerRot = -t * 1.45;
       coreScale = 1.04 + state.charge * 0.14;
+    } else if (state.move === 'cross') {
+      outerRot = state.sweepAngle;
+      splitGap += 6 + state.charge * 10;
+      innerRot = -t * 2.4;
+      needleDist = 60 + state.charge * 18;
+      needleRotOffset = 0;
+      coreScale = 1.06 + state.charge * 0.18;
     }
 
     const cy = -8 + bob;
@@ -122,7 +129,9 @@ export class AstrolabeRig {
       }
       const a = state.move === 'sweep'
         ? state.sweepAngle + (i * Math.PI * 2) / activeNeedles
-        : (i * Math.PI) / 2 + Math.PI / 4 + t * (state.enraged ? 0.52 : 0.34);
+        : state.move === 'cross'
+          ? state.sweepAngle + (i * Math.PI) / 2
+          : (i * Math.PI) / 2 + Math.PI / 4 + t * (state.enraged ? 0.52 : 0.34);
       needle
         .setVisible(true)
         .setAlpha(1)

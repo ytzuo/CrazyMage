@@ -7,6 +7,7 @@ import {
   astrolabeAnchorHealth,
   astrolabeAnchorPositions,
   astrolabeAnnulusHit,
+  astrolabeCrossStartAngle,
   astrolabeMove,
   astrolabeRay,
   astrolabeSweepStartAngle,
@@ -59,11 +60,12 @@ test('wave 20 spawns two distinct random Bosses covering all three pairings', ()
   assert.deepEqual([...pairs].sort(), ['astrolabe+boss', 'astrolabe+weaver', 'boss+weaver']);
 });
 
-test('astrolabe cycles moves deterministically: ring -> sweep -> prism -> ring', () => {
+test('astrolabe cycles moves deterministically: ring -> sweep -> prism -> cross -> ring', () => {
   assert.equal(astrolabeMove(null), 'ring');
   assert.equal(astrolabeMove('ring'), 'sweep');
   assert.equal(astrolabeMove('sweep'), 'prism');
-  assert.equal(astrolabeMove('prism'), 'ring');
+  assert.equal(astrolabeMove('prism'), 'cross');
+  assert.equal(astrolabeMove('cross'), 'ring');
 });
 
 test('Ring Tide annulus leaves inner core pocket and far exterior safe', () => {
@@ -126,5 +128,19 @@ test('astrolabeRay clips rays cleanly at arena boundaries', () => {
     assert.ok(end.x >= margin - 1e-6 && end.x <= ARENA.width - margin + 1e-6);
     assert.ok(end.y >= margin - 1e-6 && end.y <= ARENA.height - margin + 1e-6);
     assert.ok(end.length >= 0 && end.length <= ASTROLABE.sweepLength + 1e-6);
+  }
+});
+
+test('Celestial Cross starts offset so player stands centered in a safe wedge for 4-beam and 6-beam stages', () => {
+  for (const aim of [0, 0.55, -1.7, Math.PI]) {
+    for (const beams of [ASTROLABE.crossBeamsNormal, ASTROLABE.crossBeamsEnragedThird]) {
+      const start = astrolabeCrossStartAngle(aim, beams);
+      const expectedHalfWedge = Math.PI / beams;
+      for (let i = 0; i < beams; i++) {
+        const beamAngle = start + (i * Math.PI * 2) / beams;
+        const delta = Math.abs(Math.atan2(Math.sin(beamAngle - aim), Math.cos(beamAngle - aim)));
+        assert.ok(delta >= expectedHalfWedge - 1e-6, `cross beam ${i} too close to player angle`);
+      }
+    }
   }
 });

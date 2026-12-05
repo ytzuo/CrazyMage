@@ -11,6 +11,7 @@ import {
   astrolabeAnchorHealth,
   astrolabeAnchorPositions,
   astrolabeAnnulusHit,
+  astrolabeCrossStartAngle,
   astrolabeMove,
   astrolabeRay,
   astrolabeSweepStartAngle,
@@ -61,7 +62,7 @@ interface PrismAnchor {
 interface Fight {
   enemy: Enemy;
   rig: AstrolabeRig;
-  phase: 'idle' | 'ring' | 'sweep-warning' | 'sweep' | 'prism-drop' | 'prism-aim' | 'vent';
+  phase: 'idle' | 'ring' | 'sweep-warning' | 'sweep' | 'prism-drop' | 'prism-aim' | 'cross' | 'vent';
   move: AstrolabeMove | null;
   last: AstrolabeMove | null;
   stage: number;
@@ -426,6 +427,46 @@ export class AstrolabeCombat {
       return;
     }
 
+    if (f.phase === 'cross') {
+      f.timer = Math.max(0, f.timer - delta);
+      enemy.windup = f.timer;
+      const progress = 1 - f.timer / f.total;
+      const alpha = 0.42 + 0.5 * progress;
+      for (const b of f.beams) b.view.setAlpha(alpha);
+      if (f.timer === 0) {
+        const count = f.beams.length;
+        const margin = ARENA.inset + ASTROLABE.crossRadius;
+        let hitPlayer = false;
+        for (let i = 0; i < count; i++) {
+          const b = f.beams[i];
+          const angle = f.sweepAngle + (i * Math.PI * 2) / count;
+          const end = astrolabeRay(f.originX, f.originY, angle, ASTROLABE.crossLength, margin);
+          if (!hitPlayer && segmentCircleHit(f.originX, f.originY, end.x, end.y, player.view.x, player.view.y, ASTROLABE.crossRadius + PLAYER.radius) !== null) {
+            hitPlayer = true;
+            player.hurt(enemy.spec.damage, f.originX, f.originY);
+          }
+          b.view.setTexture('astro-beam-active').setBlendMode(Phaser.BlendModes.ADD).setAlpha(1);
+          f.fades.push({ life: ASTROLABE.feedback, total: ASTROLABE.feedback, view: b.view, baseScaleY: b.view.scaleY });
+        }
+        f.beams.length = 0;
+        this.effects?.bossBeamIgnite(f.originX, f.originY, f.sweepAngle, f.enraged);
+        enemy.attackTime = 230;
+        if (f.stage === 0) {
+          f.stage = 1;
+          f.sweepAngle += Math.PI / 4;
+          this.spawnCrossStage(f, ASTROLABE.crossBeamsNormal, f.sweepAngle, ASTROLABE.crossSecondWarning);
+        } else if (f.stage === 1 && f.enraged) {
+          f.stage = 2;
+          f.sweepAngle += Math.PI / 8;
+          this.spawnCrossStage(f, ASTROLABE.crossBeamsEnragedThird, f.sweepAngle, ASTROLABE.crossThirdWarning);
+        } else {
+          this.enterVent(f);
+        }
+      }
+      f.rig.advance(delta);
+      return;
+    }
+
     // Idle: rest countdown + gentle mid-range positioning
     this.recycleResolvedZones(f, delta);
     this.releaseIfClear(f);
@@ -551,7 +592,7 @@ export class AstrolabeCombat {
         .setFlipY(f.sweepDir < 0)
         .setDepth(8)
         .setAlpha(0.55);
-    } else {
+    } else if (move === 'prism') {
       f.phase = 'prism-drop';
       f.timer = f.total = ASTROLABE.anchorDropWarning;
       e.windup = f.timer;
@@ -560,6 +601,32 @@ export class AstrolabeCombat {
       for (const p of points) {
         this.addRingZone(f, 'circle', p.x, p.y, 0, ASTROLABE.anchorDropRadius, ASTROLABE.anchorDropWarning);
       }
+    } else {
+      f.phase = 'cross';
+      f.sweepAngle = astrolabeCrossStartAngle(f.angle, ASTROLABE.crossBeamsNormal);
+      this.spawnCrossStage(f, ASTROLABE.crossBeamsNormal, f.sweepAngle, ASTROLABE.crossWarning);
+    }
+  }
+
+  private spawnCrossStage(f: Fight, count: number, baseAngle: number, warningMs: number): void {
+    for (const b of f.beams) b.view.destroy();
+    f.beams.length = 0;
+    const e = f.enemy;
+    f.originX = e.view.x;
+    f.originY = e.view.y;
+    f.timer = f.total = warningMs;
+    e.windup = warningMs;
+    const margin = ARENA.inset + ASTROLABE.crossRadius;
+    for (let i = 0; i < count; i++) {
+      const angle = baseAngle + (i * Math.PI * 2) / count;
+      const end = astrolabeRay(f.originX, f.originY, angle, ASTROLABE.crossLength, margin);
+      const view = this.scene.add.image(f.originX, f.originY, 'astro-beam-warning')
+        .setOrigin(0, 0.5)
+        .setRotation(angle)
+        .setDisplaySize(end.length, ASTROLABE.crossRadius * 2)
+        .setDepth(7)
+        .setAlpha(0.42);
+      f.beams.push({ hitWait: 0, view });
     }
   }
 
@@ -645,7 +712,7 @@ export class AstrolabeCombat {
     if (f.phase === 'ring') {
       const active = f.zones.find(z => !z.resolved);
       p.charge = active ? Math.max(0, Math.min(1, 1 - active.wait / active.total)) : 0;
-    } else if (f.phase === 'sweep-warning' || f.phase === 'prism-drop' || f.phase === 'prism-aim') {
+    } else if (f.phase === 'sweep-warning' || f.phase === 'prism-drop' || f.phase === 'prism-aim' || f.phase === 'cross') {
       p.charge = Math.max(0, Math.min(1, 1 - f.timer / f.total));
     } else {
       p.charge = 0;

@@ -1,6 +1,6 @@
 import { ARENA, PLAYER } from '../config.ts';
 
-export type AstrolabeMove = 'ring' | 'sweep' | 'prism';
+export type AstrolabeMove = 'ring' | 'sweep' | 'prism' | 'cross';
 
 export const ASTROLABE = {
   initialRest: 1800,
@@ -39,13 +39,21 @@ export const ASTROLABE = {
   prismBeamRadius: 16,
   anchorsNormal: 3,
   anchorsEnraged: 4,
+  // Move 4: Celestial Cross (cardinal + -> diagonal × -> enraged hex-star ✳ volleys)
+  crossWarning: 1150,
+  crossSecondWarning: 1050,
+  crossThirdWarning: 1050,
+  crossLength: 560,
+  crossRadius: 18,
+  crossBeamsNormal: 4,
+  crossBeamsEnragedThird: 6,
   // Global bounded budgets
   maximumFights: 6,
   maximumAnchors: 24,
 } as const;
 
 export const astrolabeMove = (last: AstrolabeMove | null): AstrolabeMove =>
-  last === 'ring' ? 'sweep' : last === 'sweep' ? 'prism' : 'ring';
+  last === 'ring' ? 'sweep' : last === 'sweep' ? 'prism' : last === 'prism' ? 'cross' : 'ring';
 
 /** Clip a ray cleanly at the playable arena walls without altering its direction. */
 export function astrolabeRay(x: number, y: number, angle: number, length: number, margin: number) {
@@ -76,6 +84,11 @@ export function astrolabeAnnulusHit(
 /** Place the player centered inside a safe wedge at sweep cast start (45° normal, 60° enraged). */
 export function astrolabeSweepStartAngle(aimAngle: number, enraged: boolean): number {
   return aimAngle + (enraged ? Math.PI / 3 : Math.PI / 4);
+}
+
+/** Place the player centered inside a safe wedge at Celestial Cross cast start (π / beamCount offset). */
+export function astrolabeCrossStartAngle(aimAngle: number, beamCount: number): number {
+  return aimAngle + Math.PI / beamCount;
 }
 
 /** Arrange breakable prism anchors evenly around the target position, clamped cleanly inside arena bounds. */

@@ -388,8 +388,10 @@ Boss HUD 复用场景初始化已缓存的六张 Boss 纹理（守卫、织主�
 - **选卡与小地图**：`BuildStore.reroll()` 仅在点击刷新时同步抽卡，刷新后跳过清波过渡直接翻牌；小地图复用既有按 ID 管理的 SVG 标记（精英为单条菱形 `<path>`），零额外循环或定时器。
 - **验证与局限**：通过 TypeScript 类型检查、`tests/elite-enemies.test.mjs` 及全部 77 项 Node 单测与生产构建；真实浏览器高压帧率与 6–8 分钟整局实测仍待后续补测。
 
-## Boss 新增招式：裂隙织主「虚空坍缩」（2026-12-05）
+## Boss 新增招式：裂隙织主「虚空坍缩」与星轨仪枢「星象十字」（2026-12-05）
 
-- **纹理复用**：完全复用既有缓存纹理 `enemy-range-ranged`（规则柔和圆盘预警）与 `enemy-artillery-impact`（不规则爆发），不新增纹理键，不在逐帧路径生成纹理。
-- **对象上限与生命周期**：每只裂隙织主 `wellsPerBoss = 4`（全局最多 6 套并发招式，总计 ≤24 枚坍缩裂隙 `Image`），每枚寿命 `1050 ms` 预警 + `300 ms` 爆发淡出；半血追加的最终切线复用既有 `linesPerBoss = 2` 预算；冻结、取消、击杀与重开在 `WeaverCombat.clear` 统一销毁。
-- **验证与局限**：通过 Node 单元测试（`tests/weaver-animation.test.mjs` 等 91 项）、`tsc --noEmit` 与 `vite build`；未进行浏览器实机高压帧率采样。
+- **纹理复用**：裂隙织主「虚空坍缩」复用既有缓存纹理 `enemy-range-ranged`（规则柔和圆盘预警）与 `enemy-artillery-impact`（不规则爆发）；星轨仪枢「星象十字」复用既有缓存纹理 `astro-beam-warning`（规则射线预警）与 `astro-beam-active`（不规则爆发光束），均不新增纹理键，不在逐帧路径生成纹理。
+- **对象上限与生命周期**：
+  - 裂隙织主：每只 `wellsPerBoss = 4`（全局最多 6 套并发，总计 ≤24 枚坍缩裂隙 `Image`），每枚寿命 `1050 ms` 预警 + `300 ms` 爆发淡出；半血追加的最终切线复用既有 `linesPerBoss = 2` 预算；冻结、取消、击杀与重开在 `WeaverCombat.clear` 统一销毁。
+  - 星轨仪枢：「星象十字」复用既有 `f.beams` 与 `f.fades` 数组，单阶段最多 6 束射线（半血第三段六芒星），预警 `1050–1150 ms` 后转为 `300 ms` 淡出，全局仍受 `maximumFights = 6` 约束；冻结、取消、击杀与重开在 `AstrolabeCombat.clearVisuals` 统一销毁。
+- **验证与局限**：通过 Node 单元测试（`tests/weaver-animation.test.mjs`、`tests/astrolabe.test.mjs` 等 92 项）、`tsc --noEmit` 与 `vite build`；未进行浏览器实机高压帧率采样。
