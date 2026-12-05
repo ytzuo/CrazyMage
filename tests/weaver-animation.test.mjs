@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { computeWeaverPose } from '../src/game/enemies/weaverAnimation.ts';
+
+function pose(overrides = {}) {
+  return computeWeaverPose(
+    {
+      phase: 'idle',
+      charge: 0,
+      actionProgress: 0,
+      linesActive: false,
+      orbStage: 'out',
+      enraged: false,
+      ...overrides,
+    },
+    600,
+    0,
+    1.05,
+  );
+}
+
+test('Rift Weaver reveals 4 arms normally and 6 arms below half health with distinct per-row poses', () => {
+  const normal = pose({ enraged: false });
+  const enraged = pose({ enraged: true });
+  assert.equal(normal.arms.filter(a => a.visible).length, 4);
+  assert.equal(enraged.arms.filter(a => a.visible).length, 6);
+  // Top, middle, and lower arm rows hold distinct elevations
+  assert.ok(enraged.arms[0].rotation !== enraged.arms[2].rotation);
+  assert.ok(enraged.arms[2].rotation !== enraged.arms[4].rotation);
+});
+
+test('Rift Weaver teleport, cut lines, and boomerang orbs produce distinct multi-arm choreography', () => {
+  const tp = pose({ phase: 'teleport', charge: 0.9, enraged: true });
+  const lineWarn = pose({ phase: 'lines', charge: 0.9, linesActive: false, enraged: true });
+  const lineCut = pose({ phase: 'lines', actionProgress: 0.35, linesActive: true, enraged: true });
+  const orbWarn = pose({ phase: 'orb-warning', charge: 0.9, enraged: true });
+  const orbOut = pose({ phase: 'orbs', orbStage: 'out', actionProgress: 0.5, enraged: true });
+  const orbReturn = pose({ phase: 'orbs', orbStage: 'return', actionProgress: 0.85, enraged: true });
+
+  // Teleport compresses torso horizontally, lifts top arms high, crosses mid arms inward, splays lower arms down
+  assert.ok(tp.torsoScaleX < 0.75 && tp.torsoScaleY > 1.1, 'teleport folds torso into a narrow rift slit');
+  assert.ok(Math.abs(tp.arms[2].x) < Math.abs(orbOut.arms[2].x), 'mid arms pull tightly inward during teleport');
+  assert.ok(tp.arms[0].rotation > 0.9 && tp.arms[4].rotation < -0.7, 'top arms raise while lower arms anchor downward');
+
+  // Cut lines uses asymmetric diagonal cross-tension on warning, then snaps to opposite diagonal on active slice
+  assert.ok(lineWarn.arms[0].rotation > 0.9 && lineWarn.arms[1].rotation > 0.2, 'top-left rises while top-right anchors low on warning');
+  assert.ok(lineCut.arms[0].rotation < -0.3 && lineCut.arms[1].rotation < -0.7, 'active slice snaps diagonals across opposite directions');
+  assert.notEqual(Math.sign(lineWarn.torsoRotation), Math.sign(lineCut.torsoRotation), 'torso tilts opposite between draw and shear');
+
+  // Orbs cup inward during conjure, thrust wide on launch, and visibly reel back inward on return
+  assert.ok(orbWarn.arms[2].scaleX < orbOut.arms[2].scaleX, 'mid arms foreshorten inward on orb conjure then thrust wide on release');
+  assert.ok(orbReturn.arms[2].scaleX < orbOut.arms[2].scaleX, 'mid arms reel inward during orb return');
+  assert.ok(orbOut.arms[0].rotation !== -orbOut.arms[1].rotation, 'top left and right arms wave with staggered timing on release');
+});

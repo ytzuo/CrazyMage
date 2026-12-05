@@ -1,5 +1,9 @@
 import type Phaser from 'phaser';
 import type { Enemy } from './EnemySystem';
+import { computeWeaverPose, type WeaverPose } from './weaverAnimation';
+
+export type { WeaverPose } from './weaverAnimation';
+
 /** Six arms, three floating shards and a core; hidden arms are reused at half health. */
 export class WeaverRig {
   readonly parts:Phaser.GameObjects.Image[]=[];
@@ -12,19 +16,24 @@ export class WeaverRig {
   advance(delta:number,dx:number):void {
     this.time=(this.time+delta)%12000;this.drift+=(Math.max(-8,Math.min(8,-dx*.7))-this.drift)*(1-Math.exp(-delta/220));
   }
-  pose(charge:number):void {
-    const e=this.enemy,scale=e.spec.radius/40,enraged=e.health.current<e.health.maximum/2,bob=Math.sin(this.time/430)*3;
-    const key=enraged?'weaver-torso-enraged':'weaver-torso';if(e.body.texture.key!==key)e.body.setTexture(key);
-    e.body.setVisible(true).setAlpha(1).setPosition(0,-15+bob).setScale(scale).setRotation(Math.sin(this.time/700)*.025);
+  pose(input:WeaverPose|number):void {
+    const e=this.enemy,scale=e.spec.radius/40,enraged=e.health.current<e.health.maximum/2;
+    const poseInput:WeaverPose=typeof input==='number'
+      ? {phase:input>0?'lines':'idle',charge:input,actionProgress:0,linesActive:false,orbStage:'out',enraged}
+      : input;
+    const out=computeWeaverPose(poseInput,this.time,this.drift,scale);
+    const key=poseInput.enraged?'weaver-torso-enraged':'weaver-torso';if(e.body.texture.key!==key)e.body.setTexture(key);
+    e.body.setVisible(true).setAlpha(out.torsoAlpha).setPosition(out.torsoX,out.torsoY).setScale(out.torsoScaleX,out.torsoScaleY).setRotation(out.torsoRotation);
     for(let i=0;i<6;i++) {
-      const side=i%2===0?-1:1,row=Math.floor(i/2),a=this.parts[i];
-      a.setVisible(row<2||enraged).setAlpha(1).setOrigin(side<0?.85:.15,.5).setScale(scale).setFlipX(side<0)
-        .setPosition(side*20*scale,(-42+row*18)*scale+bob)
-        .setRotation(side*((row-1)*.38-charge*.48+Math.sin(this.time/500+row)*.045));
+      const side=i%2===0?-1:1,arm=out.arms[i],a=this.parts[i];
+      a.setVisible(arm.visible).setAlpha(out.torsoAlpha).setOrigin(side<0?.85:.15,.5).setScale(arm.scaleX,arm.scaleY).setFlipX(side<0)
+        .setPosition(arm.x,arm.y).setRotation(arm.rotation);
     }
-    for(let i=0;i<3;i++)this.parts[6+i].setVisible(true).setAlpha(1).setScale(scale*.8).setPosition((i-1)*25*scale+this.drift,(37+(i%2)*11)*scale+Math.sin(this.time/480-i*.7)*5)
-      .setRotation((i-1)*.3+Math.sin(this.time/610-i)*.08);
-    this.parts[9].setVisible(true).setPosition(0,-6+bob).setScale(scale*(.8+charge*.15)).setAlpha(.8+Math.sin(this.time/190)*.15);
+    for(let i=0;i<3;i++) {
+      const sh=out.shards[i];
+      this.parts[6+i].setVisible(true).setAlpha(out.torsoAlpha).setScale(sh.scale).setPosition(sh.x,sh.y).setRotation(sh.rotation);
+    }
+    this.parts[9].setVisible(true).setPosition(out.torsoX,out.coreY).setScale(out.coreScale).setAlpha(out.coreAlpha);
     this.syncTint();
   }
   /** Horizontal void rift unfold, dramatic four-arm bloom, then settle into idle stance. */

@@ -4,7 +4,7 @@ import { segmentCircleHit } from '../combat/collision';
 import type { CombatEffects } from '../effects/CombatEffects';
 import type { Player } from '../entities/Player';
 import type { Enemy } from './EnemySystem';
-import { WeaverRig } from './WeaverRig';
+import { WeaverRig, type WeaverPose } from './WeaverRig';
 import { WEAVER, weaverDestination, weaverMove, weaverRay, type WeaverMove } from './WeaverRules';
 interface Line {
   x:number;y:number;endX:number;endY:number;wait:number;life:number;hitWait:number;active:boolean;
@@ -18,7 +18,7 @@ interface Fight {
   enemy:Enemy;rig:WeaverRig;phase:'idle'|'teleport'|'landing'|'lines'|'orb-warning'|'orbs';
   last:WeaverMove|null;timer:number;total:number;enraged:boolean;reserved:boolean;
   destination:{x:number;y:number};marker:Phaser.GameObjects.Image|null;ghost:Phaser.GameObjects.Image|null;
-  lines:Line[];orbs:Orb[];angle:number;
+  lines:Line[];orbs:Orb[];angle:number;pose:WeaverPose;
 }
 /** At most six simultaneous casts: 12 lines, 18 orbs, six markers and six ghosts.
  * Each line lives 1s warning + 1.4s active; each orb lives 1s warning + 4.55s travel.
@@ -36,7 +36,8 @@ export class WeaverCombat {
   attach(enemy:Enemy):void {
     if(this.fights.has(enemy.id))return;
     this.fights.set(enemy.id,{enemy,rig:new WeaverRig(this.scene,enemy),phase:'idle',last:null,timer:0,total:1,enraged:false,reserved:false,
-      destination:{x:0,y:0},marker:null,ghost:null,lines:[],orbs:[],angle:0});
+      destination:{x:0,y:0},marker:null,ghost:null,lines:[],orbs:[],angle:0,
+      pose:{phase:'idle',charge:0,actionProgress:0,linesActive:false,orbStage:'out',enraged:false}});
     enemy.cooldown=WEAVER.initialRest;this.pose(enemy);
   }
   inspect(id:number) {
@@ -190,9 +191,31 @@ export class WeaverCombat {
   }
   pose(enemy:Enemy):void {
     const f=this.fights.get(enemy.id);if(!f)return;
-    let charge=0;if(f.phase==='teleport'||f.phase==='orb-warning')charge=1-f.timer/f.total;
-    else if(f.phase==='lines')charge=1-enemy.windup/WEAVER.lineWarning;
-    f.rig.pose(Math.max(0,Math.min(1,charge)));
+    const p=f.pose;
+    p.phase=f.phase;
+    p.enraged=enemy.health.current<enemy.health.maximum/2;
+    p.linesActive=f.lines.some(l=>l.active);
+    p.charge=0;
+    p.actionProgress=0;
+    p.orbStage=f.orbs[0]?.stage??'out';
+    if(f.phase==='teleport'||f.phase==='orb-warning') {
+      p.charge=Math.max(0,Math.min(1,1-f.timer/f.total));
+    } else if(f.phase==='landing') {
+      const landingTotal=f.enraged?WEAVER.enragedLanding:WEAVER.landing;
+      p.actionProgress=Math.max(0,Math.min(1,1-f.timer/landingTotal));
+    } else if(f.phase==='lines') {
+      if(!p.linesActive) {
+        p.charge=Math.max(0,Math.min(1,1-enemy.windup/WEAVER.lineWarning));
+      } else {
+        const activeLine=f.lines.find(l=>l.active);
+        p.actionProgress=activeLine?Math.max(0,Math.min(1,1-activeLine.life/WEAVER.lineLife)):1;
+      }
+    } else if(f.phase==='orbs') {
+      const lead=f.orbs[0];
+      const dur=p.orbStage==='pause'?WEAVER.orbPause:WEAVER.orbTravel;
+      p.actionProgress=lead?Math.max(0,Math.min(1,lead.time/dur)):1;
+    }
+    f.rig.pose(p);
   }
   poseEntrance(enemy:Enemy,progress:number):void {this.fights.get(enemy.id)?.rig.entrance(progress);}
   syncTint(enemy:Enemy):void {this.fights.get(enemy.id)?.rig.syncTint();}
