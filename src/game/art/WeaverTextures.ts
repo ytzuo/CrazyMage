@@ -297,76 +297,80 @@ export function prepareWeaverTextures(scene: Phaser.Scene): void {
     c.restore();
   });
 
-  for (const active of [false, true]) {
-    make(active ? 'weaver-line-active' : 'weaver-line-warning', 256, 64, (c) => {
-      c.lineCap = 'round';
-      c.lineJoin = 'round';
-      const seed = active ? 95.6 : 92.3;
-      fillOrganicRibbon(
-        c,
-        256,
-        64,
-        active ? 22 : 18,
-        active ? 9 : 7,
-        seed,
-        active
-          ? [
-              [0, 'rgba(166, 92, 255, 0)'],
-              [0.24, 'rgba(186, 102, 255, 0.52)'],
-              [0.42, 'rgba(240, 178, 255, 0.88)'],
-              [0.5, 'rgba(255, 250, 255, 1)'],
-              [0.58, 'rgba(240, 178, 255, 0.88)'],
-              [0.76, 'rgba(186, 102, 255, 0.52)'],
-              [1, 'rgba(166, 92, 255, 0)'],
-            ]
-          : [
-              [0, 'rgba(186, 133, 255, 0)'],
-              [0.28, 'rgba(186, 133, 255, 0.24)'],
-              [0.5, 'rgba(236, 194, 255, 0.52)'],
-              [0.72, 'rgba(186, 133, 255, 0.24)'],
-              [1, 'rgba(186, 133, 255, 0)'],
-            ],
-        3,
-        0.08,
-        0.92,
-      );
+  // Subtle regular warning corridor + organic irregular active dimensional tear (256×64)
+  make('weaver-line-warning', 256, 64, (c) => {
+    const bg = c.createLinearGradient(0, 0, 0, 64);
+    bg.addColorStop(0, 'rgba(186, 133, 255, 0)');
+    bg.addColorStop(0.2, 'rgba(186, 133, 255, 0.18)');
+    bg.addColorStop(0.5, 'rgba(232, 188, 255, 0.34)');
+    bg.addColorStop(0.8, 'rgba(186, 133, 255, 0.18)');
+    bg.addColorStop(1, 'rgba(186, 133, 255, 0)');
+    c.fillStyle = bg;
+    c.fillRect(0, 0, 256, 64);
 
-      if (active) {
-        // Searing slightly undulating core + crackling irregular void lightning
-        c.strokeStyle = 'rgba(255, 255, 255, 0.94)';
-        c.lineWidth = 4.2;
-        c.beginPath();
-        for (let x = 14; x <= 242; x += 14) {
-          const y = 32 + (hash(seed + x * 0.21) - 0.5) * 6;
-          if (x === 14) c.moveTo(x, y); else c.lineTo(x, y);
-        }
-        c.stroke();
+    c.strokeStyle = 'rgba(244, 218, 255, 0.32)';
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(10, 32);
+    c.lineTo(246, 32);
+    c.stroke();
 
-        c.strokeStyle = 'rgba(255, 178, 252, 0.78)';
-        c.lineWidth = 2.2;
-        c.beginPath();
-        for (let x = 16; x <= 240; x += 16) {
-          const y = 32 + (hash(seed + 4.3 + x * 0.37) - 0.5) * 32;
-          if (x === 16) c.moveTo(x, y); else c.lineTo(x, y);
-        }
-        c.stroke();
-      } else {
-        // Scattered soft glowing void motes drifting along the cut seam
-        for (let i = 0; i < 7; i++) {
-          const x = 28 + i * 32 + (hash(seed + i * 6.1) - 0.5) * 16;
-          const y = 32 + (hash(seed + i * 9.7) - 0.5) * 10;
-          const r = 6 + hash(seed + i * 3.3) * 6;
-          const dg = c.createRadialGradient(x, y, 1, x, y, r);
-          dg.addColorStop(0, 'rgba(255, 245, 255, 0.85)');
-          dg.addColorStop(1, 'rgba(218, 166, 255, 0)');
-          c.fillStyle = dg;
-          c.beginPath();
-          c.arc(x, y, r, 0, Math.PI * 2);
-          c.fill();
-        }
-      }
-    });
-  }
+    c.save();
+    c.globalCompositeOperation = 'destination-in';
+    const mask = c.createLinearGradient(0, 0, 256, 0);
+    mask.addColorStop(0, 'rgba(255,255,255,0)');
+    mask.addColorStop(0.06, 'rgba(255,255,255,1)');
+    mask.addColorStop(0.94, 'rgba(255,255,255,1)');
+    mask.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = mask;
+    c.fillRect(0, 0, 256, 64);
+    c.restore();
+  });
+
+  make('weaver-line-active', 256, 64, (c) => {
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    const seed = 95.6;
+    fillOrganicRibbon(
+      c,
+      256,
+      64,
+      22,
+      9,
+      seed,
+      [
+        [0, 'rgba(166, 92, 255, 0)'],
+        [0.24, 'rgba(186, 102, 255, 0.52)'],
+        [0.42, 'rgba(240, 178, 255, 0.88)'],
+        [0.5, 'rgba(255, 250, 255, 1)'],
+        [0.58, 'rgba(240, 178, 255, 0.88)'],
+        [0.76, 'rgba(186, 102, 255, 0.52)'],
+        [1, 'rgba(166, 92, 255, 0)'],
+      ],
+      3,
+      0.08,
+      0.92,
+    );
+
+    // Searing slightly undulating core + crackling irregular void lightning
+    c.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+    c.lineWidth = 4.2;
+    c.beginPath();
+    for (let x = 14; x <= 242; x += 14) {
+      const y = 32 + (hash(seed + x * 0.21) - 0.5) * 6;
+      if (x === 14) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.stroke();
+
+    c.strokeStyle = 'rgba(255, 178, 252, 0.78)';
+    c.lineWidth = 2.2;
+    c.beginPath();
+    for (let x = 16; x <= 240; x += 16) {
+      const y = 32 + (hash(seed + 4.3 + x * 0.37) - 0.5) * 32;
+      if (x === 16) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.stroke();
+  });
 
   make('weaver-orb', 96, 96, (c) => {
     c.lineCap = 'round';

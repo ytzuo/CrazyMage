@@ -323,182 +323,183 @@ export function prepareGuardianTextures(scene: Phaser.Scene): void {
     });
   }
 
-  // Organic irregular Sweep & Lane telegraphs/impacts (wavy flame-licked rims, zero uniform borders)
-  for (const impact of [false, true]) {
-    make(impact ? 'guardian-sweep-impact' : 'guardian-sweep-warning', 256, 256, (c) => {
-      c.lineCap = 'round';
-      c.lineJoin = 'round';
-      const start = -Math.PI / 3, end = Math.PI / 3;
-      const seed = impact ? 63.1 : 58.4;
+  // Subtle regular geometric warnings + organic irregular flame-torn impacts (256×256 and 256×64)
+  make('guardian-sweep-warning', 256, 256, (c) => {
+    const start = -Math.PI / 3, end = Math.PI / 3;
+    const g = c.createRadialGradient(128, 128, 10, 128, 128, 127);
+    g.addColorStop(0, 'rgba(255, 128, 72, 0.04)');
+    g.addColorStop(0.68, 'rgba(255, 146, 82, 0.18)');
+    g.addColorStop(0.9, 'rgba(255, 184, 112, 0.3)');
+    g.addColorStop(0.97, 'rgba(255, 170, 96, 0.14)');
+    g.addColorStop(1, 'rgba(255, 158, 88, 0)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(128, 128);
+    c.arc(128, 128, 127, start, end);
+    c.closePath();
+    c.fill();
 
-      fillOrganicSector(
-        c,
-        128,
-        128,
-        112,
-        start,
-        end,
-        impact ? 14 : 11,
-        seed,
-        impact
-          ? [
-              [0, 'rgba(255, 118, 48, 0)'],
-              [0.28, 'rgba(255, 134, 58, 0.56)'],
-              [0.72, 'rgba(255, 206, 118, 0.92)'],
-              [0.9, 'rgba(255, 246, 206, 0.65)'],
-              [1, 'rgba(255, 168, 86, 0)'],
-            ]
-          : [
-              [0, 'rgba(255, 120, 66, 0)'],
-              [0.36, 'rgba(255, 138, 76, 0.34)'],
-              [0.76, 'rgba(255, 184, 108, 0.58)'],
-              [1, 'rgba(255, 168, 96, 0)'],
-            ],
-        3,
-      );
-      paintOrganicPuffs(
-        c,
-        128,
-        128,
-        14,
-        66,
-        114,
-        9,
-        19,
-        impact ? 'rgba(255, 206, 118, 0.45)' : 'rgba(255, 164, 92, 0.28)',
-        'rgba(255, 120, 48, 0)',
-        seed + 4,
-        start + 0.08,
-        end - 0.08,
-      );
+    // Soft diffused inner arc hint (no crisp outline)
+    c.strokeStyle = 'rgba(255, 214, 158, 0.18)';
+    c.lineWidth = 8;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(128, 128, 108, start + 0.06, end - 0.06);
+    c.stroke();
+  });
 
-      if (impact) {
-        // Uneven organic shockwave flame ribbons sweeping through the sector
-        for (const [r, lw, col, pSeed] of [
-          [100, 18, 'rgba(255, 138, 56, 0.34)', 2.1],
-          [102, 8, 'rgba(255, 224, 146, 0.72)', 5.4],
-          [80, 10, 'rgba(255, 178, 92, 0.38)', 8.7],
-        ] as const) {
-          c.strokeStyle = col;
-          c.lineWidth = lw;
-          c.beginPath();
-          for (let i = 0; i <= 20; i++) {
-            const f = i / 20;
-            const a = start + 0.14 + (end - start - 0.28) * f;
-            const rr = r + periodicNoise(a * 3.2, seed + pSeed) * 8 * Math.sin(f * Math.PI);
-            const x = 128 + Math.cos(a) * rr, y = 128 + Math.sin(a) * rr;
-            if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
-          }
-          c.stroke();
-        }
+  make('guardian-sweep-impact', 256, 256, (c) => {
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    const start = -Math.PI / 3, end = Math.PI / 3;
+    const seed = 63.1;
 
-        // Irregular magma fracture tongues of staggered lengths
-        for (let i = 0; i < 7; i++) {
-          const a = start + 0.18 + ((end - start - 0.36) * (i + (hash(seed + i * 5.1) - 0.5) * 0.5)) / 6;
-          const ca = Math.cos(a), sa = Math.sin(a);
-          const kink = (hash(seed + i * 8.3) - 0.5) * 0.16;
-          const rMax = 88 + hash(seed + i * 3.7) * 32;
-          const lg = c.createLinearGradient(128 + ca * 22, 128 + sa * 22, 128 + ca * rMax, 128 + sa * rMax);
-          lg.addColorStop(0, 'rgba(255, 180, 96, 0)');
-          lg.addColorStop(0.45, 'rgba(255, 232, 174, 0.85)');
-          lg.addColorStop(1, 'rgba(255, 142, 62, 0)');
-          c.strokeStyle = lg;
-          c.lineWidth = 2.4 + hash(seed + i * 6.7) * 2.6;
-          c.beginPath();
-          c.moveTo(128 + ca * 22, 128 + sa * 22);
-          c.lineTo(128 + Math.cos(a + kink) * (rMax * 0.6), 128 + Math.sin(a + kink) * (rMax * 0.6));
-          c.lineTo(128 + ca * rMax, 128 + sa * rMax);
-          c.stroke();
-        }
-      } else {
-        c.strokeStyle = 'rgba(255, 224, 174, 0.38)';
-        c.lineWidth = 2.6;
-        for (let i = 0; i < 4; i++) {
-          const a = start + 0.28 + ((end - start - 0.56) * i) / 3 + (hash(seed + i * 4.3) - 0.5) * 0.08;
-          const ca = Math.cos(a), sa = Math.sin(a), px = -sa, py = ca;
-          const r = 76 + hash(seed + i * 7.1) * 18;
-          c.beginPath();
-          c.moveTo(128 + ca * (r - 8) - px * 6, 128 + sa * (r - 8) - py * 6);
-          c.lineTo(128 + ca * r + px * 4, 128 + sa * r + py * 4);
-          c.lineTo(128 + ca * (r + 8) - px * 6, 128 + sa * (r + 8) - py * 6);
-          c.stroke();
-        }
+    fillOrganicSector(
+      c,
+      128,
+      128,
+      112,
+      start,
+      end,
+      14,
+      seed,
+      [
+        [0, 'rgba(255, 118, 48, 0)'],
+        [0.28, 'rgba(255, 134, 58, 0.56)'],
+        [0.72, 'rgba(255, 206, 118, 0.92)'],
+        [0.9, 'rgba(255, 246, 206, 0.65)'],
+        [1, 'rgba(255, 168, 86, 0)'],
+      ],
+      3,
+    );
+    paintOrganicPuffs(c, 128, 128, 14, 66, 114, 9, 19, 'rgba(255, 206, 118, 0.45)', 'rgba(255, 120, 48, 0)', seed + 4, start + 0.08, end - 0.08);
+
+    // Uneven organic shockwave flame ribbons sweeping through the sector
+    for (const [r, lw, col, pSeed] of [
+      [100, 18, 'rgba(255, 138, 56, 0.34)', 2.1],
+      [102, 8, 'rgba(255, 224, 146, 0.72)', 5.4],
+      [80, 10, 'rgba(255, 178, 92, 0.38)', 8.7],
+    ] as const) {
+      c.strokeStyle = col;
+      c.lineWidth = lw;
+      c.beginPath();
+      for (let i = 0; i <= 20; i++) {
+        const f = i / 20;
+        const a = start + 0.14 + (end - start - 0.28) * f;
+        const rr = r + periodicNoise(a * 3.2, seed + pSeed) * 8 * Math.sin(f * Math.PI);
+        const x = 128 + Math.cos(a) * rr, y = 128 + Math.sin(a) * rr;
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
       }
-    });
+      c.stroke();
+    }
 
-    make(impact ? 'guardian-lane-impact' : 'guardian-lane-warning', 256, 64, (c) => {
-      c.lineCap = 'round';
-      c.lineJoin = 'round';
-      const seed = impact ? 71.2 : 67.8;
+    // Irregular magma fracture tongues of staggered lengths
+    for (let i = 0; i < 7; i++) {
+      const a = start + 0.18 + ((end - start - 0.36) * (i + (hash(seed + i * 5.1) - 0.5) * 0.5)) / 6;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const kink = (hash(seed + i * 8.3) - 0.5) * 0.16;
+      const rMax = 88 + hash(seed + i * 3.7) * 32;
+      const lg = c.createLinearGradient(128 + ca * 22, 128 + sa * 22, 128 + ca * rMax, 128 + sa * rMax);
+      lg.addColorStop(0, 'rgba(255, 180, 96, 0)');
+      lg.addColorStop(0.45, 'rgba(255, 232, 174, 0.85)');
+      lg.addColorStop(1, 'rgba(255, 142, 62, 0)');
+      c.strokeStyle = lg;
+      c.lineWidth = 2.4 + hash(seed + i * 6.7) * 2.6;
+      c.beginPath();
+      c.moveTo(128 + ca * 22, 128 + sa * 22);
+      c.lineTo(128 + Math.cos(a + kink) * (rMax * 0.6), 128 + Math.sin(a + kink) * (rMax * 0.6));
+      c.lineTo(128 + ca * rMax, 128 + sa * rMax);
+      c.stroke();
+    }
+  });
 
-      fillOrganicRibbon(
-        c,
-        256,
-        64,
-        impact ? 23 : 20,
-        impact ? 8 : 7,
-        seed,
-        impact
-          ? [
-              [0, 'rgba(255, 92, 42, 0)'],
-              [0.24, 'rgba(255, 118, 52, 0.52)'],
-              [0.44, 'rgba(255, 212, 132, 0.88)'],
-              [0.5, 'rgba(255, 250, 220, 0.98)'],
-              [0.56, 'rgba(255, 212, 132, 0.88)'],
-              [0.76, 'rgba(255, 118, 52, 0.52)'],
-              [1, 'rgba(255, 92, 42, 0)'],
-            ]
-          : [
-              [0, 'rgba(255, 132, 74, 0)'],
-              [0.28, 'rgba(255, 148, 84, 0.28)'],
-              [0.5, 'rgba(255, 206, 134, 0.55)'],
-              [0.72, 'rgba(255, 148, 84, 0.28)'],
-              [1, 'rgba(255, 132, 74, 0)'],
-            ],
-        3,
-        0.13,
-        0.87,
-      );
+  make('guardian-lane-warning', 256, 64, (c) => {
+    const grad = c.createLinearGradient(0, 0, 0, 64);
+    grad.addColorStop(0, 'rgba(255, 132, 74, 0)');
+    grad.addColorStop(0.16, 'rgba(255, 148, 84, 0.22)');
+    grad.addColorStop(0.5, 'rgba(255, 198, 124, 0.3)');
+    grad.addColorStop(0.84, 'rgba(255, 148, 84, 0.22)');
+    grad.addColorStop(1, 'rgba(255, 132, 74, 0)');
+    c.fillStyle = grad;
+    c.beginPath();
+    c.roundRect(4, 2, 248, 60, 28);
+    c.fill();
 
-      if (impact) {
-        // Staggered organic magma fissure spine & irregular lava branches
-        c.strokeStyle = 'rgba(255, 250, 224, 0.88)';
-        c.lineWidth = 3.6;
-        c.beginPath();
-        c.moveTo(22, 32);
-        for (let x = 36; x <= 224; x += 20) {
-          c.lineTo(x, 32 + (hash(seed + x * 0.37) - 0.5) * 10);
-        }
-        c.lineTo(236, 32);
-        c.stroke();
+    // Subtle directional flow chevrons inside the clean corridor
+    c.lineCap = 'round';
+    c.strokeStyle = 'rgba(255, 228, 178, 0.28)';
+    c.lineWidth = 2.4;
+    for (const cx of [54, 104, 154, 204]) {
+      c.beginPath();
+      c.moveTo(cx - 8, 21);
+      c.lineTo(cx + 4, 32);
+      c.lineTo(cx - 8, 43);
+      c.stroke();
+    }
 
-        for (let i = 0; i < 8; i++) {
-          const x = 36 + i * 24 + (hash(seed + i * 5.7) - 0.5) * 14;
-          const dir = hash(seed + i * 9.3) > 0.5 ? 1 : -1;
-          const reach = 14 + hash(seed + i * 3.1) * 12;
-          c.strokeStyle = 'rgba(255, 138, 58, 0.55)';
-          c.lineWidth = 4.2;
-          c.beginPath();
-          c.moveTo(x, 32);
-          c.lineTo(x + (hash(seed + i * 2.3) - 0.3) * 14, 32 + dir * reach * 0.55);
-          c.lineTo(x + (hash(seed + i * 7.9) - 0.2) * 20, 32 + dir * reach);
-          c.stroke();
-          c.strokeStyle = 'rgba(255, 240, 194, 0.78)';
-          c.lineWidth = 1.5;
-          c.stroke();
-        }
-      } else {
-        c.strokeStyle = 'rgba(255, 228, 178, 0.42)';
-        c.lineWidth = 2.8;
-        for (const cx of [54, 102, 150, 198]) {
-          const dy = (hash(seed + cx) - 0.5) * 5;
-          c.beginPath();
-          c.moveTo(cx - 10, 20 + dy);
-          c.lineTo(cx + 4, 32 + dy);
-          c.lineTo(cx - 10, 44 + dy);
-          c.stroke();
-        }
-      }
-    });
-  }
+    c.save();
+    c.globalCompositeOperation = 'destination-in';
+    const mask = c.createLinearGradient(0, 0, 256, 0);
+    mask.addColorStop(0, 'rgba(255,255,255,0)');
+    mask.addColorStop(0.08, 'rgba(255,255,255,1)');
+    mask.addColorStop(0.92, 'rgba(255,255,255,1)');
+    mask.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = mask;
+    c.fillRect(0, 0, 256, 64);
+    c.restore();
+  });
+
+  make('guardian-lane-impact', 256, 64, (c) => {
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    const seed = 71.2;
+
+    fillOrganicRibbon(
+      c,
+      256,
+      64,
+      23,
+      8,
+      seed,
+      [
+        [0, 'rgba(255, 92, 42, 0)'],
+        [0.24, 'rgba(255, 118, 52, 0.52)'],
+        [0.44, 'rgba(255, 212, 132, 0.88)'],
+        [0.5, 'rgba(255, 250, 220, 0.98)'],
+        [0.56, 'rgba(255, 212, 132, 0.88)'],
+        [0.76, 'rgba(255, 118, 52, 0.52)'],
+        [1, 'rgba(255, 92, 42, 0)'],
+      ],
+      3,
+      0.13,
+      0.87,
+    );
+
+    // Staggered organic magma fissure spine & irregular lava branches
+    c.strokeStyle = 'rgba(255, 250, 224, 0.88)';
+    c.lineWidth = 3.6;
+    c.beginPath();
+    c.moveTo(22, 32);
+    for (let x = 36; x <= 224; x += 20) {
+      c.lineTo(x, 32 + (hash(seed + x * 0.37) - 0.5) * 10);
+    }
+    c.lineTo(236, 32);
+    c.stroke();
+
+    for (let i = 0; i < 8; i++) {
+      const x = 36 + i * 24 + (hash(seed + i * 5.7) - 0.5) * 14;
+      const dir = hash(seed + i * 9.3) > 0.5 ? 1 : -1;
+      const reach = 14 + hash(seed + i * 3.1) * 12;
+      c.strokeStyle = 'rgba(255, 138, 58, 0.55)';
+      c.lineWidth = 4.2;
+      c.beginPath();
+      c.moveTo(x, 32);
+      c.lineTo(x + (hash(seed + i * 2.3) - 0.3) * 14, 32 + dir * reach * 0.55);
+      c.lineTo(x + (hash(seed + i * 7.9) - 0.2) * 20, 32 + dir * reach);
+      c.stroke();
+      c.strokeStyle = 'rgba(255, 240, 194, 0.78)';
+      c.lineWidth = 1.5;
+      c.stroke();
+    }
+  });
 }

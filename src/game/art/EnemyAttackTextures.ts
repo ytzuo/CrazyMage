@@ -2,7 +2,6 @@ import { SPECIAL_ENEMIES } from '../enemies/specialConfig';
 import {
   fillOrganicAnnulus,
   fillOrganicAura,
-  fillOrganicRibbon,
   hash,
   paintOrganicPuffs,
   periodicNoise,
@@ -18,141 +17,103 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
     texture.refresh();
   };
 
-  // Organic irregular feathered ground telegraph auras (256×256): billowing wavy edges, zero perfect circles.
-  for (const [kind, color, bright, seed] of [
-    ['melee', '#ff9d5c', '#ffe2b8', 1.7],
-    ['ranged', '#c99aff', '#f0ddff', 5.3],
-    ['boss', '#ff6b8a', '#ffd4df', 9.1],
+  // Subtle regular circular ground telegraph zones (256×256): clean geometry, soft feathered low-contrast edge.
+  for (const [kind, color, bright] of [
+    ['melee', '#ff9d5c', '#ffe2b8'],
+    ['ranged', '#c99aff', '#f0ddff'],
+    ['boss', '#ff6b8a', '#ffd4df'],
   ] as const) {
     paint(`enemy-range-${kind}`, 256, 256, ctx => {
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      fillOrganicAura(
-        ctx,
-        128,
-        128,
-        106,
-        14,
-        seed,
-        [
-          [0, `${color}12`],
-          [0.5, `${color}36`],
-          [0.78, `${color}5e`],
-          [0.92, `${color}22`],
-          [1, `${color}00`],
-        ],
-        3,
-      );
-      paintOrganicPuffs(ctx, 128, 128, 18, 72, 108, 11, 22, `${color}36`, `${color}00`, seed + 2);
+      const fog = ctx.createRadialGradient(128, 128, 4, 128, 128, 128);
+      fog.addColorStop(0, `${color}08`);
+      fog.addColorStop(0.65, `${color}1c`);
+      fog.addColorStop(0.86, `${color}34`);
+      fog.addColorStop(0.95, `${color}18`);
+      fog.addColorStop(1, `${color}00`);
+      ctx.fillStyle = fog;
+      ctx.beginPath();
+      ctx.arc(128, 128, 128, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Organic diffused inner accents per threat class
-      if (kind === 'melee') {
-        ctx.strokeStyle = `${bright}58`;
-        ctx.lineWidth = 2.4;
-        for (let i = 0; i < 6; i++) {
-          const a = i * Math.PI / 3 + (hash(seed + i * 3.3) - 0.5) * 0.25;
-          const ca = Math.cos(a), sa = Math.sin(a), px = -sa, py = ca;
-          const r = 84 + hash(seed + i * 5.7) * 16;
-          ctx.beginPath();
-          ctx.moveTo(128 + ca * (r + 9) + px * 7, 128 + sa * (r + 9) + py * 7);
-          ctx.lineTo(128 + ca * (r - 4), 128 + sa * (r - 4));
-          ctx.lineTo(128 + ca * (r + 9) - px * 7, 128 + sa * (r + 9) - py * 7);
-          ctx.stroke();
-        }
-      } else if (kind === 'ranged') {
-        paintOrganicPuffs(ctx, 128, 128, 9, 54, 96, 6, 13, `${bright}88`, `${color}00`, seed + 11);
-      } else {
-        const core = ctx.createRadialGradient(128, 128, 2, 128, 128, 44);
-        core.addColorStop(0, `${bright}68`);
+      // Very understated soft inner glow hint so the regular zone stays legible without harsh outlines
+      if (kind === 'boss') {
+        const core = ctx.createRadialGradient(128, 128, 2, 128, 128, 34);
+        core.addColorStop(0, `${bright}36`);
         core.addColorStop(1, `${color}00`);
         ctx.fillStyle = core;
         ctx.beginPath();
-        ctx.arc(128, 128, 44, 0, Math.PI * 2);
+        ctx.arc(128, 128, 34, 0, Math.PI * 2);
         ctx.fill();
-        for (let i = 0; i < 9; i++) {
-          const a = (i * Math.PI * 2) / 9 + (hash(seed + i * 4.1) - 0.5) * 0.28;
-          const ca = Math.cos(a), sa = Math.sin(a);
-          const r0 = 32 + hash(seed + i * 6.3) * 18;
-          const r1 = 88 + hash(seed + i * 8.9) * 30;
-          const lg = ctx.createLinearGradient(128 + ca * r0, 128 + sa * r0, 128 + ca * r1, 128 + sa * r1);
-          lg.addColorStop(0, `${bright}00`);
-          lg.addColorStop(0.45, `${bright}62`);
-          lg.addColorStop(1, `${color}00`);
-          ctx.strokeStyle = lg;
-          ctx.lineWidth = 2 + hash(seed + i * 2.1) * 1.8;
-          ctx.beginPath();
-          ctx.moveTo(128 + ca * r0, 128 + sa * r0);
-          ctx.lineTo(128 + ca * r1, 128 + sa * r1);
-          ctx.stroke();
-        }
-      }
-    });
-  }
-
-  // Organic irregular Chain bomber molten blast annulus (telegraph & impact)
-  for (const impact of [false, true]) {
-    paint(impact ? 'enemy-bomb-ring-impact' : 'enemy-bomb-ring', 256, 256, ctx => {
-      const inner = 128 * SPECIAL_ENEMIES.bomber.ringInner / SPECIAL_ENEMIES.bomber.ringOuter;
-      const seed = impact ? 14.3 : 11.7;
-      fillOrganicAnnulus(
-        ctx,
-        128,
-        128,
-        inner + 2,
-        112,
-        8,
-        12,
-        seed,
-        impact
-          ? [
-              [0, 'rgba(255, 168, 84, 0)'],
-              [0.24, 'rgba(255, 240, 196, 0.92)'],
-              [0.56, 'rgba(255, 152, 72, 0.85)'],
-              [0.86, 'rgba(232, 82, 38, 0.42)'],
-              [1, 'rgba(255, 118, 51, 0)'],
-            ]
-          : [
-              [0, 'rgba(255, 152, 84, 0)'],
-              [0.28, 'rgba(255, 174, 96, 0.48)'],
-              [0.62, 'rgba(255, 146, 72, 0.46)'],
-              [0.88, 'rgba(255, 182, 108, 0.22)'],
-              [1, 'rgba(255, 152, 72, 0)'],
-            ],
-        3,
-      );
-      paintOrganicPuffs(
-        ctx,
-        128,
-        128,
-        20,
-        inner + 6,
-        112,
-        10,
-        20,
-        impact ? 'rgba(255, 224, 156, 0.5)' : 'rgba(255, 172, 96, 0.3)',
-        'rgba(255, 118, 51, 0)',
-        seed + 5,
-      );
-
-      ctx.lineCap = 'round';
-      for (let i = 0; i < 13; i++) {
-        const a = (i * Math.PI * 2) / 13 + (hash(seed + i * 5.3) - 0.5) * 0.25;
-        const c = Math.cos(a), s = Math.sin(a);
-        const r0 = inner + 2 + hash(seed + i * 2.9) * 10;
-        const r1 = 96 + hash(seed + i * 8.1) * 26;
-        const rg = ctx.createLinearGradient(128 + c * r0, 128 + s * r0, 128 + c * r1, 128 + s * r1);
-        rg.addColorStop(0, 'rgba(255, 224, 156, 0)');
-        rg.addColorStop(0.45, impact ? 'rgba(255, 244, 206, 0.85)' : 'rgba(255, 212, 152, 0.45)');
-        rg.addColorStop(1, 'rgba(255, 142, 68, 0)');
-        ctx.strokeStyle = rg;
-        ctx.lineWidth = (impact ? 2.4 : 1.6) + hash(seed + i * 4.7) * 2.2;
+      } else {
+        const band = ctx.createRadialGradient(128, 128, 96, 128, 128, 124);
+        band.addColorStop(0, `${bright}00`);
+        band.addColorStop(0.55, `${bright}24`);
+        band.addColorStop(1, `${bright}00`);
+        ctx.fillStyle = band;
         ctx.beginPath();
-        ctx.moveTo(128 + c * r0, 128 + s * r0);
-        ctx.lineTo(128 + c * r1, 128 + s * r1);
-        ctx.stroke();
+        ctx.arc(128, 128, 124, 0, Math.PI * 2);
+        ctx.fill();
       }
     });
   }
+
+  // Chain bomber molten blast annulus: subtle regular warning band -> organic irregular fiery impact
+  paint('enemy-bomb-ring', 256, 256, ctx => {
+    const inner = 128 * SPECIAL_ENEMIES.bomber.ringInner / SPECIAL_ENEMIES.bomber.ringOuter;
+    const startR = Math.max(8, inner - 6);
+    const glow = ctx.createRadialGradient(128, 128, startR, 128, 128, 128);
+    glow.addColorStop(0, 'rgba(255, 152, 84, 0)');
+    glow.addColorStop(0.18, 'rgba(255, 174, 96, 0.24)');
+    glow.addColorStop(0.52, 'rgba(255, 146, 72, 0.22)');
+    glow.addColorStop(0.86, 'rgba(255, 182, 108, 0.28)');
+    glow.addColorStop(0.95, 'rgba(255, 162, 84, 0.12)');
+    glow.addColorStop(1, 'rgba(255, 152, 72, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(128, 128, 128, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  paint('enemy-bomb-ring-impact', 256, 256, ctx => {
+    const inner = 128 * SPECIAL_ENEMIES.bomber.ringInner / SPECIAL_ENEMIES.bomber.ringOuter;
+    const seed = 14.3;
+    fillOrganicAnnulus(
+      ctx,
+      128,
+      128,
+      inner + 2,
+      112,
+      8,
+      12,
+      seed,
+      [
+        [0, 'rgba(255, 168, 84, 0)'],
+        [0.24, 'rgba(255, 240, 196, 0.92)'],
+        [0.56, 'rgba(255, 152, 72, 0.85)'],
+        [0.86, 'rgba(232, 82, 38, 0.42)'],
+        [1, 'rgba(255, 118, 51, 0)'],
+      ],
+      3,
+    );
+    paintOrganicPuffs(ctx, 128, 128, 20, inner + 6, 112, 10, 20, 'rgba(255, 224, 156, 0.5)', 'rgba(255, 118, 51, 0)', seed + 5);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 13; i++) {
+      const a = (i * Math.PI * 2) / 13 + (hash(seed + i * 5.3) - 0.5) * 0.25;
+      const c = Math.cos(a), s = Math.sin(a);
+      const r0 = inner + 2 + hash(seed + i * 2.9) * 10;
+      const r1 = 96 + hash(seed + i * 8.1) * 26;
+      const rg = ctx.createLinearGradient(128 + c * r0, 128 + s * r0, 128 + c * r1, 128 + s * r1);
+      rg.addColorStop(0, 'rgba(255, 224, 156, 0)');
+      rg.addColorStop(0.45, 'rgba(255, 244, 206, 0.85)');
+      rg.addColorStop(1, 'rgba(255, 142, 68, 0)');
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = 2.4 + hash(seed + i * 4.7) * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(128 + c * r0, 128 + s * r0);
+      ctx.lineTo(128 + c * r1, 128 + s * r1);
+      ctx.stroke();
+    }
+  });
 
   // Crystalline hexagonal Priest Aegis Shield (256×256 supersampled, displayed at same logical size)
   paint('enemy-priest-shield', 256, 256, ctx => {
@@ -265,38 +226,39 @@ export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
     }
   });
 
-  // Organic Undulating Aim Sightline (256×48 supersampled, tinted per ranged/volley/dasher)
+  // Subtle regular Aim Sightline (256×48 supersampled, tinted per ranged/volley/dasher)
   paint('enemy-aim-detail', 256, 48, ctx => {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    fillOrganicRibbon(
-      ctx,
-      250,
-      48,
-      14,
-      6,
-      21.4,
-      [
-        [0, 'rgba(255,255,255,0)'],
-        [0.3, 'rgba(255,255,255,0.28)'],
-        [0.5, 'rgba(255,255,255,0.72)'],
-        [0.7, 'rgba(255,255,255,0.28)'],
-        [1, 'rgba(255,255,255,0)'],
-      ],
-      3,
-      0.06,
-      0.9,
-    );
+    const band = ctx.createLinearGradient(0, 0, 0, 48);
+    band.addColorStop(0, 'rgba(255,255,255,0)');
+    band.addColorStop(0.28, 'rgba(255,255,255,0.16)');
+    band.addColorStop(0.5, 'rgba(255,255,255,0.42)');
+    band.addColorStop(0.72, 'rgba(255,255,255,0.16)');
+    band.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(0, 0, 256, 48);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.68)';
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+    ctx.lineWidth = 2;
     for (const cx of [52, 108, 164, 216]) {
       ctx.beginPath();
-      ctx.moveTo(cx - 7, 16);
+      ctx.moveTo(cx - 6, 17);
       ctx.lineTo(cx + 3, 24);
-      ctx.lineTo(cx - 7, 32);
+      ctx.lineTo(cx - 6, 31);
       ctx.stroke();
     }
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    const mask = ctx.createLinearGradient(0, 0, 256, 0);
+    mask.addColorStop(0, 'rgba(255,255,255,0)');
+    mask.addColorStop(0.06, 'rgba(255,255,255,1)');
+    mask.addColorStop(0.9, 'rgba(255,255,255,1)');
+    mask.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = mask;
+    ctx.fillRect(0, 0, 256, 48);
+    ctx.restore();
   });
 
   // Organic Frayed Crescent Claw / Blade Slash (256×256)
