@@ -52,6 +52,20 @@ export function toggleWindowFullscreen(): void {
   else void document.documentElement.requestFullscreen?.().catch(() => {});
 }
 
+export function bindBrowserFullscreen(button: HTMLButtonElement, signal: AbortSignal): void {
+  if (isTauriRuntime() || !document.fullscreenEnabled) return;
+  const sync = () => {
+    const active = Boolean(document.fullscreenElement);
+    button.title = active ? '退出全屏' : '进入全屏';
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-pressed', String(active));
+  };
+  sync();
+  button.hidden = false;
+  button.addEventListener('click', toggleWindowFullscreen, { signal });
+  document.addEventListener('fullscreenchange', sync, { signal });
+}
+
 export function setupAppShell(options: AppShellOptions = {}): () => void {
   const abort = new AbortController();
   const signal = abort.signal;
@@ -63,7 +77,7 @@ export function setupAppShell(options: AppShellOptions = {}): () => void {
   }
 
   window.addEventListener('keydown', (event) => {
-    if (event.code === 'F11' && !event.repeat) {
+    if (event.code === 'F11' && !event.repeat && (nativeShell || document.fullscreenEnabled)) {
       event.preventDefault();
       toggleWindowFullscreen();
       return;

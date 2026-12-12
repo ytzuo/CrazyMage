@@ -59,8 +59,10 @@ a { color: inherit; text-decoration: none; }
   z-index: auto;
 }
 .arena-tools > button { position: relative; z-index: 2; }
-#sound { z-index: 8; }
-#sound svg { display: block; width: 20px; height: 20px; margin: auto; pointer-events: none; }
+#sound, #fullscreen { z-index: 8; }
+#fullscreen[hidden], #fullscreen .shrink, #fullscreen[aria-pressed="true"] .expand { display: none; }
+#fullscreen[aria-pressed="true"] .shrink { display: inline; }
+#fullscreen svg, #sound svg { display: block; width: 20px; height: 20px; margin: auto; pointer-events: none; }
 #sound .sound-off { display: none; }
 #sound[aria-pressed="true"] .sound-on { display: none; }
 #sound[aria-pressed="true"] .sound-off { display: inline; }
@@ -811,4 +813,20 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 @media (prefers-reduced-motion: reduce) {
   #boss-fill, #boss-trail { transition: none; }
+}
+
+/* Only the two global controls remain above the launcher and end-of-run dialog. */
+.arena.launching .arena-tools > :not(#fullscreen, #sound),
+.arena:has(.summary-overlay:not([hidden])) .arena-tools > :not(#fullscreen, #sound) { display: none; }
+.arena:has(.summary-overlay:not([hidden])) .arena-tools { top: max(6px, env(safe-area-inset-top)); }
+.arena .summary-overlay { padding-top: calc(max(6px, env(safe-area-inset-top)) + 42px); }
+@media (max-width: 460px) {
+  .arena-tools { gap: 4px; }
+  .arena-tools .pause-button span { display: none; }
+  .arena-tools .pause-button { width: 36px; padding: 0; }
+  .health-hud { width: min(144px, calc(100vw - 238px)); }
+}
+@media (max-width: 355px) {
+  .arena-tools > button { width: 30px; height: 32px; padding: 0; }
+  .health-hud { width: calc(100vw - 212px); }
 }

@@ -17,7 +17,7 @@ import { describeUltimate } from './game/ultimates/definitions';
 import { BattleNotice } from './ui/BattleNotice';
 import { SCHOOL_INFO, definition } from './game/upgrades/definitions';
 import type { BuildSnapshot } from './game/upgrades/BuildStore';
-import { setupAppShell } from './platform/shell';
+import { setupAppShell, bindBrowserFullscreen } from './platform/shell';
 import { GuideOverlay } from './ui/GuideOverlay';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
@@ -25,6 +25,12 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <div id="game" role="application" tabindex="0" aria-label="WASD 移动，方向键施法，Q 释放大招；左下角摇杆可移动"></div>
     <div id="damage-vignette" class="damage-vignette" aria-hidden="true"></div>
     <nav class="arena-tools" aria-label="试验场控制">
+      <button id="fullscreen" type="button" class="icon-button" aria-label="进入全屏" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path class="expand" d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/>
+          <path class="shrink" d="M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5"/>
+        </svg>
+      </button>
       <button id="sound" class="icon-button" title="关闭声音" aria-label="关闭声音" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M11 4 6 8H3v8h3l5 4Z"/>
@@ -688,6 +694,7 @@ function replaySame(): void {
 }
 element('resume').addEventListener('click', () => dead ? restart() : setPaused(false), listenerOptions);
 element('reset').addEventListener('click', restart, listenerOptions);
+bindBrowserFullscreen(element<HTMLButtonElement>('fullscreen'), listeners.signal);
 element('sound').addEventListener('click', () => { scene.audio?.toggleMute(); syncSoundButton(); }, listenerOptions);
 element<HTMLInputElement>('bgm-volume').addEventListener('input', event => {
   const value = Number((event.currentTarget as HTMLInputElement).value) / 100;
