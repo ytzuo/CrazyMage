@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>结算栏布局检查</title>
+<pre id="result">Running</pre>
+<script type="module">
+import { RunSummaryPanel } from '../src/ui/RunSummaryPanel.ts';
+import base from '../src/style.css?inline';
+import summary from '../src/ui/summary.css?inline';
+const result = document.querySelector('#result');
+const frame = document.createElement('iframe');
+frame.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;border:0';
+document.body.append(frame);
+const doc = frame.contentDocument;
+doc.head.innerHTML = '<style>' + base + summary + '.summary-shell{animation:none}</style>';
+doc.body.innerHTML = '<main class="arena"><div class="summary-overlay"></div></main>';
+const host = doc.querySelector('.summary-overlay');
+const panel = new RunSummaryPanel(host, {});
+panel.show('long', {
+  recordLabel:'试炼最佳 15 波', mode:'trial', outcome:'victory', school:'ice', damageBreakdown:[], playerMetrics:[],
+  archetype:{tags:[]}, totalUpgradeStacks:40, headline:'失控试炼通关',
+  upgrades:Array.from({length:40}, (_,i) => ({id:String(i),category:i<6?'trial':'basic',name:'冰柱追踪',stacks:1}))
+}, null);
+result.textContent = '';
+for (const [width,height] of [[1440,880],[1024,600],[844,390],[568,320],[390,844],[320,480]]) {
+  frame.width = width;
+  frame.height = height;
+  await new Promise(requestAnimationFrame);
+  const scroll = doc.querySelector('.summary-scroll');
+  const buttons = [...doc.querySelectorAll('.summary-actions button')];
+  const status = doc.querySelector('.summary-export-status');
+  const check = (ok) => { if(!ok) {result.textContent += 'FAIL '+width+'x'+height;throw Error('layout');} };
+  for(const message of ['', '当前环境不支持直接保存图片']) {
+    status.textContent = message;
+    scroll.scrollTop = 0;
+    check(scroll.clientHeight > 0 && scroll.scrollHeight > scroll.clientHeight && buttons.length === 3);
+    const top = buttons[0].getBoundingClientRect().top;
+    scroll.scrollTop = scroll.scrollHeight;
+    check(buttons[0].getBoundingClientRect().top === top && scroll.scrollTop > 0);
+    for (const b of buttons) {
+      const r = b.getBoundingClientRect();
+      check(r.top >= scroll.getBoundingClientRect().bottom && r.bottom <= height && r.left >= 0 && r.right <= width && r.height > 0);
+    }
+  }
+  result.textContent += 'PASS '+width+'x'+height+'\n';
+}
+panel.destroy();
+frame.remove();
+</script>
