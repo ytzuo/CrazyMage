@@ -1,3 +1,4 @@
+import { drawTidalWhale } from '../effects/TidalWhale.ts';
 import type Phaser from 'phaser';
 import { ARENA, PLAYER, type Direction } from '../config.ts';
 import type { Player } from '../entities/Player';
@@ -62,59 +63,139 @@ export class TempleWater {
   }
 }
 
+const directions = [
+  { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 },
+];
+const pitch = 520, depth = 21, warning = 1400, speed = 0.52;
+interface Front {
+  dx: number; dy: number; angle: number;
+  start: number; run: number; span: number;
+  bands: { lo: number; hi: number }[];
+  hit: Set<number>; playerHit: boolean;
+}
+
+// Coordinates relative to the arena centre, rotated so each wave travels along local +X.
+function touchesWave(f: Front, x: number, pos: Direction, radius: number) {
+  const u = pos.x - W / 2, v = pos.y - H / 2;
+  const along = Math.max(0, Math.abs(u * f.dx + v * f.dy - x) - depth);
+  if (along > radius) return false;
+  const across = v * f.dx - u * f.dy;
+  for (const band of f.bands) {
+    const side = Math.max(0, band.lo - across, across - band.hi);
+    if (along * along + side * side <= radius * radius) return true;
+  }
+  return false;
+}
+
 export class WhalePass {
-  fronts:{gap:number;dir:number;start:number;hit:Set<number>;playerHit:boolean}[]=[];
-  half=130;
-  start(strong:boolean,random:()=>number){
-    this.fronts.length=0;
-    this.half=strong?105:130;
-    let gap=900;
-    for(let i=0;i<(strong?4:3);i++){
-      // Counter-travelling fronts must leave a common corridor when they cross.
-      const offset=strong&&i===3?65:160+random()*150;
-      gap+=gap>1170?-offset:gap<630?offset:random()<.5?-offset:offset;
-      this.fronts.push({gap,dir:strong&&i===3?-1:1,start:9000+i*(strong?1400:2100),hit:new Set(),playerHit:false});
+  readonly fronts: Front[] = [];
+
+  start(strong: boolean, random: () => number) {
+    this.fronts.length = 0;
+    const { x: dx, y: dy } = directions[Math.floor(random() * directions.length)];
+    const run = (dx ? W : H) / 2 - inset;
+    const span = (dx ? H : W) / 2 - inset;
+    const half = strong ? 140 : 120;
+    const shift = random() < 0.5 ? -1 : 1;
+    for (let i = 0; i < (strong ? 8 : 6); i++) {
+      const bands: Front['bands'] = [];
+      // Only the lanes alternate. The whale sets the heading for the entire pass.
+      const offset = shift * (i % 2 ? 90 : -90);
+      for (let c = offset - 2 * pitch; c <= span + half; c += pitch) {
+        const lo = Math.max(-span, c - half), hi = Math.min(span, c + half);
+        if (hi - lo >= 60) bands.push({ lo, hi });
+      }
+      this.fronts.push({
+        dx, dy, angle: Math.atan2(dy, dx), run, span, bands,
+        start: 7500 + i * (strong ? 1250 : 1750), hit: new Set(), playerHit: false,
+      });
     }
   }
-  step(t:number,player:Player,sys:EnemySystem,g:Ink){
+
+  step(t: number, player: Player, sys: EnemySystem, g: Ink) {
     g.fillStyle(0x031727,.32*Math.min(1,t/3000,(21000-t)/3000)).fillRect(0,0,W,H);
-    if(t<9000){
-      for(let i=0;i<48;i++){
-        const x=100+i*457%2200,y=H-((i*279+t*.32)%H);
+    const lead = this.fronts[0];
+    if (!lead) return;
+    if (t < lead.start) {
+      for (let i = 0; i < 48; i++) {
+        const x = 100 + i * 457 % 2200, y = H - ((i * 279 + t * .32) % H);
         g.lineStyle(2,0x82ecf0,.37).strokeCircle(x,y,3+i%9);
       }
-      const x=-680+Math.max(0,t-3000)*.65;
-      g.save().translateCanvas(x,900+80*Math.sin(t*.002)).fillStyle(0x021221,.76);
-      g.fillEllipse(0,0,1080,410).fillTriangle(-650,0,-195,-182,-195,182)
-        .fillTriangle(-548,0,-800,-234,-739,0).fillTriangle(-548,0,-800,234,-739,0)
-        .fillTriangle(25,-141,-250,-387,-92,-105).fillTriangle(25,141,-250,387,-92,105);
-      g.fillStyle(0x93eeec,.7).fillCircle(364,-90,7).restore();
+      const progress = clamp((t - 1600) / 5900, 0, 1);
+      const x = (lead.run + inset + 800) * (2 * progress - 1);
+      const sway = 76 * Math.sin(t * .002);
+      drawTidalWhale(g, W/2 + lead.dx*x - lead.dy*sway, H/2 + lead.dy*x + lead.dx*sway,
+        lead.angle, 1320, .8, true, t);
     }
-    for(const f of this.fronts){
-      const age=t-f.start;
-      if(age< -1800||age>4800)continue;
-      const x=f.dir===1?inset+Math.max(age,0)*.48:W-inset-Math.max(age,0)*.48;
-      const top=f.gap-this.half,bottom=f.gap+this.half;
-      for(const y of [top,bottom]){
-        g.lineStyle(4,0xa5fff5,.8).lineBetween(x,y,x+f.dir*(age<0?W:440),y);
+    for (const f of this.fronts) {
+      const age = t - f.start;
+      if (age < -warning || age * speed > 2 * f.run + depth) continue;
+      const x = Math.max(age, 0) * speed - f.run;
+      g.save().translateCanvas(W / 2, H / 2).rotateCanvas(f.angle);
+      for (const { lo, hi } of f.bands) {
+        const length = hi - lo;
+        if (age < 0) {
+          const progress = 1 + age / warning;
+          g.fillStyle(0x3cd7fa, .045 + .07 * progress).fillRect(x, lo, 2 * f.run, length);
+          g.lineStyle(2, 0xa5fff5, .32 + .4 * progress)
+            .lineBetween(x, lo, f.run, lo).lineBetween(x, hi, f.run, hi);
+          const y = (lo + hi) / 2;
+          for (let a = x + 36 + progress * 140; a < f.run; a += 360) {
+            g.lineStyle(4, 0xcaffff, .8).lineBetween(a - 14, y - 13, a, y).lineBetween(a, y, a - 14, y + 13);
+          }
+          continue;
+        }
+        // The rolling lip stays inside the hit band. The fading wake trails behind it.
+        const phase = age * .009 + lo * .032;
+        const steps = Math.ceil(length / 15);
+        g.fillStyle(0x07699d,.72).beginPath().moveTo(x - depth,lo);
+        for (let j = 0; j <= steps; j++) {
+          const u = j / steps;
+          g.lineTo(x + 7 + 13 * Math.sin(Math.PI*u), lo + u*length);
+        }
+        for (let j = steps; j >= 0; j--) {
+          g.lineTo(x - depth - 8 * Math.sin(phase + j*1.8), lo + length*j/steps);
+        }
+        g.closePath().fillPath();
+        let prev = x;
+        for (let j = 0; j <= steps; j++) {
+          const u = j / steps, y = lo + u*length;
+          const lip = x + 3 + 12*Math.sin(Math.PI*u) + 3*Math.sin(j*1.25 - phase);
+          if (j) {
+            const y0 = y - length/steps;
+            g.lineStyle(16,0x1ce2de,.62).lineBetween(prev-7,y0,lip-7,y);
+            g.lineStyle(4,0xe2ffff,.96).lineBetween(prev,y0,lip,y);
+          }
+          if (j && j < steps) {
+            const drift = (age*.0025 + j*.618) % 1;
+            g.fillStyle(0xbefff9,.94-drift*.6).fillCircle(lip-38*drift*drift,y,5-3*drift);
+            if (j % 3 === 1) {
+              g.lineStyle(3,0x75f9ff,.38).lineBetween(x-12,y,x-40-24*drift,y+5*Math.sin(phase+j));
+            }
+          }
+          prev = lip;
+        }
       }
-      if(age<0)continue;
-      g.lineStyle(76,0x218fcd,.68).lineBetween(x,0,x,top).lineBetween(x,bottom,x,H);
-      g.lineStyle(7,0xcdffff,.95).lineBetween(x,0,x,top).lineBetween(x,bottom,x,H);
-      for(let y=0;y<H;y+=24)if(y<top||y>bottom)g.fillStyle(0xbffaff,.7).fillCircle(x+12*Math.sin(y+t*.009),y,9);
-      if(!f.playerHit&&Math.abs(player.view.x-x)<38+PLAYER.radius&&Math.abs(player.view.y-f.gap)>this.half-PLAYER.radius){
-        f.playerHit=true;
-        if(player.hurt(12,player.view.x-f.dir*50,player.view.y,500))player.moveTo(player.view.x+180*f.dir,player.view.y);
-        if(player.health.dead)return;
+      g.restore();
+      if (age < 0) continue;
+      if (!f.playerHit && touchesWave(f, x, player.view, PLAYER.radius)) {
+        f.playerHit = true;
+        if (player.hurt(12, player.view.x - f.dx * 50, player.view.y - f.dy * 50, 500)) {
+          player.moveTo(player.view.x + 180 * f.dx, player.view.y + 180 * f.dy);
+        }
+        if (player.health.dead) return;
       }
-      for(let i=sys.enemies.length-1;i>=0;i--){
-        const e=sys.enemies[i];
-        if(!e||e.spawning||e.burrowed||e.health.dead||isBoss(e.spec.kind)||f.hit.has(e.id))continue;
-        if(Math.abs(e.view.x-x)>38+e.spec.radius||Math.abs(e.view.y-f.gap)<=this.half-e.spec.radius)continue;
+      for (let i = sys.enemies.length - 1; i >= 0; i--) {
+        const e = sys.enemies[i];
+        if (!e || e.spawning || e.burrowed || e.health.dead || isBoss(e.spec.kind) || f.hit.has(e.id)) continue;
+        const r = e.spec.radius;
+        if (!touchesWave(f, x, e.view, r)) continue;
         f.hit.add(e.id);
-        e.view.x=clamp(e.view.x+f.dir*(e.elite?90:180),inset+e.spec.radius,W-inset-e.spec.radius);
-        sys.hit(e,e.health.maximum*(e.elite?.1:.25),zero,'spell',null,true,null,false,false,'derived',true);
-        if(sys.combatStopped)return;
+        const push = e.elite ? 90 : 180;
+        e.view.x = clamp(e.view.x + f.dx * push, inset + r, W - inset - r);
+        e.view.y = clamp(e.view.y + f.dy * push, inset + r, H - inset - r);
+        sys.hit(e, e.health.maximum * (e.elite ? .1 : .25), zero, 'spell', null, true, null, false, false, 'derived', true);
+        if (sys.combatStopped) return;
       }
     }
   }

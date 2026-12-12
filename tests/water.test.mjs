@@ -231,21 +231,59 @@ test('current reverses, pauses during the whale and a spring heals only five tic
   assert.equal(sea.time, 0);
 });
 
-test('whale gaps protect the player and each wave hits each eligible enemy once', () => {
+test('one heading per whale pass, staggered parallel fronts and bounded duration', () => {
   const event = new WhalePass();
-  event.start(true, () => 0.25);
-  assert.equal(event.fronts.length, 4);
-  assert.equal(event.fronts[3].dir, -1);
-  assert.ok(Math.abs(event.fronts[3].gap - event.fronts[2].gap) < event.half * 2 - 36);
-  const e = enemy(1, 1200, 1200);
-  e.health.maximum = 100;
-  const boss = enemy(2, 1200, 1200, 'boss');
-  let damage = 0;
-  const sys = { enemies: [e, boss], hit(target, n) { assert.equal(target, e); damage += n; } };
-  const player = { view: { x: 1200, y: event.fronts[0].gap }, health: { dead: false }, hurt() { assert.fail('safe gap'); } };
+  for (const strong of [false, true]) {
+    for (const [index, [dx, dy]] of [[1,0],[0,1],[-1,0],[0,-1]].entries()) {
+      let n = 0;
+      event.start(strong, () => n++ === 0 ? (index + .5) / 4 : .1);
+      assert.equal(event.fronts.length, strong ? 8 : 6);
+      for (const [i, f] of event.fronts.entries()) {
+        assert.deepEqual([f.dx, f.dy], [dx, dy]);
+        assert.equal(f.angle, Math.atan2(dy, dx));
+        assert.ok(f.start + (2 * f.run + 21) / .52 < 21000);
+        for (let j = 1; j < f.bands.length; j++) {
+          assert.ok(f.bands[j].lo - f.bands[j - 1].hi >= 240);
+        }
+        if (i) assert.notDeepEqual(f.bands, event.fronts[i - 1].bands);
+        if (i >= 2) assert.deepEqual(f.bands, event.fronts[i - 2].bands);
+      }
+    }
+  }
+});
+
+test('all four whale directions share warning, safe gaps, damage and knockback geometry', () => {
   const g = graphics();
-  for (let t = 0; t <= 12000; t += 25) event.step(t, player, sys, g.clear());
-  assert.equal(damage, 25);
+  for (const [index, [dx, dy]] of [[1,0],[0,1],[-1,0],[0,-1]].entries()) {
+    const event = new WhalePass();
+    event.start(true, () => (index + .5) / 4);
+    const f = event.fronts[0];
+    assert.deepEqual([f.dx, f.dy], [dx, dy]);
+    event.fronts.length = 1;
+    const band = f.bands[1];
+    const point = lane => ({ x: 1200 - dy * lane, y: 900 + dx * lane });
+    const pos = point((band.lo + band.hi) / 2);
+    const safe = point((band.hi + f.bands[2].lo) / 2);
+    const mob = enemy(1, pos.x, pos.y), boss = enemy(2, pos.x, pos.y, 'boss');
+    const elite = enemy(3, pos.x, pos.y);
+    elite.elite = true;
+    const hits = [];
+    const sys = { enemies: [mob, boss, elite], hit(e, n) { hits.push([e.id,n]); } };
+    const player = { view: safe, health: { dead: false }, hurt() { assert.fail('safe gap'); } };
+    event.step(f.start - 500, player, sys, g.clear());
+    const crossing = f.start + f.run / .52;
+    event.step(crossing, player, sys, g.clear());
+    assert.deepEqual(hits, [[3,30],[1,75]]);
+    assert.equal(mob.view.x, pos.x + 180 * dx);
+    assert.equal(mob.view.y, pos.y + 180 * dy);
+    player.view = pos;
+    let count = 0;
+    player.hurt = n => { assert.equal(n,12); count++; return true; };
+    player.moveTo = (x,y) => assert.deepEqual([x,y],[pos.x+180*dx,pos.y+180*dy]);
+    for (let dt = 0; dt <= 400; dt += 20) event.step(crossing + dt, player, sys, g.clear());
+    assert.equal(count, 1);
+    assert.equal(hits.length, 2);
+  }
 });
 
 test('tidal sounds follow actual hits, detachment and whale impact exactly once', () => {
