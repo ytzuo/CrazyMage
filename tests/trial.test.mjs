@@ -6,7 +6,7 @@ import { bossKinds } from '../src/game/enemies/roster.ts';
 import { waveLimit, saveRecord, readRecords } from '../src/game/modes.ts';
 import { RunStats, summarizeRun } from '../src/game/progression/RunStats.ts';
 import { trialPanel, ownedPowers } from '../src/ui/TrialPanel.ts';
-import { bossDrawWave, pathAt, trialEncounter, trialEnemy, trialOptions, PACTS, RELICS, TRIAL_WAVES } from '../src/game/trial/rules.ts';
+import { bossDrawWave, pathAt, trialEncounter, trialEnemy, compileTrial, TrialProgress, TRIAL_WAVES } from '../src/game/trial/rules.ts';
 
 function take(store, kind, id = store.pendingChoice.options[0]) {
   const batch = store.pendingChoice;
@@ -116,23 +116,58 @@ test('trial powers compile across schools, compose in either order and survive n
   for (const school of ['fire', 'ice', 'lightning']) {
     const base = initialBuild(1, school, 'trial');
     const start = compileBuild(base);
-    const powers = Object.keys({...RELICS,...PACTS});
-    const build = applyUpgrade({...base, powers}, 'passive.health');
+    const powers = ['shell','stone','glass'];
+    const build = applyUpgrade(applyUpgrade({...base, powers}, 'passive.health'), 'passive.shield');
     const a = compileBuild(build);
     const b = compileBuild({...build, powers:[...powers].reverse()});
     const key = school === 'fire' ? 'fireball' : school;
     assert.deepEqual(a[key], b[key]);
     assert.equal(a.player.maximum, 70);
-    assert.equal(a.player.shield, 125);
+    assert.equal(a.player.shield, 50);
     assert.equal(a.player.speed, start.player.speed * 0.75);
-    assert.equal(a.skill.damage, start.skill.damage * 3);
-    assert.equal(a.skill.initialDamage, start.skill.initialDamage * 3);
-    assert.equal(a.skill.cooldown, start.skill.cooldown);
-    assert.equal(a.ultimate.damage, start.ultimate.damage * 3);
-    assert.ok(Math.abs(a[key].damage - start[key].damage * 2 * 1.9 * 0.55) < 1e-8);
-    assert.equal(a.trial.noWaveHeal, true);
-    assert.equal(a.trial.cooldownRate, 2);
-    assert.deepEqual(trialOptions('pact', 14, powers, Math.random), ['decline']);
+    assert.equal(a.skill.damage, start.skill.damage * 1.65);
+    assert.equal(a.skill.initialDamage, start.skill.initialDamage * 1.65);
+    assert.equal(a.ultimate.damage, start.ultimate.damage * 1.65);
+    assert.ok(Math.abs(a[key].damage - start[key].damage * 1.65) < 1e-8);
+    const c = compileBuild({...base,powers:['ritual','eclipse']});
+    assert.equal(c.skill.damage, start.skill.damage * 1.8);
+    assert.ok(Math.abs(c.skill.cooldown - start.skill.cooldown * 1.4) < 1e-8);
+    assert.equal(c.ultimate.damage, start.ultimate.damage * 2);
+    assert.equal(c[key].damage, start[key].damage * .5);
+    const d = compileBuild({...base,powers:['focus','frenzy']});
+    assert.equal(d.trial.healing, .5);
+    assert.equal(d.trial.noWaveHeal, true);
+    assert.equal(d.trial.cooldownRate, 1.45);
+    assert.equal(d.skill.damage, start.skill.damage * .5);
+    assert.equal(d.ultimate.damage, start.ultimate.damage * .5);
+    assert.equal(d[key].damage, start[key].damage * 1.6);
+  }
+});
+
+test('third pact waits for a valid replacement or refusal without mutating the build', () => {
+  for (const remove of ['glass','ritual','decline']) {
+    const store = new BuildStore(() => 0);
+    store.reset('fire','trial');
+    take(store,'relic');
+    for (const wave of [3,8,13]) {
+      store.completeWave(wave);
+      take(store,'normal');
+      take(store,'route','vault');
+      store.completeWave(wave+1);
+      take(store,'normal');
+      if (wave < 13) take(store,'pact');
+    }
+    const before = store.snapshot;
+    take(store,'pact','frenzy');
+    assert.equal(store.snapshot.build,before.build);
+    assert.equal(store.snapshot.history,before.history);
+    assert.deepEqual(store.pendingChoice.options,['glass','ritual','decline']);
+    assert.match(trialPanel(store.pendingChoice),/狂热脉搏.*替换/);
+    take(store,'pact',remove);
+    assert.equal(store.pendingChoice,null);
+    assert.deepEqual(store.effectiveBuild.trial.owned, before.build.powers.map(id => id === remove ? 'frenzy' : id));
+    assert.equal(store.snapshot.history.at(-1).id, remove === 'decline' ? remove : 'frenzy');
+    assert.equal(store.effectiveBuild.player.maximum,remove === 'glass' ? 120 : 60);
   }
 });
 
@@ -163,4 +198,20 @@ test('trial progress is isolated by map, school and mode', () => {
     assert.equal(readRecords().ice, undefined);
     assert.equal(readRecords('foundry').fire, undefined);
   } finally { globalThis.localStorage = previous; }
+});
+
+test('trial counters only advance with owned relics and active combat time', () => {
+  const progress = new TrialProgress();
+  const base = compileTrial([]);
+  const buffs = compileTrial(['chalice','anchor','fever']);
+  const hp = {current:35,maximum:100};
+  assert.equal(progress.damageScale(base,900,false,hp),1);
+  assert.equal(progress.damageScale(buffs,799,false,hp),1);
+  assert.equal(progress.damageScale(buffs,1,false,hp),1.3);
+  hp.current--;
+  assert.equal(progress.damageScale(buffs,1,false,hp),1.3 * 1.6);
+  assert.equal(progress.damageScale(buffs,1,true,hp),1.6);
+  assert.equal(progress.damageScale(buffs,50,false,hp),1.6);
+  const frenzy = compileTrial(['chalice','frenzy']);
+  assert.deepEqual([base,buffs,buffs,buffs,buffs,buffs,frenzy].map(t => progress.onKill(t)),[0,0,0,2,0,0,1]);
 });

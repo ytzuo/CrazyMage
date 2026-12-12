@@ -21,7 +21,7 @@ test('relic filters combine with name, effect and case-insensitive skill search'
   assert.deepEqual(find('全部', '护盾'), ['shell', 'thorn']);
   assert.deepEqual(find('充能', '护盾'), ['thorn']);
   assert.deepEqual(find('生存', 'q'), ['tide']);
-  assert.deepEqual(find('冷却', '12%'), ['dynamo']);
+  assert.deepEqual(find('冷却', '5%'), ['dynamo']);
   assert.deepEqual(find('伤害', '护盾'), []);
   assert.deepEqual(find('全部', ''), Object.keys(RELICS));
 });

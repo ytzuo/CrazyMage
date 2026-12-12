@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { waveDifficulty, bossRestMs } from '../src/game/enemies/difficulty.ts';
 import { enemySpec } from '../src/game/enemies/roster.ts';
+import { compileTrial, trialCooldownRate } from '../src/game/trial/rules.ts';
 import { PLAYER } from '../src/game/config.ts';
 import { ELITE_CONFIG } from '../src/game/enemies/eliteRules.ts';
 
@@ -31,8 +32,18 @@ test('all four bosses hit harder after wave five and recover faster without losi
   }
 });
 
-test('elite and wave recovery use the updated rewards', () => {
+test('elite rewards and relics retain their triggers at reduced values', () => {
   assert.deepEqual([PLAYER.waveHealing, ELITE_CONFIG.killHeal, ELITE_CONFIG.killSkillCooldownCut, ELITE_CONFIG.killExtraUltimateKills],[12,3,.2,1]);
+  const t = compileTrial(['frenzy','storm','anchor','spark','dynamo','chalice','moon']);
+  assert.deepEqual([t.cooldownRate,t.moveRate,t.stationary,t.killCut,t.basicCut,t.killHeal],[1.45,1.2,1.3,.04,.05,2]);
+  assert.ok(t.noWaveHeal && t.ultimateCut === .6);
+});
+
+test('frenzy, storm and altar add their bonuses once', () => {
+  const trial = compileTrial(['frenzy','storm']);
+  assert.equal(trialCooldownRate(trial,false,1),1.45);
+  assert.equal(trialCooldownRate(trial,true,1),1.65);
+  assert.equal(trialCooldownRate(trial,true,1.35),2);
 });
 
 test('final trial hit values leave room for a mistake at base health', () => {

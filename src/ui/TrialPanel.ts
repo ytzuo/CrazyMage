@@ -14,7 +14,7 @@ function seal(symbol: string) {
 
 export function trialPanel(choice: ChoiceBatch): string {
   const wave = choice.kind === 'route' ? choice.wave + 1 : Math.max(1, choice.wave);
-  const title = choice.kind === 'route' ? '选择下一处试炼' : choice.kind === 'pact' ? '禁书的代价'
+  const title = choice.incoming ? `签订「${POWERS[choice.incoming].name}」替换哪一份？` : choice.kind === 'route' ? '选择下一处试炼' : choice.kind === 'pact' ? '禁书的代价'
     : choice.wave === 0 ? '选择初始遗物' : '选择一件遗物';
   const steps = Array.from({ length: TRIAL_WAVES }, (_, i) =>
     `<i class="${i + 1 < wave ? 'past' : i + 1 === wave ? 'current' : ''}">${(i + 1) % 5 === 0 ? '♛' : '◆'}</i>`).join('');
@@ -22,8 +22,8 @@ export function trialPanel(choice: ChoiceBatch): string {
     const card = trialCard(id)!;
     const danger = 'cost' in card;
     const path = 'prize' in card;
-    const label = path ? '分支试炼' : danger ? '禁忌契约' : id === DECLINE ? '放弃契约' : '遗物';
-    const note = path ? card.prize : danger ? card.cost : id === DECLINE ? '不受副作用' : '本局持续生效';
+    const label = path ? '分支试炼' : danger ? choice.incoming ? '移除此契约' : '禁忌契约' : id === DECLINE ? '放弃契约' : '遗物';
+    const note = path ? card.prize : danger ? card.cost : id === DECLINE ? '保留现有契约' : '本局持续生效';
     const tone = danger || id === 'vault' ? 'danger' : id === DECLINE || id === 'spring' ? 'safe' : path ? 'path' : 'gold';
     return `<button data-upgrade="${id}" data-batch="${choice.id}" class="trial-option ${tone}">
       <span class="trial-category">${label}</span>${isRelic(id) ? `<span class="trial-seal relic-seal">${relicIcon(id)}</span>` : seal(card.symbol)}

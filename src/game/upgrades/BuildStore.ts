@@ -1,10 +1,10 @@
-import { DECLINE, isFork, isTrialChoice, pathAt, trialOptions, type TrialChoice, type PathId, type PowerId } from '../trial/rules.ts';
+import { DECLINE, PACTS, isFork, isTrialChoice, pathAt, trialOptions, type TrialChoice, type PathId, type PowerId } from '../trial/rules.ts';
 import type { GameMode } from '../modes.ts';
 import { ELITE_CONFIG } from '../enemies/eliteRules.ts';
 import { applyUpgrade, canAcquire, compileBuild, initialBuild, stacks, type BuildState, type EffectiveBuild } from './build.ts';
 import { UPGRADES, ULTIMATE_UPGRADES, definition, type School } from './definitions.ts';
 export interface HistoryEntry { readonly sequence: number; readonly id: string; readonly wave: number; readonly elapsed: number; readonly level: number }
-export interface ChoiceBatch { readonly id: string; readonly wave: number; readonly kind: 'normal' | 'elite' | 'ultimate' | TrialChoice; readonly options: readonly string[] }
+export interface ChoiceBatch { readonly incoming?: keyof typeof PACTS; readonly id: string; readonly wave: number; readonly kind: 'normal' | 'elite' | 'ultimate' | TrialChoice; readonly options: readonly string[] }
 export interface BuildSnapshot { readonly build: BuildState; readonly effective: EffectiveBuild; readonly history: readonly HistoryEntry[]; readonly choice: ChoiceBatch | null; readonly completedWaves: number; readonly pendingRewards: number; readonly rerolls: number; readonly exhausted: boolean }
 /** Owns atomic choices; previews consume neither wave rewards nor randomness. */
 export class BuildStore {
@@ -78,7 +78,18 @@ export class BuildStore {
     if (choice.kind === 'route') {
       return Object.freeze({ ...next, route: Object.freeze({ wave: choice.wave + 1, id: id as PathId }) });
     }
-    return Object.freeze({ ...next, powers: Object.freeze([...(this.build.powers ?? []), id as PowerId]) });
+    const owned = this.build.powers ?? [];
+    if (this.needsReplacement(choice, id)) return this.build;
+    const powers = choice.incoming
+      ? owned.map(power => power === id ? choice.incoming! : power)
+      : [...owned, id as PowerId];
+    return Object.freeze({ ...next, powers: Object.freeze(powers) });
+  }
+  private needsReplacement(choice: ChoiceBatch, id: string) {
+    return choice.kind === 'pact' && !choice.incoming && id !== DECLINE && this.activePacts().length >= 2;
+  }
+  private activePacts() {
+    return (this.build.powers ?? []).filter(id => Object.hasOwn(PACTS, id));
   }
   reroll(batchId: string): boolean {
     if (!this.choice || this.choice.id !== batchId || this.rerolls <= 0) return false;
@@ -102,10 +113,16 @@ export class BuildStore {
     if (!this.choice || this.choice.id !== batchId || !this.choice.options.includes(id)) return false;
     const card = definition(id);
     if (!isTrialChoice(this.choice.kind) && (!card || !canAcquire(this.build, card))) return false;
+    // A full pact collection requires a second choice before committing the reward.
+    if (this.needsReplacement(this.choice, id)) {
+      this.choice = Object.freeze({ ...this.choice, id: `${this.build.runId}:${++this.batchId}`,
+        incoming: id as keyof typeof PACTS, options: Object.freeze([...this.activePacts(), DECLINE]) });
+      return true;
+    }
     const next = this.selectedBuild(this.choice, id);
     const effective = compileBuild(next);
     const level = !card ? 1 : card.effect.kind === next.school ? next.spellLevel : stacks(next, card);
-    const entry = Object.freeze({ sequence: next.revision, id, wave: this.choice.wave, elapsed, level });
+    const entry = Object.freeze({ sequence: next.revision, id: id === DECLINE ? id : this.choice.incoming ?? id, wave: this.choice.wave, elapsed, level });
     const history = Object.freeze([...this.history.slice(-199), entry]);
     this.rewards.shift();
     this.build = next; this.effective = effective; this.history = history; this.choice = null;

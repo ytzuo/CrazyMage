@@ -108,7 +108,7 @@ export function compileBuild(build: BuildState): EffectiveBuild {
     charge:l.charge?Object.freeze({damage:lightningDamage*(1+0.35*((l.charge??1)-1)),radius:Math.min(420,150+25*((l.charge??1)-1)),targets:Math.min(8,4+(l.charge??1)-1),threshold:3,duration:4000}):null,
   });
   return Object.freeze({ revision: build.revision, school:build.school, fireball, ice, lightning, trial, skill:compileSkill(build,trial), ultimate: compileUltimate(build,trial?.ultimatePower ?? growth),
-    player: Object.freeze({ speed: PLAYER.speed * (trial?.speed ?? 1) * (1 + (endless ? 0.8*(p.speed??0)/(10+(p.speed??0)) : 0.08*(p.speed??0))), maximum: (PLAYER.health + 20 * (p.health ?? 0)) * (trial?.health ?? 1), shield: (trial?.shield ?? 0) + 20 * (p.shield ?? 0) }),
+    player: Object.freeze({ speed: PLAYER.speed * (trial?.speed ?? 1) * (1 + (endless ? 0.8*(p.speed??0)/(10+(p.speed??0)) : 0.08*(p.speed??0))), maximum: (PLAYER.health + 20 * (p.health ?? 0)) * (trial?.health ?? 1), shield: ((trial?.shield ?? 0) + 20 * (p.shield ?? 0)) * (trial?.health ?? 1) }),
     breakdown: Object.freeze([...UPGRADES, ...ULTIMATE_UPGRADES].filter(card => stacks(build, card) > 0).map(card => `${card.name} ×${stacks(build, card)}：${card.description}`)),
   });
 }

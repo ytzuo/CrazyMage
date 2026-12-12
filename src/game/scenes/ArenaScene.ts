@@ -9,7 +9,7 @@ import { isBoss } from '../enemies/roster';
 import { BOSS_PORTRAIT_KEYS, createBossHudSnapshot, type BossHudSnapshot, type BossKind } from '../enemies/bossHud';
 import { BOSS_DEFEAT, BossDefeatFinaleCamera } from '../enemies/BossDefeat';
 import { BOSS_ENTRANCE, BossEntranceDirector, type EntranceTarget } from '../enemies/BossEntrance';
-import { DECLINE, pathAt } from '../trial/rules';
+import { DECLINE, pathAt, trialCooldownRate, TrialProgress } from '../trial/rules';
 import { waveLimit, type GameMode } from '../modes';
 import Phaser from 'phaser';
 import { ARENA, FIREBALL, PLAYER, START_COUNTDOWN_MS, stepStartCountdown, stepWaveClearDelay, waveClearDelayMs, type Direction, type MovementState } from '../config';
@@ -62,6 +62,8 @@ export class ArenaScene extends Phaser.Scene {
   private enemyPositions: { id: number; x: number; y: number; boss: boolean; elite: boolean }[] = [];
   private enemyPositionPool: { id: number; x: number; y: number; boss: boolean; elite: boolean }[] = [];
 
+  private trialProgress = new TrialProgress();
+
   constructor(private movement: MovementInput, private onState: (state: MovementState) => void) {
     super('arena');
   }
@@ -87,7 +89,7 @@ export class ArenaScene extends Phaser.Scene {
     this.stats.reset();
     this.player = new Player(this, (healthLost, shieldLost) => {
       this.stats.recordTaken(healthLost, shieldLost);
-      this.addTrialCharge(this.builds.effectiveBuild.trial?.hurtCharge);
+      if (healthLost > 0) this.addTrialCharge(this.builds.effectiveBuild.trial?.hurtCharge);
       if (healthLost > 0) this.enemies?.effects.shake(110, 0.0032);
     });
     this.spell = new SpellRunner(this, this.builds.effectiveBuild);
@@ -115,15 +117,15 @@ export class ArenaScene extends Phaser.Scene {
       this.stats.recordKill(boss, elite);
       const ready = this.ultimate.charge.ready;
       const trial = this.builds.effectiveBuild.trial;
-      if (trial?.killHeal) this.player.health.heal(trial.killHeal);
+      if (trial?.killHeal) this.player.health.heal(this.trialProgress.onKill(trial));
       if (boss) this.ultimate.charge.fill();
       else {
         this.ultimate.charge.onKill(source);
         if (trial?.killCut) this.skill.reduceCooldown(trial.killCut);
-        if (elite && trial?.eliteRefill) this.skill.refill();
+        if (elite && trial?.eliteCut) this.skill.reduceCooldown(trial.eliteCut);
         if (elite) {
           for (let k = 0; k < ELITE_CONFIG.killExtraUltimateKills; k++) this.ultimate.charge.onKill('spell');
-          this.player.health.heal(ELITE_CONFIG.killHeal);
+          this.player.health.heal(ELITE_CONFIG.killHeal * (trial?.healing ?? 1));
           this.skill.reduceCooldown(ELITE_CONFIG.killSkillCooldownCut);
           this.builds.grantEliteKill();
         }
@@ -161,7 +163,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private completeWaveClear(wave: number, bossDefeated: boolean): void {
     if (!this.builds.effectiveBuild.trial?.noWaveHeal) this.player.health.heal(PLAYER.waveHealing);
-    if (pathAt(this.enemies.trialRoute, wave) === 'spring') this.player.health.heal(45);
+    if (pathAt(this.enemies.trialRoute, wave) === 'spring') this.player.health.heal(45 * (this.builds.effectiveBuild.trial?.healing ?? 1));
     if (this.enemies.waves.cleared === waveLimit(this.mode)) {
       this.audio.play('victory', { combat: false, priority: 3 });
       this.won = true;
@@ -409,9 +411,8 @@ export class ArenaScene extends Phaser.Scene {
     let cooldownRate = this.interactables.cooldownRate;
     const trial = this.builds.effectiveBuild.trial;
     if (trial) {
-      cooldownRate *= trial.cooldownRate * (this.player.moving ? trial.moveRate : 1);
-      if (!this.player.moving) this.enemies.playerDamageScale *= trial.stationary;
-      if (this.player.health.current * 2 <= this.player.health.maximum) this.enemies.playerDamageScale *= trial.lowHealth;
+      cooldownRate = trialCooldownRate(trial, this.player.moving, cooldownRate);
+      this.enemies.playerDamageScale *= this.trialProgress.damageScale(trial, step, this.player.moving, this.player.health);
     }
     const basicAim = attack ?? this.player.aimDirection;
     this.aimIndicator.update(this.player.view.x, this.player.view.y, this.builds.snapshot.build.school,
@@ -522,6 +523,7 @@ export class ArenaScene extends Phaser.Scene {
     this.mode=mode; this.gender=gender; this.mapId=nextMap; this.won=false;
     this.drawArena(nextMap);
     this.interactables.setMap(nextMap);
+    this.trialProgress = new TrialProgress();
     this.builds.reset(school,mode);
     this.stats.reset();
     this.enemies.mode=mode;
@@ -587,8 +589,8 @@ export class ArenaScene extends Phaser.Scene {
     if (!this.ultimate.cast(this.player.view.x, this.player.view.y, this.enemies, aim)) return false;
     this.stats.recordCast('ultimate');
     const trial = this.builds.effectiveBuild.trial;
-    if (trial?.ultimateRefill) this.skill.refill();
-    if (trial?.ultimateHeal) this.player.health.heal(trial.ultimateHeal);
+    if (trial?.ultimateCut) this.skill.reduceCooldown(trial.ultimateCut);
+    if (trial?.ultimateHeal) this.player.health.heal(trial.ultimateHeal * trial.healing);
     this.player.cast(aim, this.builds.snapshot.build.school, 'ultimate');
     if (this.won || this.builds.pendingChoice || this.pendingWaveClears.length > 0) this.movement.setEnabled(false);
     this.publish();
@@ -645,8 +647,11 @@ export class ArenaScene extends Phaser.Scene {
     if (!this.builds.choose(batchId, id, this.enemies.waveClock.elapsedTime)) return false;
     this.audio.play('upgrade_accept', { combat: false, priority: 3 });
     if (id === DECLINE) {
-      this.skill.refill();
-      this.ultimate.charge.fill();
+      this.skill.restoreHalfCharge();
+      this.addTrialCharge(Math.floor(this.ultimate.charge.requiredKills / 2));
+    } else if (this.builds.pendingChoice?.incoming) {
+      this.publish();
+      return true;
     } else if (kind === 'route') {
       this.enemies.trialRoute = this.builds.snapshot.build.route;
     } else {

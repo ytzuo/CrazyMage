@@ -552,8 +552,13 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
 });
 
 panel = new BuildPanel(element('build-overlay'), (batch, id) => {
+  const incoming = latestBuild?.choice?.incoming;
   if (scene.chooseUpgrade(batch, id)) {
-    const card = trialCard(id);
+    if (latestBuild?.choice?.incoming) {
+      syncPause();
+      return;
+    }
+    const card = trialCard(id === DECLINE ? id : incoming ?? id);
     const label = card && 'prize' in card ? '已选择路线' : id === DECLINE ? '已拒绝契约' : '强化完成';
     notice.show(label, card?.name ?? definition(id)!.name, latestBuild!.build.school);
     syncPause();

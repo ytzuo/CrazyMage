@@ -26,7 +26,7 @@ test('each relic has unique transparent PNG artwork shared by selection and inve
   }
   assert.equal(hashes.size, Object.keys(RELICS).length);
   assert.ok(Object.keys(PACTS).every(id => !isRelic(id)));
-  assert.match(ownedPowers(['glass','moon']), /1 件[\s\S]*契约 · 1 份[\s\S]*生命上限减半/);
+  assert.match(ownedPowers(['glass','moon']), /1 件[\s\S]*契约 · 1 份[\s\S]*生命和护盾上限减半/);
   assert.match(ownedPowers(), /尚未获得遗物/);
 });
 

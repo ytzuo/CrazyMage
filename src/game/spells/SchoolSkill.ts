@@ -45,6 +45,9 @@ export class SchoolSkill {
     this.remaining=0;
     if(!wasReady)audioFor(this.scene)?.play('skill_ready',{priority:2,volume:0.4,gap:0.5});
   }
+  restoreHalfCharge():void {
+    this.remaining=Math.max(0,this.remaining-this.spec.cooldown/2);
+  }
   reduceCooldown(fraction:number):void {
     if(this.remaining<=0||fraction<=0)return;
     const wasReady=this.ready;
