@@ -15,7 +15,7 @@ document.querySelector<HTMLButtonElement>('#sample')!.onclick=async()=>{
       const {doc,win,readyMs}=await load();
       doc.querySelector<HTMLButtonElement>('[data-mode="race"]')!.click();
       doc.querySelector<HTMLButtonElement>('[data-gender="male"]')?.click();
-      doc.querySelector<HTMLButtonElement>('[data-school="fire"]')!.click();
+      doc.querySelector<HTMLButtonElement>('#school-overlay button[data-school="fire"]')!.click();
       doc.querySelector<HTMLButtonElement>('#start-run')?.click();
       const key=mode==='movement'?'KeyD':mode==='attack'?'ArrowRight':null;
       if(key)win.dispatchEvent(new KeyboardEvent('keydown',{code:key,key}));
@@ -37,11 +37,23 @@ document.querySelector<HTMLButtonElement>('#check')!.onclick=async()=>{
     assert(get('start-run'),'Launch page missing');
     assert(state().selectingSchool&&state().enemies===0&&state().elapsedTime===0&&loop()==='false','Launch advanced combat');
     assert(doc.querySelector<HTMLAnchorElement>('[data-bestiary]')!.getAttribute('href')==='./bestiary.html','Guide entry missing');
+    const initialMap=doc.querySelector<HTMLButtonElement>('[data-map][aria-pressed="true"]')!;
+    for(const map of doc.querySelectorAll<HTMLButtonElement>('[data-map]')) {
+      map.click();
+      const backdrop=doc.querySelector<SVGElement>('[data-scenery]')!;
+      const landscape=doc.querySelector<SVGElement>('[data-landscape]')!;
+      assert(landscape.dataset.landscape===map.dataset.map,'Wrong full-screen landscape');
+      assert(backdrop.dataset.scenery===map.dataset.map,'Wrong map backdrop');
+      doc.querySelector<HTMLButtonElement>('[data-school][aria-pressed="false"]')!.click();
+      assert(doc.querySelector('[data-landscape]')===landscape,'Changing school rebuilt the landscape');
+      assert(doc.querySelector('[data-scenery]')===backdrop,'Changing school rebuilt the backdrop');
+    }
+    initialMap.click();
     const counts:number[]=[];
     for(const mode of ['race','endless'])for(const gender of ['male','female'])for(const school of ['fire','ice','lightning']) {
       doc.querySelector<HTMLButtonElement>(`[data-mode="${mode}"]`)!.click();
       doc.querySelector<HTMLButtonElement>(`[data-gender="${gender}"]`)!.click();
-      doc.querySelector<HTMLButtonElement>(`[data-school="${school}"]`)!.click();
+      doc.querySelector<HTMLButtonElement>(`#school-overlay button[data-school="${school}"]`)!.click();
       assert(state().selectingSchool&&state().enemies===0&&loop()==='false','Selection started before confirmation');
       assert(doc.querySelector<HTMLButtonElement>(`[data-gender="${gender}"]`)!.getAttribute('aria-pressed')==='true','Wrong selected appearance');
       assert(get('launch-summary').textContent!.includes(school==='fire'?'火焰':school==='ice'?'冰霜':'闪电'),'Launch summary wrong');
@@ -52,8 +64,8 @@ document.querySelector<HTMLButtonElement>('#check')!.onclick=async()=>{
       assert(state().selectingSchool&&state().enemies===0&&state().elapsedTime===0&&loop()==='false','Restart did not clean battle');
     }
     assert(counts.every(n=>n===counts[0]),'Restart accumulates objects');reports.push({check:'12 mode / appearance / school combinations; selections wait for start; duplicate start guarded; restart clean',counts});
-    win.dispatchEvent(new Event('blur'));click('start-run');
-    assert(loop()==='false'&&!get('pause-overlay').hidden,'Start erased focus-loss pause');click('resume');
+    click('start-run');win.dispatchEvent(new Event('blur'));
+    assert(loop()==='false'&&!get('pause-overlay').hidden,'Focus loss did not pause the run');click('resume');
     for(let i=0;i<5;i++) {click('pause');const before=state().elapsedTime;await delay(120);assert(loop()==='false'&&state().elapsedTime===before,'Pause advanced time');click('resume');assert(loop()==='true','Resume failed');}
     win.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD',key:'d'}));win.dispatchEvent(new Event('blur'));click('resume');
     const beforePosition=get('minimap-player').getAttribute('transform');

@@ -1,3 +1,6 @@
+import { launchLandscape } from './LaunchLandscape';
+import { launchStage } from './LaunchStage';
+import { arenaGlyph, crest, guideGlyph } from './LaunchGlyphs';
 import { TRIAL_WAVES } from '../game/trial/rules';
 import { ARENA_MAPS, ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../game/arena/maps';
 import { MODE_NAMES, isGameMode, readRecords, formatTime, type GameMode } from '../game/modes';
@@ -43,15 +46,12 @@ export class SchoolPicker {
     private onInteract?:(school:School,reaction:LaunchReaction)=>void,
   ) {
     this.restore();
-    host.innerHTML=`<section class="launch-shell">
-      <header class="launch-title"><span class="launch-crest" aria-hidden="true">✧</span><h1>失控法师</h1><div class="launch-title-rule" aria-hidden="true"><i></i>◇<i></i></div></header>
+    host.innerHTML=`<div class="launch-landscape" aria-hidden="true"></div>
+    <section class="launch-shell">
+      <header class="launch-title">${crest}<h1>失控法师</h1></header>
       <section class="launch-portrait" aria-label="玩家形象预览">
         <div class="launch-model">
-          <svg class="launch-sanctum" viewBox="0 0 640 600" fill="none" aria-hidden="true">
-            <g class="sanctum-stone"><path d="M66 536V264C66 110 173 38 320 12C467 38 574 110 574 264V536M93 521V268C93 139 188 68 320 41C452 68 547 139 547 268V521M30 530H128M512 530H610M42 541H119M521 541H598"/><path d="M66 290H93M66 372H93M66 454H93M547 290H574M547 372H574M547 454H574M97 154L119 171M159 79L176 101M543 154L521 171M481 79L464 101"/></g>
-            <g class="sanctum-seal"><circle cx="320" cy="281" r="190"/><circle cx="320" cy="281" r="178" stroke-dasharray="2 15"/><circle cx="320" cy="281" r="151"/><path d="M320 91L485 376H155ZM320 471L155 186H485Z"/><path d="M320 65V87M320 475V497M104 281H126M514 281H536M167 128L183 144M457 418L473 434M167 434L183 418M457 144L473 128"/></g>
-            <g class="sanctum-floor"><ellipse cx="320" cy="512" rx="238" ry="49"/><ellipse cx="320" cy="512" rx="210" ry="38"/><path d="M82 512L320 474L558 512L320 550ZM320 463V561M110 494L530 531M110 531L530 494"/></g>
-          </svg>
+          <div class="launch-stage" aria-hidden="true"></div>
           <span class="launch-pulse-ring" aria-hidden="true"></span>
           <span class="launch-pulse-ring launch-pulse-ring-2" aria-hidden="true"></span>
           <span class="launch-orbit" aria-hidden="true"><i class="launch-wisp"></i></span>
@@ -61,15 +61,15 @@ export class SchoolPicker {
           <span class="launch-spell-effect launch-firebolt" aria-hidden="true"></span><span class="launch-spell-effect launch-icebolt" aria-hidden="true"></span>
           <svg class="launch-spell-effect launch-bolt" viewBox="0 0 160 70" fill="none" aria-hidden="true"><path d="M0 38L32 24L26 40L73 32L65 47L113 39L104 56L157 41M73 32L83 12L80 24L108 8"/></svg>
         </div>
-        <div class="launch-model-label"><span id="launch-appearance"></span><strong id="launch-school-name"></strong><span id="launch-spell"></span></div>
+        <div class="launch-model-label"><strong id="launch-school-name"></strong><span id="launch-spell"></span></div>
+        <div class="launch-genders" role="group" aria-label="玩家形象"><button data-gender="male" aria-pressed="true">男法师</button><button data-gender="female" aria-pressed="false">女法师</button></div>
       </section>
       <section class="launch-settings" aria-label="本局选择">
         <div class="launch-mode-options" role="group" aria-label="游戏模式"><button data-mode="race" aria-pressed="true"><span>竞速</span><small>20 波</small></button><button data-mode="endless" aria-pressed="false"><span>无尽</span><small aria-hidden="true">∞</small></button><button data-mode="trial" aria-pressed="false"><span>失控试炼</span><small>3 幕</small></button></div>
         <div class="launch-maps" role="group" aria-label="试验场地图">${ARENA_MAPS.map(id => {
           const spec = ARENA_MAP_SPECS[id];
-          return `<button class="launch-map map-${id}" data-map="${id}" aria-pressed="${id === DEFAULT_MAP}" aria-label="选择${spec.name}"><span class="map-sym" aria-hidden="true">${spec.symbol}</span><span>${spec.shortName}</span></button>`;
+          return `<button class="launch-map map-${id}" data-map="${id}" aria-pressed="${id === DEFAULT_MAP}" aria-label="选择${spec.name}">${arenaGlyph(id)}<span>${spec.shortName}</span></button>`;
         }).join('')}</div>
-        <div class="launch-genders" role="group" aria-label="玩家形象"><button data-gender="male" aria-pressed="true">男法师</button><span aria-hidden="true">/</span><button data-gender="female" aria-pressed="false">女法师</button></div>
         <div class="launch-schools" role="group" aria-label="法术流派">${SCHOOLS.map(school=>{
           const symbol=school==='fire'
             ? '<path d="M33 5C37 20 18 24 22 38C13 33 14 25 15 21C3 35 10 54 30 55C51 56 58 32 43 20C45 31 38 34 36 30C33 24 43 17 33 5Z"/><path class="sigil-core" d="M31 34C33 41 25 42 27 49C37 52 42 43 36 38C37 44 33 43 31 34Z"/>'
@@ -81,9 +81,9 @@ export class SchoolPicker {
         <p id="launch-record" class="launch-record"></p>
         <div class="launch-start"><p id="launch-summary" class="launch-sr-only" aria-live="polite"></p><button id="start-run" disabled><span aria-hidden="true">✦</span>开始试验<span aria-hidden="true">✦</span></button></div>
         <nav class="launch-guides" aria-label="图鉴">
-          <a class="launch-guide" data-bestiary href="./bestiary.html"><span aria-hidden="true">◇</span>敌人图鉴</a>
-          <a class="launch-guide" data-upgrades href="./upgrades.html"><span aria-hidden="true">✧</span>强化图鉴</a>
-          <a class="launch-guide" data-relics href="./relics.html"><span aria-hidden="true">◈</span>遗物图鉴</a>
+          <a class="launch-guide" data-bestiary href="./bestiary.html">${guideGlyph('bestiary')}敌人图鉴</a>
+          <a class="launch-guide" data-upgrades href="./upgrades.html">${guideGlyph('upgrades')}强化图鉴</a>
+          <a class="launch-guide" data-relics href="./relics.html">${guideGlyph('relics')}遗物图鉴</a>
         </nav>
       </section>
     </section>`;
@@ -117,7 +117,7 @@ export class SchoolPicker {
         event.preventDefault();this.triggerReaction();return;
       }
       if(event.key!=='Tab')return;
-      const buttons=[...host.querySelectorAll<HTMLElement>('button:not(:disabled),a[href]')];
+      const buttons=[...host.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],[data-mage-interact]')];
       const current=buttons.indexOf(document.activeElement as HTMLElement);
       event.preventDefault();buttons[(current+(event.shiftKey?-1:1)+buttons.length)%buttons.length]?.focus();
     },{signal:this.abort.signal});
@@ -212,8 +212,12 @@ export class SchoolPicker {
     for(const button of this.host.querySelectorAll<HTMLButtonElement>('[data-map]'))button.setAttribute('aria-pressed',String(button.dataset.map===this.map));
     for(const button of this.host.querySelectorAll<HTMLButtonElement>('[data-school]'))button.setAttribute('aria-pressed',String(button.dataset.school===this.school));
     this.host.dataset.launchSchool=this.school;
-    this.host.dataset.launchMap=this.map;
-    this.host.querySelector('#launch-appearance')!.textContent=this.gender==='male'?'男法师':'女法师';
+    const stage=this.host.querySelector<HTMLElement>('.launch-stage')!;
+    if(this.host.dataset.launchMap!==this.map || !stage.firstElementChild){
+      this.host.querySelector('.launch-landscape')!.innerHTML=launchLandscape(this.map);
+      stage.innerHTML=launchStage(this.map);
+      this.host.dataset.launchMap=this.map;
+    }
     this.host.querySelector('#launch-school-name')!.textContent=SCHOOL_INFO[this.school].name+'法师';
     this.host.querySelector('#launch-spell')!.textContent=SCHOOL_INFO[this.school].spell;
     this.host.querySelector('#launch-summary')!.textContent=`${MODE_NAMES[this.mode]} · ${ARENA_MAP_SPECS[this.map].name} · ${this.gender==='male'?'男法师':'女法师'} · ${SCHOOL_INFO[this.school].name}`;
