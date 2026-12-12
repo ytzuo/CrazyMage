@@ -52,14 +52,18 @@ export class FoundryRig {
       this.leftBellows.setTexture(enraged ? FOUNDRY_ART.brokenBellows : FOUNDRY_ART.bellows);
     }
     this.enemy.body.setVisible(false);
-    const bounce = Math.cos(this.gait * 2) * this.stride * 1.8;
+    const lift = Math.sin(stomp * Math.PI / 2);
+    const bounce = Math.cos(this.gait * 2) * this.stride * 1.8 - lift * 4 - firingPressure * 3;
     const pressure = Math.sin(this.idle);
     for (let i = 0; i < FOUNDRY_FEET.length; i++) {
       const { x, y, phase } = FOUNDRY_FEET[i];
       const stride = Math.sin(this.gait + phase) * this.stride;
-      this.feet[i].setPosition(x, y + 8 * stride - (i === 3 ? 9 * Math.sin(stomp * Math.PI / 2) : 0)).setRotation(0.11 * stride);
+      this.feet[i].setPosition(x, y + 8 * stride - (i === 3 ? 9 * lift : 0)).setRotation(0.11 * stride);
     }
     this.hull.y = bounce;
+    this.hull.setRotation(-lift * 0.055);
+    this.leftBellows.setRotation(enraged ? -0.18 + pressure * 0.04 : -firingPressure * 0.12);
+    this.rightBellows.setRotation(firingPressure * 0.12 + lift * 0.08);
     this.leftBellows.setPosition(-55 - pressure * (enraged ? 0.5 : 2), -10 + bounce)
       .setScale(this.scale * (1 + pressure * (enraged ? 0.015 : 0.07) - firingPressure * (enraged ? 0.03 : 0.22)), this.scale);
     this.rightBellows.setPosition(55 + pressure * 2, -10 + bounce)

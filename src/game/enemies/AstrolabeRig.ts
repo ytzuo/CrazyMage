@@ -17,6 +17,8 @@ export interface AstrolabePose {
 export class AstrolabeRig {
   readonly parts: Phaser.GameObjects.Image[] = [];
   private time = 0;
+  private dial = 0;
+  private target = 0;
   private enraged = false;
   private tinted = false;
   private fill = false;
@@ -38,6 +40,9 @@ export class AstrolabeRig {
 
   advance(delta: number): void {
     this.time = (this.time + delta) % 60000;
+    // Follow the shortest arc, including when the sweep crosses ±π.
+    const diff = this.target - this.dial;
+    this.dial += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-delta / 75));
   }
 
   pose(state: AstrolabePose): void {
@@ -94,7 +99,10 @@ export class AstrolabeRig {
     }
 
     const cy = -8 + bob;
-    e.body.setVisible(true).setAlpha(1).setPosition(0, cy).setScale(scale).setRotation(Math.sin(t * 1.5) * 0.025);
+    const tracking = !state.venting && (state.move === 'sweep' || state.move === 'cross');
+    this.target = tracking ? state.sweepAngle + Math.PI / 4 : Math.sin(t * 1.5) * 0.025;
+    if (tracking && state.sweeping) this.dial = this.target;
+    e.body.setVisible(true).setAlpha(1).setPosition(0, cy).setScale(scale).setRotation(this.dial);
 
     // Outer ring halves rotate around (0, cy) and separate radially along their local Y axis.
     const sinR = Math.sin(outerRot), cosR = Math.cos(outerRot);

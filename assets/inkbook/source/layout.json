@@ -1,0 +1,811 @@
+{
+  "sizes": {
+    "mage-body-detail": [
+      256,
+      384
+    ],
+    "mage-body-detail-cape": [
+      256,
+      384
+    ],
+    "mage-body-detail-torso": [
+      256,
+      384
+    ],
+    "mage-body-detail-arm": [
+      256,
+      384
+    ],
+    "mage-body-detail-head": [
+      256,
+      384
+    ],
+    "mage-body-detail-left": [
+      52,
+      66
+    ],
+    "mage-body-detail-right": [
+      52,
+      66
+    ],
+    "mage-body-fire-female-detail": [
+      256,
+      384
+    ],
+    "mage-body-fire-female-detail-cape": [
+      256,
+      384
+    ],
+    "mage-body-fire-female-detail-torso": [
+      256,
+      384
+    ],
+    "mage-body-fire-female-detail-arm": [
+      256,
+      384
+    ],
+    "mage-body-fire-female-detail-head": [
+      256,
+      384
+    ],
+    "mage-body-fire-female-detail-left": [
+      52,
+      66
+    ],
+    "mage-body-fire-female-detail-right": [
+      52,
+      66
+    ],
+    "mage-staff-detail": [
+      128,
+      224
+    ],
+    "mage-body-ice-detail": [
+      256,
+      384
+    ],
+    "mage-body-ice-detail-cape": [
+      256,
+      384
+    ],
+    "mage-body-ice-detail-torso": [
+      256,
+      384
+    ],
+    "mage-body-ice-detail-arm": [
+      256,
+      384
+    ],
+    "mage-body-ice-detail-head": [
+      256,
+      384
+    ],
+    "mage-body-ice-detail-left": [
+      52,
+      66
+    ],
+    "mage-body-ice-detail-right": [
+      52,
+      66
+    ],
+    "mage-body-ice-female-detail": [
+      256,
+      384
+    ],
+    "mage-body-ice-female-detail-cape": [
+      256,
+      384
+    ],
+    "mage-body-ice-female-detail-torso": [
+      256,
+      384
+    ],
+    "mage-body-ice-female-detail-arm": [
+      256,
+      384
+    ],
+    "mage-body-ice-female-detail-head": [
+      256,
+      384
+    ],
+    "mage-body-ice-female-detail-left": [
+      52,
+      66
+    ],
+    "mage-body-ice-female-detail-right": [
+      52,
+      66
+    ],
+    "mage-staff-ice-detail": [
+      128,
+      224
+    ],
+    "mage-body-lightning-detail": [
+      256,
+      384
+    ],
+    "mage-body-lightning-detail-cape": [
+      256,
+      384
+    ],
+    "mage-body-lightning-detail-torso": [
+      256,
+      384
+    ],
+    "mage-body-lightning-detail-arm": [
+      256,
+      384
+    ],
+    "mage-body-lightning-detail-head": [
+      256,
+      384
+    ],
+    "mage-body-lightning-detail-left": [
+      52,
+      66
+    ],
+    "mage-body-lightning-detail-right": [
+      52,
+      66
+    ],
+    "mage-body-lightning-female-detail": [
+      256,
+      384
+    ],
+    "mage-body-lightning-female-detail-cape": [
+      256,
+      384
+    ],
+    "mage-body-lightning-female-detail-torso": [
+      256,
+      384
+    ],
+    "mage-body-lightning-female-detail-arm": [
+      256,
+      384
+    ],
+    "mage-body-lightning-female-detail-head": [
+      256,
+      384
+    ],
+    "mage-body-lightning-female-detail-left": [
+      52,
+      66
+    ],
+    "mage-body-lightning-female-detail-right": [
+      52,
+      66
+    ],
+    "mage-staff-lightning-detail": [
+      128,
+      224
+    ],
+    "enemy-bomber-detail": [
+      256,
+      256
+    ],
+    "enemy-bomber-detail-chain": [
+      256,
+      256
+    ],
+    "enemy-priest-detail": [
+      256,
+      256
+    ],
+    "enemy-priest-detail-ward": [
+      256,
+      256
+    ],
+    "weaver-torso": [
+      128,
+      128
+    ],
+    "weaver-torso-enraged": [
+      128,
+      128
+    ],
+    "weaver-arm": [
+      96,
+      48
+    ],
+    "weaver-fragment": [
+      40,
+      48
+    ],
+    "weaver-core": [
+      48,
+      48
+    ],
+    "enemy-weaver-detail": [
+      192,
+      192
+    ],
+    "enemy-weaver-enraged-detail": [
+      192,
+      192
+    ],
+    "astro-outer-top": [
+      160,
+      96
+    ],
+    "astro-outer-bottom": [
+      160,
+      96
+    ],
+    "astro-inner": [
+      112,
+      112
+    ],
+    "astro-torso": [
+      128,
+      128
+    ],
+    "astro-core": [
+      64,
+      64
+    ],
+    "astro-needle": [
+      48,
+      48
+    ],
+    "astro-anchor": [
+      64,
+      64
+    ],
+    "enemy-astrolabe-detail": [
+      192,
+      192
+    ],
+    "astro-outer-top-enraged": [
+      160,
+      96
+    ],
+    "astro-outer-bottom-enraged": [
+      160,
+      96
+    ],
+    "astro-inner-enraged": [
+      112,
+      112
+    ],
+    "astro-torso-enraged": [
+      128,
+      128
+    ],
+    "astro-core-enraged": [
+      64,
+      64
+    ],
+    "astro-needle-enraged": [
+      48,
+      48
+    ],
+    "astro-anchor-enraged": [
+      64,
+      64
+    ],
+    "enemy-astrolabe-enraged-detail": [
+      192,
+      192
+    ],
+    "enemy-chaser-detail": [
+      256,
+      256
+    ],
+    "enemy-swift-detail": [
+      256,
+      256
+    ],
+    "enemy-ranged-detail": [
+      256,
+      256
+    ],
+    "enemy-brute-detail": [
+      256,
+      256
+    ],
+    "enemy-artillery-detail": [
+      256,
+      256
+    ],
+    "enemy-whirlwind-detail": [
+      256,
+      256
+    ],
+    "enemy-burrower-detail": [
+      256,
+      256
+    ],
+    "enemy-hook-detail": [
+      256,
+      256
+    ],
+    "guardian-torso": [
+      128,
+      128
+    ],
+    "guardian-torso-enraged": [
+      128,
+      128
+    ],
+    "guardian-arm-left": [
+      64,
+      64
+    ],
+    "guardian-arm-left-enraged": [
+      64,
+      64
+    ],
+    "guardian-leg-left": [
+      48,
+      48
+    ],
+    "guardian-plate-left": [
+      48,
+      64
+    ],
+    "guardian-arm-right": [
+      64,
+      64
+    ],
+    "guardian-arm-right-enraged": [
+      64,
+      64
+    ],
+    "guardian-leg-right": [
+      48,
+      48
+    ],
+    "guardian-plate-right": [
+      48,
+      64
+    ],
+    "guardian-core": [
+      64,
+      64
+    ],
+    "enemy-boss-detail": [
+      128,
+      128
+    ],
+    "enemy-boss-enraged-detail": [
+      128,
+      128
+    ],
+    "enemy-artillery-detail-triple": [
+      256,
+      256
+    ],
+    "enemy-chaser-detail-splitter": [
+      256,
+      256
+    ],
+    "enemy-swift-detail-dasher": [
+      256,
+      256
+    ],
+    "enemy-ranged-detail-volley": [
+      256,
+      256
+    ],
+    "enemy-brute-detail-guardian": [
+      256,
+      256
+    ],
+    "enemy-whirlwind-detail-gale": [
+      256,
+      256
+    ],
+    "enemy-burrower-detail-spine": [
+      256,
+      256
+    ],
+    "enemy-hook-detail-tether": [
+      256,
+      256
+    ],
+    "enemy-chaser-detail-torso": [
+      256,
+      256
+    ],
+    "enemy-chaser-detail-left": [
+      64,
+      84
+    ],
+    "enemy-chaser-detail-right": [
+      64,
+      84
+    ],
+    "enemy-chaser-detail-arm-left": [
+      256,
+      256
+    ],
+    "enemy-chaser-detail-arm-right": [
+      256,
+      256
+    ],
+    "enemy-chaser-detail-splitter-torso": [
+      256,
+      256
+    ],
+    "enemy-chaser-detail-splitter-left": [
+      64,
+      84
+    ],
+    "enemy-chaser-detail-splitter-right": [
+      64,
+      84
+    ],
+    "enemy-chaser-detail-splitter-arm-left": [
+      256,
+      256
+    ],
+    "enemy-chaser-detail-splitter-arm-right": [
+      256,
+      256
+    ],
+    "enemy-swift-detail-torso": [
+      256,
+      256
+    ],
+    "enemy-swift-detail-left": [
+      88,
+      82
+    ],
+    "enemy-swift-detail-right": [
+      88,
+      82
+    ],
+    "enemy-swift-detail-arm-left": [
+      256,
+      256
+    ],
+    "enemy-swift-detail-arm-right": [
+      256,
+      256
+    ],
+    "enemy-swift-detail-dasher-torso": [
+      256,
+      256
+    ],
+    "enemy-swift-detail-dasher-left": [
+      88,
+      82
+    ],
+    "enemy-swift-detail-dasher-right": [
+      88,
+      82
+    ],
+    "enemy-swift-detail-dasher-arm-left": [
+      256,
+      256
+    ],
+    "enemy-swift-detail-dasher-arm-right": [
+      256,
+      256
+    ],
+    "enemy-brute-detail-torso": [
+      256,
+      256
+    ],
+    "enemy-brute-detail-left": [
+      52,
+      52
+    ],
+    "enemy-brute-detail-right": [
+      52,
+      52
+    ],
+    "enemy-brute-detail-arm-left": [
+      256,
+      256
+    ],
+    "enemy-brute-detail-arm-right": [
+      256,
+      256
+    ],
+    "enemy-brute-detail-guardian-torso": [
+      256,
+      256
+    ],
+    "enemy-brute-detail-guardian-left": [
+      52,
+      52
+    ],
+    "enemy-brute-detail-guardian-right": [
+      52,
+      52
+    ],
+    "enemy-brute-detail-guardian-arm-left": [
+      256,
+      256
+    ],
+    "enemy-brute-detail-guardian-arm-right": [
+      256,
+      256
+    ],
+    "enemy-whirlwind-detail-torso": [
+      256,
+      256
+    ],
+    "enemy-whirlwind-detail-left": [
+      60,
+      76
+    ],
+    "enemy-whirlwind-detail-right": [
+      60,
+      76
+    ],
+    "enemy-whirlwind-detail-arm-left": [
+      256,
+      256
+    ],
+    "enemy-whirlwind-detail-arm-right": [
+      256,
+      256
+    ],
+    "enemy-whirlwind-detail-gale-torso": [
+      256,
+      256
+    ],
+    "enemy-whirlwind-detail-gale-left": [
+      60,
+      76
+    ],
+    "enemy-whirlwind-detail-gale-right": [
+      60,
+      76
+    ],
+    "enemy-whirlwind-detail-gale-arm-left": [
+      256,
+      256
+    ],
+    "enemy-whirlwind-detail-gale-arm-right": [
+      256,
+      256
+    ],
+    "enemy-bomber-detail-torso": [
+      256,
+      256
+    ],
+    "enemy-bomber-detail-left": [
+      50,
+      64
+    ],
+    "enemy-bomber-detail-right": [
+      50,
+      64
+    ],
+    "enemy-bomber-detail-chain-torso": [
+      256,
+      256
+    ],
+    "enemy-bomber-detail-chain-left": [
+      50,
+      64
+    ],
+    "enemy-bomber-detail-chain-right": [
+      50,
+      64
+    ],
+    "enemy-ranged-detail-torso": [
+      256,
+      256
+    ],
+    "enemy-ranged-detail-focus": [
+      256,
+      256
+    ],
+    "enemy-ranged-detail-volley-torso": [
+      256,
+      256
+    ],
+    "enemy-ranged-detail-volley-focus": [
+      256,
+      256
+    ],
+    "enemy-artillery-detail-torso": [
+      256,
+      256
+    ],
+    "enemy-artillery-detail-focus": [
+      256,
+      256
+    ],
+    "enemy-artillery-detail-triple-torso": [
+      256,
+      256
+    ],
+    "enemy-artillery-detail-triple-focus": [
+      256,
+      256
+    ],
+    "enemy-priest-detail-torso": [
+      256,
+      256
+    ],
+    "enemy-priest-detail-focus": [
+      256,
+      256
+    ],
+    "enemy-priest-detail-ward-torso": [
+      256,
+      256
+    ],
+    "enemy-priest-detail-ward-focus": [
+      256,
+      256
+    ],
+    "enemy-hook-detail-torso": [
+      256,
+      256
+    ],
+    "enemy-hook-detail-focus": [
+      256,
+      256
+    ],
+    "enemy-hook-detail-tether-torso": [
+      256,
+      256
+    ],
+    "enemy-hook-detail-tether-focus": [
+      256,
+      256
+    ],
+    "enemy-worm-hole": [
+      192,
+      96
+    ],
+    "enemy-burrower-detail-worm-head": [
+      128,
+      128
+    ],
+    "enemy-burrower-detail-worm-seg": [
+      128,
+      128
+    ],
+    "enemy-burrower-detail-worm-tail": [
+      128,
+      128
+    ],
+    "enemy-burrower-detail-spine-worm-head": [
+      128,
+      128
+    ],
+    "enemy-burrower-detail-spine-worm-seg": [
+      128,
+      128
+    ],
+    "enemy-burrower-detail-spine-worm-tail": [
+      128,
+      128
+    ],
+    "foundry-hull": [
+      240,
+      336
+    ],
+    "foundry-grate-glow": [
+      168,
+      52
+    ],
+    "foundry-foot": [
+      80,
+      84
+    ],
+    "foundry-bellows": [
+      140,
+      136
+    ],
+    "foundry-bellows-broken": [
+      140,
+      136
+    ],
+    "enemy-foundry-detail": [
+      340,
+      344
+    ],
+    "enemy-foundry-enraged-detail": [
+      340,
+      344
+    ],
+    "elite-crown": [
+      48,
+      48
+    ]
+  },
+  "legs": {
+    "chaser": {
+      "y": 94,
+      "left": 30,
+      "right": 66,
+      "width": 32,
+      "pivotLeft": 46,
+      "pivotRight": 82
+    },
+    "swift": {
+      "y": 95,
+      "left": 20,
+      "right": 64,
+      "width": 44,
+      "pivotLeft": 44,
+      "pivotRight": 84
+    },
+    "brute": {
+      "y": 110,
+      "left": 34,
+      "right": 73,
+      "width": 26,
+      "pivotLeft": 46,
+      "pivotRight": 85
+    },
+    "bomber": {
+      "y": 104,
+      "left": 33,
+      "right": 72,
+      "width": 25,
+      "pivotLeft": 46,
+      "pivotRight": 84
+    },
+    "whirlwind": {
+      "y": 98,
+      "left": 31,
+      "right": 67,
+      "width": 30,
+      "pivotLeft": 46,
+      "pivotRight": 82
+    }
+  },
+  "arms": {
+    "chaser": {
+      "leftPivotX": 31,
+      "leftPivotY": 66,
+      "rightPivotX": 97,
+      "rightPivotY": 66
+    },
+    "swift": {
+      "leftPivotX": 35,
+      "leftPivotY": 65,
+      "rightPivotX": 93,
+      "rightPivotY": 65
+    },
+    "brute": {
+      "leftPivotX": 28,
+      "leftPivotY": 68,
+      "rightPivotX": 100,
+      "rightPivotY": 68
+    },
+    "whirlwind": {
+      "leftPivotX": 32,
+      "leftPivotY": 64,
+      "rightPivotX": 96,
+      "rightPivotY": 64
+    }
+  },
+  "focus": {
+    "ranged": {
+      "pivotX": 92,
+      "pivotY": 80,
+      "behind": false
+    },
+    "artillery": {
+      "pivotX": 64,
+      "pivotY": 21,
+      "behind": false
+    },
+    "hook": {
+      "pivotX": 98,
+      "pivotY": 66,
+      "behind": false
+    },
+    "priest": {
+      "pivotX": 64,
+      "pivotY": 31,
+      "behind": false
+    }
+  },
+  "ward": {
+    "pivotX": 64,
+    "pivotY": 38,
+    "behind": true
+  }
+}

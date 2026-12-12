@@ -42,9 +42,9 @@ export function enemyArmLayout(kind: EnemyKind): EnemyArmLayout | null {
 }
 
 export function enemyFocusLayout(kind: EnemyKind, variant: EnemyVariant = 'normal'): EnemyFocusLayout | null {
-  if (kind === 'ranged') return { pivotX: 100, pivotY: 72, behind: false };
+  if (kind === 'ranged') return { pivotX: 92, pivotY: 80, behind: false };
   if (kind === 'artillery') return { pivotX: 64, pivotY: 21, behind: false };
-  if (kind === 'priest') return variant === 'ward' ? { pivotX: 64, pivotY: 38, behind: true } : { pivotX: 98, pivotY: 40, behind: false };
+  if (kind === 'priest') return variant === 'ward' ? { pivotX: 64, pivotY: 38, behind: true } : { pivotX: 64, pivotY: 31, behind: false };
   if (kind === 'hook') return { pivotX: 98, pivotY: 66, behind: false };
   return null;
 }
@@ -113,7 +113,7 @@ export interface EnemyPoseOutput {
 }
 
 /**
- * Pure active-time pose solver for all seven regular enemy archetypes and variants.
+ * Pure active-time pose solver for regular enemy archetypes and variants.
  * Affects display transforms only; collision bounds, speeds, and attack timings stay untouched.
  */
 export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
@@ -461,7 +461,7 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
       sy *= 1 - furnace * 0.022;
     }
     if (charge > 0) {
-      const pulse = Math.sin(windupMs / 46) * 0.055 * charge;
+      const pulse = Math.sin(windupMs / 60 + charge * charge * 8) * 0.055 * charge;
       const shudder = Math.sin(windupMs * 0.14) * 2.6 * charge;
       const swell = 1 + charge * 0.24 + pulse;
       bodyX += shudder;
@@ -489,9 +489,10 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
       rotation += (aimX < 0 ? -1 : 1) * (-charge * 0.1 + strike * -0.18);
     }
 
-    focusX = dirSign * (charge * 5 - strike * 6);
-    focusY = Math.sin(idlePhase * 2.6 - 0.8) * 2.8 - charge * 4.5 + strike * 2;
-    focusRotation = dirSign * (Math.sin(idlePhase * 2.1) * 0.05 + activeWalk * 0.08 + charge * 0.26 - strike * 0.34);
+    const volley = variant === 'volley' ? Math.sin(charge * Math.PI * 3) : 0;
+    focusX = dirSign * (charge * 2 - strike * 3 + volley);
+    focusY = Math.sin(idlePhase * 2.6 - 0.8) * 1.4 - charge * 2 + strike * 2;
+    focusRotation = dirSign * (Math.sin(idlePhase * 2.1) * 0.05 + activeWalk * 0.08 + charge * (0.26 + aimY * 0.46) + volley * 0.18 - strike * 0.34);
     focusScaleX = 1 + charge * 0.08 + strike * 0.12;
     focusScaleY = 1 + charge * 0.08 + strike * 0.12;
     shadowScaleX = 0.94 - hover * 0.06;
@@ -510,7 +511,7 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
     const orbSway = Math.cos(idlePhase * 1.9) * (variant === 'triple' ? 2.4 : 1.6);
     focusX = orbSway;
     focusY = orbBob - charge * 7.5 + strike * 3.5;
-    focusRotation = Math.sin(idlePhase * 1.9) * (variant === 'triple' ? 0.09 : 0.14) + charge * dirSign * 0.12;
+    focusRotation = Math.sin(idlePhase * 1.9) * (variant === 'triple' ? 0.09 : 0.14) + charge * dirSign * (variant === 'triple' ? Math.PI * 2 / 3 : 0.12);
     const focusPulse = 1 + Math.sin(idlePhase * 4.2) * 0.04 + charge * 0.16 + strike * 0.14;
     focusScaleX = focusPulse;
     focusScaleY = focusPulse;
@@ -564,6 +565,14 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
     focusScaleX = 1 + charge * 0.1 + strike * 0.15;
     focusScaleY = 1 + charge * 0.1 + strike * 0.15;
     shadowScaleX = 0.94 - hover * 0.05;
+  }
+
+  // Short paper shoulder tabs must stay inside the torso even at full extension.
+  if (enemyArmLayout(kind)) {
+    leftArmX *= 0.32;
+    leftArmY *= 0.32;
+    rightArmX *= 0.32;
+    rightArmY *= 0.32;
   }
 
   if (flash > 0) {

@@ -6,6 +6,8 @@ export interface GuardianPose {move:GuardianMove|null;charge:number;dashing:bool
 /** Seven cached images per guardian; actor container owns their lifetime. */
 export class GuardianRig {
   readonly parts:Phaser.GameObjects.Image[]=[];
+  private aperture=0;
+  private exposed=false;
   private phase=0;private time=0;private amount=0;private facing=1;
   private scale=1;private flip=1;private bob=0;
   private tinted=false;private fill=false;private tint=0xffffff;
@@ -18,12 +20,14 @@ export class GuardianRig {
   }
   advance(delta:number,dx:number,dy:number):void {
     if(delta<=0)return;this.time=(this.time+delta)%10000;
+    this.aperture+=(Number(this.exposed)-this.aperture)*(1-Math.exp(-delta/55));
     const distance=Math.hypot(dx,dy);this.amount+=(Number(distance>.001)-this.amount)*(1-Math.exp(-delta/100));
     if(this.amount<.001)this.amount=0;
     this.phase=(this.phase+distance/85*Math.PI*2)%(Math.PI*2);if(Math.abs(dx)>.001)this.facing=dx<0?-1:1;
   }
   pose(state:GuardianPose):void {
     const {enemy}=this,base=enemyArtScale('boss',enemy.spec.radius),flip=(state.move?enemy.aim.x<0:this.facing<0)?-1:1;
+    this.exposed=state.exposed;
     const stride=Math.sin(this.phase)*this.amount,bob=Math.abs(Math.cos(this.phase))*this.amount*1.4;
     const strike=Math.sin(Math.PI*(1-enemy.attackTime/230))*Number(enemy.attackTime>0);
     const lean=state.dashing?.17:state.exposed?.035:state.move==='sweep'?-.13*state.charge:.045*stride;
@@ -31,7 +35,7 @@ export class GuardianRig {
     if(enemy.body.texture.key!==torso)enemy.body.setTexture(torso);
     for(let i=2;i<4;i++){const key=`guardian-arm-${i===2?'left':'right'}${state.enraged?'-enraged':''}`;if(this.parts[i].texture.key!==key)this.parts[i].setTexture(key);}
     enemy.body.setVisible(true).setAlpha(1).setFlipX(flip<0)
-      .setPosition(0,-3-bob+(state.exposed?4:0)).setScale(base*(1+strike*.05),base*(1-state.charge*.05)).setRotation(lean*flip);
+      .setPosition(0,-3-bob+4*this.aperture).setScale(base*(1+strike*.05),base*(1-state.charge*.05)).setRotation(lean*flip);
     for(const part of this.parts)part.setVisible(true);
     this.scale=base;this.flip=flip;this.bob=bob;
     const lifting=state.move==='stomp'?state.charge*15:0;
@@ -39,8 +43,10 @@ export class GuardianRig {
     this.place(2,-42,-25,state.move==='sweep'&&!state.secondSweep?-state.charge*.9+strike*1.3:state.dashing?-.4:-stride*.09,.5,.125);
     this.place(3,43,-23,state.move==='sweep'&&state.secondSweep?state.charge*.9-strike*1.3:state.move==='rupture'?-state.charge*.5:state.dashing?.4:stride*.09,.5,.125);
     this.parts[2].setScale(base*1.12);
-    const core=this.parts[4];core.setPosition(0,1-bob).setScale(base*(state.exposed?1.1+Math.sin(this.time/110)*.06:1)).setAlpha(state.exposed?1:.72);
-    const open=state.exposed?19:0;this.place(5,-9-open,2,state.exposed?-.45:0);this.place(6,9+open,2,state.exposed?.45:0);
+    const core=this.parts[4];core.setPosition(0,1-bob+4*this.aperture).setScale(base*(state.exposed?1.1+Math.sin(this.time/110)*.06:1)).setAlpha(state.exposed?1:.72);
+    const open=19*this.aperture, drop=2+4*this.aperture/base;
+    this.place(5,-9-open,drop,-.45*this.aperture);
+    this.place(6,9+open,drop,.45*this.aperture);
     this.syncTint();
   }
   private place(i:number,x:number,y:number,rotation:number,ox=.5,oy=.5):void {

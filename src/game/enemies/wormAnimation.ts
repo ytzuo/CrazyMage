@@ -263,7 +263,9 @@ export function computeWormSegments(input: WormPoseInput): WormPoseOutput {
     const headReach = i === 0 ? Math.max(0, Math.cos(walkPhase)) * 4.8 * w : 0;
     const baseOffset = (2 - i) * SPACING;
     rawX.push(dir * (baseOffset + bunch + headReach));
-    rawY.push(GROUND_Y - lowArch - idleRipple);
+    // Lift the head to look around while the tail remains planted.
+    const peek = Math.max(0, Math.sin(idlePhase * 1.5)) * (1 - w) * Math.max(0, 2 - i);
+    rawY.push(GROUND_Y - lowArch - idleRipple - peek * 1.4);
     stretch.push(1 + Math.cos(phi) * 0.16 * w + (1 - w) * Math.sin(idlePhase * 2.2 - i * 0.5) * 0.035);
   }
 

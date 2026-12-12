@@ -1,3 +1,4 @@
+import { preloadInkbook, installInkbook } from '../../../assets/inkbook/install';
 import { ArenaInteractables } from '../arena/ArenaInteractables';
 import { arenaFloorKey, arenaSigilKey, prepareArenaMapTextures } from '../arena/ArenaTextures';
 import { ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../arena/maps';
@@ -65,7 +66,10 @@ export class ArenaScene extends Phaser.Scene {
     super('arena');
   }
 
+  preload(): void { preloadInkbook(this); }
+
   create(): void {
+    installInkbook(this);
     this.audio = new GameAudio(soundUrls, themeUrl, battleMusicUrl);
     this.audio.setHomeMusic(true);
     attachAudio(this, this.audio);

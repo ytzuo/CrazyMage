@@ -7,6 +7,8 @@ export type { WeaverPose } from './weaverAnimation';
 /** Six arms, three floating shards and a core; hidden arms are reused at half health. */
 export class WeaverRig {
   readonly parts:Phaser.GameObjects.Image[]=[];
+  private spool=0;
+  private target=0;
   private time=0;private drift=0;private tinted=false;private fill=false;private tint=0xffffff;
   constructor(scene:Phaser.Scene,private enemy:Enemy) {
     for(let i=0;i<10;i++)this.parts.push(scene.add.image(0,0,i<6?'weaver-arm':i<9?'weaver-fragment':'weaver-core'));
@@ -14,6 +16,7 @@ export class WeaverRig {
     enemy.view.addAt(this.parts[9],enemy.view.getIndex(enemy.body)+1);
   }
   advance(delta:number,dx:number):void {
+    this.spool+=(this.target-this.spool)*(1-Math.exp(-delta/65));
     this.time=(this.time+delta)%12000;this.drift+=(Math.max(-8,Math.min(8,-dx*.7))-this.drift)*(1-Math.exp(-delta/220));
   }
   pose(input:WeaverPose|number):void {
@@ -33,7 +36,10 @@ export class WeaverRig {
       const sh=out.shards[i];
       this.parts[6+i].setVisible(true).setAlpha(out.torsoAlpha).setScale(sh.scale).setPosition(sh.x,sh.y).setRotation(sh.rotation);
     }
-    this.parts[9].setVisible(true).setPosition(out.torsoX,out.coreY).setScale(out.coreScale).setAlpha(out.coreAlpha);
+    const winding=poseInput.charge*Math.PI*.75;
+    const unwind=Math.sin(poseInput.actionProgress*Math.PI)*.6;
+    this.target=winding-unwind;
+    this.parts[9].setVisible(true).setRotation(out.torsoRotation+this.spool).setPosition(out.torsoX,out.coreY).setScale(out.coreScale).setAlpha(out.coreAlpha);
     this.syncTint();
   }
   /** Horizontal void rift unfold, dramatic four-arm bloom, then settle into idle stance. */

@@ -1,0 +1,312 @@
+{
+  "mages": [
+    {
+      "id": "mage-body-detail",
+      "staff": "mage-staff-detail",
+      "sex": "male",
+      "school": "fire"
+    },
+    {
+      "id": "mage-body-fire-female-detail",
+      "staff": "mage-staff-detail",
+      "sex": "female",
+      "school": "fire"
+    },
+    {
+      "id": "mage-body-lightning-detail",
+      "staff": "mage-staff-lightning-detail",
+      "sex": "male",
+      "school": "lightning"
+    },
+    {
+      "id": "mage-body-lightning-female-detail",
+      "staff": "mage-staff-lightning-detail",
+      "sex": "female",
+      "school": "lightning"
+    },
+    {
+      "id": "mage-body-ice-detail",
+      "staff": "mage-staff-ice-detail",
+      "sex": "male",
+      "school": "ice"
+    },
+    {
+      "id": "mage-body-ice-female-detail",
+      "staff": "mage-staff-ice-detail",
+      "sex": "female",
+      "school": "ice"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "enemy-chaser-detail",
+      "kind": "chaser",
+      "variant": "normal"
+    },
+    {
+      "id": "enemy-chaser-detail-splitter",
+      "kind": "chaser",
+      "variant": "splitter"
+    },
+    {
+      "id": "enemy-swift-detail",
+      "kind": "swift",
+      "variant": "normal"
+    },
+    {
+      "id": "enemy-swift-detail-dasher",
+      "kind": "swift",
+      "variant": "dasher"
+    },
+    {
+      "id": "enemy-brute-detail",
+      "kind": "brute",
+      "variant": "normal"
+    },
+    {
+      "id": "enemy-brute-detail-guardian",
+      "kind": "brute",
+      "variant": "guardian"
+    },
+    {
+      "id": "enemy-whirlwind-detail",
+      "kind": "whirlwind",
+      "variant": "normal"
+    },
+    {
+      "id": "enemy-whirlwind-detail-gale",
+      "kind": "whirlwind",
+      "variant": "gale"
+    },
+    {
+      "id": "enemy-ranged-detail",
+      "kind": "ranged",
+      "variant": "normal"
+    },
+    {
+      "id": "enemy-ranged-detail-volley",
+      "kind": "ranged",
+      "variant": "volley"
+    },
+    {
+      "id": "enemy-artillery-detail",
+      "kind": "artillery",
+      "variant": "normal"
+    },
+    {
+      "id": "enemy-artillery-detail-triple",
+      "kind": "artillery",
+      "variant": "triple"
+    },
+    {
+      "id": "enemy-hook-detail",
+      "kind": "hook",
+      "variant": "normal"
+    },
+    {
+      "id": "enemy-hook-detail-tether",
+      "kind": "hook",
+      "variant": "tether"
+    },
+    {
+      "id": "enemy-bomber-detail",
+      "kind": "bomber",
+      "variant": "normal"
+    },
+    {
+      "id": "enemy-bomber-detail-chain",
+      "kind": "bomber",
+      "variant": "chain"
+    },
+    {
+      "id": "enemy-priest-detail",
+      "kind": "priest",
+      "variant": "normal"
+    },
+    {
+      "id": "enemy-priest-detail-ward",
+      "kind": "priest",
+      "variant": "ward"
+    },
+    {
+      "id": "enemy-burrower-detail",
+      "kind": "burrower",
+      "variant": "normal"
+    },
+    {
+      "id": "enemy-burrower-detail-spine",
+      "kind": "burrower",
+      "variant": "spine"
+    }
+  ],
+  "bosses": [
+    {
+      "kind": "boss",
+      "id": "enemy-boss-detail",
+      "hot": false
+    },
+    {
+      "kind": "weaver",
+      "id": "enemy-weaver-detail",
+      "hot": false
+    },
+    {
+      "kind": "astrolabe",
+      "id": "enemy-astrolabe-detail",
+      "hot": false
+    },
+    {
+      "kind": "foundry",
+      "id": "enemy-foundry-detail",
+      "hot": false
+    },
+    {
+      "kind": "boss",
+      "id": "enemy-boss-enraged-detail",
+      "hot": true
+    },
+    {
+      "kind": "weaver",
+      "id": "enemy-weaver-enraged-detail",
+      "hot": true
+    },
+    {
+      "kind": "astrolabe",
+      "id": "enemy-astrolabe-enraged-detail",
+      "hot": true
+    },
+    {
+      "kind": "foundry",
+      "id": "enemy-foundry-enraged-detail",
+      "hot": true
+    }
+  ],
+  "joints": {
+    "legs": {
+      "chaser": {
+        "y": 94,
+        "left": 30,
+        "right": 66,
+        "width": 32,
+        "pivotLeft": 46,
+        "pivotRight": 82
+      },
+      "swift": {
+        "y": 95,
+        "left": 20,
+        "right": 64,
+        "width": 44,
+        "pivotLeft": 44,
+        "pivotRight": 84
+      },
+      "brute": {
+        "y": 110,
+        "left": 34,
+        "right": 73,
+        "width": 26,
+        "pivotLeft": 46,
+        "pivotRight": 85
+      },
+      "bomber": {
+        "y": 104,
+        "left": 33,
+        "right": 72,
+        "width": 25,
+        "pivotLeft": 46,
+        "pivotRight": 84
+      },
+      "whirlwind": {
+        "y": 98,
+        "left": 31,
+        "right": 67,
+        "width": 30,
+        "pivotLeft": 46,
+        "pivotRight": 82
+      }
+    },
+    "arms": {
+      "chaser": {
+        "leftPivotX": 31,
+        "leftPivotY": 66,
+        "rightPivotX": 97,
+        "rightPivotY": 66
+      },
+      "swift": {
+        "leftPivotX": 35,
+        "leftPivotY": 65,
+        "rightPivotX": 93,
+        "rightPivotY": 65
+      },
+      "brute": {
+        "leftPivotX": 28,
+        "leftPivotY": 68,
+        "rightPivotX": 100,
+        "rightPivotY": 68
+      },
+      "whirlwind": {
+        "leftPivotX": 32,
+        "leftPivotY": 64,
+        "rightPivotX": 96,
+        "rightPivotY": 64
+      }
+    },
+    "focus": {
+      "ranged": {
+        "pivotX": 92,
+        "pivotY": 80,
+        "behind": false
+      },
+      "artillery": {
+        "pivotX": 64,
+        "pivotY": 21,
+        "behind": false
+      },
+      "hook": {
+        "pivotX": 98,
+        "pivotY": 66,
+        "behind": false
+      },
+      "priest": {
+        "pivotX": 64,
+        "pivotY": 31,
+        "behind": false
+      }
+    },
+    "ward": {
+      "pivotX": 64,
+      "pivotY": 38,
+      "behind": true
+    }
+  },
+  "legOverlap": 8,
+  "mage": {
+    "res": 2,
+    "body": [
+      128,
+      192
+    ],
+    "leg": {
+      "y": 167,
+      "left": 39,
+      "right": 64
+    },
+    "pivots": {
+      "torso": [
+        64,
+        128
+      ],
+      "cape": [
+        63,
+        114
+      ],
+      "head": [
+        63,
+        111
+      ],
+      "arm": [
+        43,
+        116
+      ]
+    }
+  }
+}

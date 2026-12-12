@@ -1,3 +1,4 @@
+import { preloadInkbook, installInkbook } from '../../assets/inkbook/install';
 import Phaser from 'phaser';
 import { Player } from '../game/entities/Player';
 import { EnemySystem } from '../game/enemies/EnemySystem';
@@ -23,7 +24,10 @@ export class PreviewScene extends Phaser.Scene {
   private bar!:Phaser.GameObjects.Rectangle;private shield!:Phaser.GameObjects.Rectangle;
   private readonly aim={x:1,y:0};private readonly idle={x:0,y:0};private readonly origin={x:700,y:900};
   constructor(private host:HTMLElement,private publish:(status:string)=>void,private ready:()=>void){super('upgrade-guide');}
+  preload(): void { preloadInkbook(this); }
+
   create():void {
+    installInkbook(this);
     if(!this.textures.exists('upgrade-floor')) {
       const tile=this.textures.createCanvas('upgrade-floor',64,64)!;const c=tile.context;
       c.fillStyle='#15221e';c.fillRect(0,0,64,64);c.strokeStyle='#24352b';c.strokeRect(.5,.5,63,63);c.fillStyle='#3b4935';c.fillRect(31,31,2,2);tile.refresh();

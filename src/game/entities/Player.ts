@@ -33,6 +33,7 @@ export class Player {
   private head: Phaser.GameObjects.Image;
   private leftArm: Phaser.GameObjects.Image;
   private handGlow: Phaser.GameObjects.Arc;
+  private sleeve: Phaser.GameObjects.Rectangle;
   private staff: Phaser.GameObjects.Image;
   private leftLeg: Phaser.GameObjects.Image;
   private rightLeg: Phaser.GameObjects.Image;
@@ -105,14 +106,15 @@ export class Player {
     this.handGlow = scene.add.circle(-14, 9, 6.5, SCHOOL_COLOR[this.school], 0)
       .setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
 
+    this.sleeve = scene.add.rectangle(8, -2, 1, 6, 0x292033).setOrigin(0, 0.5);
     this.wand = scene.add.container(12, 3).setName('mage-wand');
-    this.wandGlow = scene.add.circle(6, -23, 10, SCHOOL_COLOR[this.school], 0.28).setBlendMode(Phaser.BlendModes.ADD);
-    this.castRing = scene.add.circle(6, -23, 8, SCHOOL_COLOR[this.school], 0)
+    this.wandGlow = scene.add.circle(8, -19, 10, SCHOOL_COLOR[this.school], 0.28).setBlendMode(Phaser.BlendModes.ADD);
+    this.castRing = scene.add.circle(8, -19, 8, SCHOOL_COLOR[this.school], 0)
       .setStrokeStyle(1.6, 0xfff4d6, 0.9).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     this.staff = scene.add.image(0, 0, mageStaffTexture(this.school)).setScale(s);
     this.wand.add([this.wandGlow, this.castRing, this.staff]);
 
-    this.figure.add([this.cape, this.leftLeg, this.rightLeg, this.mage, this.head, this.leftArm, this.handGlow, this.wand]);
+    this.figure.add([this.cape, this.leftLeg, this.rightLeg, this.sleeve, this.mage, this.head, this.leftArm, this.handGlow, this.wand]);
     this.view.add([this.aura, this.shadow, ...this.dust.map(d => d.sprite), this.figure]);
     this.pose();
   }
@@ -345,7 +347,7 @@ export class Player {
     }
 
     const castReach = this.castKind === 'skill' ? 6.2 : this.castKind === 'ultimate' ? 4.5 : 4.2;
-    const lungeX = this.castAim.x * stroke * castReach - this.hurtDir * hurtKick * 3.5;
+    const lungeX = this.castAim.x * stroke * castReach + this.hurtDir * hurtKick * 3.5;
     const lungeY = this.castAim.y * stroke * (castReach * 0.7) - levitate * 8.5;
     const squashX = 1 + stroke * 0.045 + slam * 0.055 - levitate * 0.04 - idleFloat * 0.02 + (doubleBeat - 0.5) * 0.025 * this.moveBlend;
     const squashY = 1 - stroke * 0.04 - slam * 0.06 + levitate * 0.05 + idleFloat * 0.025 + (0.5 - doubleBeat) * 0.025 * this.moveBlend;
@@ -358,7 +360,7 @@ export class Player {
       this.facing * this.moveLeanX * 0.065 +
       idleGlance * 0.035 +
       this.facing * this.castAim.x * stroke * (this.castKind === 'skill' ? 0.14 : 0.095) -
-      this.facing * this.hurtDir * hurtKick * 0.16;
+      this.hurtDir * hurtKick * 0.16;
 
     // Articulated torso subtle breathing
     const breathScale = this.moving ? 1 : 1 + breath * 0.018;
@@ -418,8 +420,8 @@ export class Player {
     // Arcane casting glow at left hand during E skill / Q ultimate or idle arcane hover
     const handPower = this.casting && this.castKind !== 'basic' ? Math.max(raise, stroke) : idleFloat * 0.45;
     if (handPower > 0.05) {
-      const hx = armBaseX - Math.sin(armRot) * 16 - Math.cos(armRot) * 4;
-      const hy = armBaseY + Math.cos(armRot) * 16 - Math.sin(armRot) * 4;
+      const hx = this.leftArm.x - Math.sin(armRot) * 15.5 - Math.cos(armRot) * 5;
+      const hy = this.leftArm.y + Math.cos(armRot) * 15.5 - Math.sin(armRot) * 5;
       this.handGlow.setPosition(hx, hy).setScale(0.7 + handPower * 1.05).setAlpha(handPower * 0.65).setVisible(true);
     } else {
       this.handGlow.setVisible(false);
@@ -430,16 +432,19 @@ export class Player {
     const wandWalkRot = -swing * 0.075;
     const wandIdleY = this.moving ? 0 : -breath * 1.15 - idleInspect * 3.8 - idleFloat * 3.0;
     const wandIdleRot = this.moving ? wandWalkRot : -idleInspect * 0.22 + idleFloat * 0.09;
-    const wandCastX = this.castKind === 'ultimate' ? stroke * 4.5 : stroke * (this.castKind === 'skill' ? 8.5 : 6.2);
-    const wandCastY = this.castKind === 'ultimate' ? -raise * 15 - levitate * 2 + slam * 5 : -raise * (this.castKind === 'skill' ? 12.5 : 9.5);
-    const wandCastRot = this.casting
-      ? this.castKind === 'ultimate'
-        ? -0.85 * raise + 0.95 * slam
-        : this.castKind === 'skill'
-          ? -0.78 * raise + 0.92 * stroke
-          : -0.58 * raise + 0.72 * stroke
-      : wandIdleRot;
-    this.wand.setPosition(12 + wandWalkX + wandCastX - idleInspect * 1.6, 3 + wandIdleY + wandCastY).setRotation(wandCastRot);
+    // Keep the grip within reach. Each school accents a different part of the same cast.
+    const fire = this.school === 'fire';
+    const ice = this.school === 'ice';
+    const snap = fire || ice ? 0 : Math.sin(p * Math.PI * 4) * stroke;
+    const reach = stroke * (this.castKind === 'skill' ? 7 : 5);
+    const lift = raise * (this.castKind === 'ultimate' ? 10 : 7);
+    const gripX = 12 + wandWalkX - idleInspect * 1.6 + reach * (ice ? 0.65 : 1) + snap * 1.8;
+    const gripY = 3 + wandIdleY - lift - (ice ? stroke * 3 : 0) + slam * 4;
+    const tilt = wandIdleRot - raise * (ice ? 0.54 : 0.37)
+      + stroke * (fire ? 1.02 : ice ? 0.52 : 0.85) + snap * 0.24 + slam * 0.14;
+    this.wand.setPosition(gripX, gripY).setRotation(tilt);
+    const dx = gripX - this.sleeve.x, dy = gripY - this.sleeve.y;
+    this.sleeve.setRotation(Math.atan2(dy, dx)).setScale(Math.hypot(dx, dy), 1);
 
     const idleGlowPulse = 0.26 + breath * 0.04 + idleInspect * 0.34 + idleFloat * 0.28;
     const glowBoost = this.castKind === 'ultimate' ? 1.65 : this.castKind === 'skill' ? 1.35 : 1.15;

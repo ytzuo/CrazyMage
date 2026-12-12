@@ -189,3 +189,19 @@ test('burrower worm crawls flat on ground and dives/emerges strictly head-first'
   assert.equal(emergeEarly.segments[4].visible, false, 'tail remains underground until head and torso clear hole');
   assert.ok(emergeDone.segments.every(s => s.visible), 'all 5 segments emerge cleanly onto the floor');
 });
+
+test('inkbook shoulder tabs stay connected and focus pivots follow the paper cutouts', () => {
+  assert.deepEqual(enemyFocusLayout('ranged'), { pivotX: 92, pivotY: 80, behind: false });
+  assert.deepEqual(enemyFocusLayout('priest'), { pivotX: 64, pivotY: 31, behind: false });
+  for (const kind of ['chaser', 'swift', 'brute', 'whirlwind']) {
+    for (const facing of [-1, 1]) {
+      for (let i = 0; i <= 20; i++) {
+        const p = computeEnemyPose(baseInput({ kind, facing, aimX: facing,
+          charge: Math.max(0, 1 - i / 10), strike: Math.max(0, i / 10 - 1) }));
+        for (const offset of [p.leftArmX, p.leftArmY, p.rightArmX, p.rightArmY]) {
+          assert.ok(Math.abs(offset) <= 6, kind + ' shoulder offset ' + offset);
+        }
+      }
+    }
+  }
+});

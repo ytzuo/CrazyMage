@@ -1,3 +1,4 @@
+import { preloadInkbook, installInkbook } from '../../assets/inkbook/install';
 import Phaser from 'phaser';
 import { Player } from '../game/entities/Player';
 import { EnemySystem, type Enemy } from '../game/enemies/EnemySystem';
@@ -95,7 +96,10 @@ export class PreviewScene extends Phaser.Scene {
     return out.toDataURL();
   }
 
+  preload(): void { preloadInkbook(this); }
+
   create(): void {
+    installInkbook(this);
     const grid = this.textures.createCanvas('bestiary-floor', 64, 64)!;
     const c = grid.context;
     c.fillStyle = '#172321';
