@@ -1,3 +1,4 @@
+import { drawTidalWhale } from '../effects/TidalWhale.ts';
 import type Phaser from 'phaser';
 import { ARENA, PLAYER, type Direction as Point } from '../config.ts';
 import { isBoss } from '../enemies/roster.ts';
@@ -729,12 +730,16 @@ export class WaterSpell {
     }
 
     // Translucent cyan-blue rolling water body (curved arc band via polygon).
-    const segs = 10;
+    const segs = 14;
+    // Sample the same travelling crest for the body, inner lip and whitecap.
+    const phase = this.time * 0.012 + w.distance * 0.016;
+    const crest = (u: number) => 10 - curve * u * u +
+      (boosted ? 4 : 2.6) * Math.sin(10 * u - phase) * Math.cos(4 * u + phase * 0.45);
     fx.fillStyle(boosted ? 0x1ee3e8 : 0x14b4d1, (boosted ? 0.68 : 0.56) * fade);
     fx.beginPath();
     for (let i = 0; i <= segs; i++) {
       const u = -1 + (2 * i) / segs;
-      const x = 10 - curve * u * u;
+      const x = crest(u);
       const y = u * halfW;
       if (i === 0) fx.moveTo(x, y);
       else fx.lineTo(x, y);
@@ -742,7 +747,7 @@ export class WaterSpell {
     for (let i = segs; i >= 0; i--) {
       const u = -1 + (2 * i) / segs;
       const backThick = thickness * (1 - 0.55 * u * u);
-      const x = 10 - curve * u * u - backThick;
+      const x = crest(u) - backThick;
       const y = u * halfW * 0.94;
       fx.lineTo(x, y);
     }
@@ -753,7 +758,7 @@ export class WaterSpell {
     fx.beginPath();
     for (let i = 0; i <= segs; i++) {
       const u = -1 + (2 * i) / segs;
-      const x = 5 - curve * u * u;
+      const x = crest(u) - 6;
       const y = u * halfW * 0.94;
       if (i === 0) fx.moveTo(x, y);
       else fx.lineTo(x, y);
@@ -765,7 +770,7 @@ export class WaterSpell {
     fx.beginPath();
     for (let i = 0; i <= segs; i++) {
       const u = -1 + (2 * i) / segs;
-      const x = 10 - curve * u * u;
+      const x = crest(u);
       const y = u * halfW;
       if (i === 0) fx.moveTo(x, y);
       else fx.lineTo(x, y);
@@ -778,8 +783,8 @@ export class WaterSpell {
       const phase = ((this.time * 0.008 + d * 0.37) % 1);
       const side = d % 2 === 0 ? 1 : -1;
       const u = side * (0.45 + 0.52 * ((d * 0.29) % 1));
-      const bx = 10 - curve * u * u - phase * 24;
-      const by = u * halfW + side * phase * 14;
+      const bx = crest(u) - phase * 30 + 8 * Math.sin(phase * Math.PI);
+      const by = u * halfW + side * phase * 18;
       fx.fillCircle(bx, by, (2.2 + (d % 3) * 0.9) * (1 - phase * 0.5));
     }
     fx.restore();
@@ -794,8 +799,19 @@ export class WaterSpell {
     // Continuous glowing wake beneath the wave.
     g.save().translateCanvas(x, y).rotateCanvas(surf.angle);
     g.fillStyle(0x0ea9c9, 0.35).fillEllipse(-26, 0, 96, halfW * 1.45);
-    g.lineStyle(3, 0x99fff8, 0.6).lineBetween(-74, -halfW * 0.45, 16, -halfW * 0.72)
-      .lineBetween(-74, halfW * 0.45, 16, halfW * 0.72);
+    // Two diverging wakes. Length grows with travel, so the trail starts at the caster.
+    const wake = Math.min(surf.traveled, 132 + surf.consumed * 18);
+    for (let side = -1; side <= 1; side += 2) {
+      for (let j = 0; j < 8; j++) {
+        const t = j / 8, end = t + 0.125;
+        const lift = Math.sin(this.time * 0.022 - t * 8) * t * 5;
+        const y0 = side * (halfW * 0.52 + wake * t * 0.37);
+        g.lineStyle((9 + surf.consumed * 2) * (1 - t), boostGlow ? 0x64ffeb : 0x55ddff, 0.78 * (1 - t))
+          .lineBetween(-wake * t, y0, -wake * end, y0 + side * wake * 0.047);
+        fx.fillStyle(0xeaffff, 0.9 * (1 - t))
+          .fillCircle(x - surf.dx * wake * t - surf.dy * (y0 + lift), y - surf.dy * wake * t + surf.dx * (y0 + lift), 3.5 * (1 - t));
+      }
+    }
     g.restore();
 
     // Surging crest wave wrapping around the surfer.
@@ -833,78 +849,6 @@ export class WaterSpell {
       fx.fillCircle(14 - t * 62, side * (halfW * (0.45 + t * 0.55)), 4.5 * (1 - t * 0.55));
     }
     fx.restore();
-  }
-
-  private drawWhaleBody(
-    gfx: Phaser.GameObjects.Graphics,
-    cx: number, cy: number, angle: number,
-    length: number, alpha: number,
-    shadowOnly: boolean,
-  ): void {
-    const s = length / 550;
-    gfx.save().translateCanvas(cx, cy).rotateCanvas(angle);
-
-    if (shadowOnly) {
-      gfx.fillStyle(0x021222, alpha);
-      gfx.fillEllipse(20 * s, 0, 390 * s, 148 * s);
-      gfx.fillTriangle(-245 * s, 0, -85 * s, -68 * s, -85 * s, 68 * s);
-      gfx.fillTriangle(-210 * s, 0, -295 * s, -96 * s, -268 * s, 0);
-      gfx.fillTriangle(-210 * s, 0, -295 * s, 96 * s, -268 * s, 0);
-      gfx.fillTriangle(35 * s, -52 * s, -65 * s, -138 * s, -15 * s, -36 * s);
-      gfx.fillTriangle(35 * s, 52 * s, -65 * s, 138 * s, -15 * s, 36 * s);
-      gfx.restore();
-      return;
-    }
-
-    // Outer translucent aqua-water aura & silhouette.
-    gfx.fillStyle(0x0c7ea8, 0.52 * alpha);
-    gfx.fillEllipse(26 * s, 0, 395 * s, 152 * s);
-    gfx.fillTriangle(-245 * s, 0, -82 * s, -66 * s, -82 * s, 66 * s);
-    // Broad fluke tail
-    gfx.fillTriangle(-212 * s, 0, -298 * s, -98 * s, -266 * s, 0);
-    gfx.fillTriangle(-212 * s, 0, -298 * s, 98 * s, -266 * s, 0);
-    // Swept pectoral fins
-    gfx.fillTriangle(38 * s, -52 * s, -72 * s, -142 * s, -18 * s, -38 * s);
-    gfx.fillTriangle(38 * s, 52 * s, -72 * s, 142 * s, -18 * s, 38 * s);
-
-    // Translucent cyan water body inner core
-    gfx.fillStyle(0x32d6e8, 0.58 * alpha);
-    gfx.fillEllipse(34 * s, 0, 338 * s, 114 * s);
-    gfx.fillTriangle(-218 * s, 0, -76 * s, -48 * s, -76 * s, 48 * s);
-    gfx.fillStyle(0x8ff9ff, 0.34 * alpha);
-    gfx.fillEllipse(76 * s, -10 * s, 210 * s, 56 * s);
-
-    // Luminous white foam outline along body & fins
-    gfx.lineStyle(3.5 * Math.max(1, s * 0.8), 0xd8ffff, 0.85 * alpha);
-    gfx.strokeEllipse(26 * s, 0, 395 * s, 152 * s);
-
-    // Glowing ancient runes along the whale's back
-    const runePulse = 0.72 + 0.28 * Math.sin(this.time * 0.014);
-    gfx.lineStyle(3 * Math.max(1, s * 0.85), 0xe6ffff, runePulse * alpha);
-    for (let r = 0; r < 5; r++) {
-      const rx = (128 - r * 62) * s;
-      const rw = (18 - r * 1.8) * s;
-      // Diamond + chevron ancient sigil
-      gfx.beginPath()
-        .moveTo(rx + rw, 0).lineTo(rx, -rw * 0.75).lineTo(rx - rw, 0).lineTo(rx, rw * 0.75).closePath()
-        .strokePath();
-      gfx.lineBetween(rx - rw * 1.4, -rw * 0.45, rx - rw * 0.9, 0);
-      gfx.lineBetween(rx - rw * 1.4, rw * 0.45, rx - rw * 0.9, 0);
-    }
-    // Glowing eye
-    gfx.fillStyle(0xefffff, 0.96 * alpha).fillCircle(148 * s, -30 * s, 6.5 * s);
-    gfx.fillStyle(0x52fff4, 0.45 * alpha).fillCircle(148 * s, -30 * s, 13 * s);
-
-    // Surrounding white surf foam rings & droplets
-    gfx.fillStyle(0xeeffff, 0.85 * alpha);
-    for (let f = 0; f < 10; f++) {
-      const phase = ((this.time * 0.009 + f * 0.19) % 1);
-      const side = f % 2 === 0 ? 1 : -1;
-      const fx = (150 - phase * 410) * s;
-      const fy = side * (62 + Math.sin(phase * Math.PI) * 38) * s;
-      gfx.fillCircle(fx, fy, (5 + (f % 3) * 2.5) * s * (1 - phase * 0.45));
-    }
-    gfx.restore();
   }
 
   private drawWhaleUltimate(
@@ -951,7 +895,7 @@ export class WaterSpell {
       const sway = Math.sin(swimT * Math.PI * 2) * 85;
       const shx = w.sx - w.dx * 220 + (w.x - w.sx + w.dx * 160) * swimT + px * sway;
       const shy = w.sy - w.dy * 220 + (w.y - w.sy + w.dy * 160) * swimT + py * sway;
-      this.drawWhaleBody(g, shx, shy, w.angle + Math.cos(swimT * Math.PI * 2) * 0.25, w.whaleLength * 0.92, 0.62 * Math.sin(swimT * Math.PI), true);
+      drawTidalWhale(g, shx, shy, w.angle + Math.cos(swimT * Math.PI * 2) * 0.25, w.whaleLength * 0.92, 0.62 * Math.sin(swimT * Math.PI), true, w.age);
 
       // Rising bubbles from the floor
       for (let i = 0; i < 28; i++) {
@@ -971,10 +915,10 @@ export class WaterSpell {
       const u = isDive ? 0.78 + 0.22 * tDive : t2 * 0.78;
       const gx = w.sx + (w.tx - w.sx) * u;
       const gy = w.sy + (w.ty - w.sy) * u;
-      const height = isDive ? 108 * (1 - tDive * tDive) : Math.sin(t2 * Math.PI * 0.86) * 215;
+      const height = isDive ? Math.sin(Math.PI * 0.86) * 215 * (1 - tDive * tDive) : Math.sin(t2 * Math.PI * 0.86) * 215;
 
       // Ground shadow under breaching whale
-      this.drawWhaleBody(g, gx, gy + 14, w.angle, w.whaleLength * (0.9 - height * 0.0012), 0.42, true);
+      drawTidalWhale(g, gx, gy + 14, w.angle, w.whaleLength * (0.9 - height * 0.0012), 0.42, true, w.age);
       // Landing target warning ring brightening before slam
       g.lineStyle(4, 0x7ffeff, isDive ? 0.95 : 0.45 + 0.3 * t2).strokeCircle(w.tx, w.ty, w.spec.radius);
       g.fillStyle(0x16a8d4, isDive ? 0.22 : 0.08 * t2).fillCircle(w.tx, w.ty, w.spec.radius);
@@ -986,9 +930,9 @@ export class WaterSpell {
       }
 
       // Giant water whale arching in the sky!
-      const pitchOffset = isDive ? 0.36 : (0.5 - t2) * -0.45;
+      const pitchOffset = isDive ? 0.225 + 0.55 * tDive * tDive : (0.5 - t2) * -0.45;
       const visualAngle = w.angle + (w.dx >= 0 ? pitchOffset : -pitchOffset);
-      this.drawWhaleBody(wfx, gx, gy - height, visualAngle, w.whaleLength, 0.96, false);
+      drawTidalWhale(wfx, gx, gy - height, visualAngle, w.whaleLength, 0.96, false, w.age);
     }
 
     // Phase 3 shatter spray right after slam (2420..2950ms)
@@ -996,14 +940,19 @@ export class WaterSpell {
       const st = clamp((w.age - SLAM_AT) / 560, 0, 1);
       wfx.fillStyle(0x3adcf0, 0.44 * (1 - st)).fillCircle(w.tx, w.ty, w.spec.radius * (0.45 + 0.65 * st));
       for (let i = 0; i < 24; i++) {
-        const a = (tau * i) / 24;
-        const dist = w.spec.radius * (0.2 + 0.95 * st);
-        const skyY = -Math.sin(st * Math.PI) * (160 + (i % 4) * 55);
-        wfx.fillStyle(0xdcffff, 0.92 * (1 - st)).fillCircle(
-          w.tx + Math.cos(a) * dist,
-          w.ty + Math.sin(a) * dist * 0.72 + skyY,
-          (8 + (i % 4) * 3) * (1 - st * 0.5),
-        );
+        // Stagger the crown jets and draw each tail along its ballistic path.
+        const t = st * (1 + (i % 5) * 0.065) - (i % 3) * 0.038;
+        if (t < 0 || t >= 1) continue;
+        const angle = i * 2.39996;
+        const reach = w.spec.radius * (0.64 + (i % 7) * 0.072);
+        const vx = Math.cos(angle) * reach, vy = Math.sin(angle) * reach * 0.73;
+        const h = 105 + (i % 4) * 47;
+        const tail = Math.max(0, t - 0.135);
+        const x = w.tx + vx * t, y = w.ty + vy * t - 4 * h * t * (1 - t);
+        const r = (5 + i % 6) * (1 - t * 0.6);
+        wfx.lineStyle(1.6 * r, 0x47e4ff, 0.66 * (1 - t))
+          .lineBetween(w.tx + vx * tail, w.ty + vy * tail - 4 * h * tail * (1 - tail), x, y);
+        wfx.fillStyle(0xeaffff, 0.95 * (1 - t)).fillCircle(x, y, r);
       }
     }
 
@@ -1043,7 +992,9 @@ export class WaterSpell {
       const alpha = Math.min(1, Math.max(0, p.life / 600));
       g.fillStyle(0x069ab2, 0.32 * alpha).fillCircle(p.x, p.y, p.radius);
       g.lineStyle(2, 0x6bffdf, 0.65 * alpha).strokeCircle(p.x, p.y, p.radius);
-      g.lineStyle(1.5, 0xb8ffff, 0.45 * alpha).strokeCircle(p.x, p.y, p.radius * ((this.time % 1400) / 1400));
+      const ripple = ((this.time + p.id * 317) % 1600) / 1600;
+      g.lineStyle(1.8, 0xcaffff, 0.55 * alpha * Math.sin(Math.PI * ripple))
+        .strokeCircle(p.x, p.y, p.radius * ripple);
       if (s.pull > 0) {
         for (const e of sys.enemies) {
           if (live(e) && distance(p, e.view) < p.radius + 65) this.pull(e, p, (s.pull * dt) / 1000);
