@@ -20,7 +20,7 @@ import { summarizeRun, RunStats } from '../src/game/progression/RunStats.ts';
 import { compileBuild, initialBuild } from '../src/game/upgrades/build.ts';
 
 test('all four arena maps keep crystals, altars, and vents safely inside playable bounds and clear of player spawn', () => {
-  assert.deepEqual(ARENA_MAPS, ['sanctum', 'foundry', 'observatory', 'temple']);
+  assert.deepEqual(ARENA_MAPS, ['foundry', 'observatory', 'sanctum', 'temple']);
   assert.equal(isArenaMap('sanctum'), true);
   assert.equal(isArenaMap('foundry'), true);
   assert.equal(isArenaMap('observatory'), true);

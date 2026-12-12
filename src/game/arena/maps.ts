@@ -3,7 +3,7 @@ export type ArenaMapId = 'sanctum' | 'foundry' | 'observatory' | 'temple';
 export type CrystalKind = 'arcane' | 'magma' | 'frost' | 'tide';
 export type AltarBuffId = 'haste' | 'aegis' | 'overcharge';
 
-export const ARENA_MAPS: readonly ArenaMapId[] = ['sanctum', 'foundry', 'observatory', 'temple'];
+export const ARENA_MAPS: readonly ArenaMapId[] = ['foundry', 'observatory', 'sanctum', 'temple'];
 export const DEFAULT_MAP: ArenaMapId = 'sanctum';
 export const isArenaMap = (value: string): value is ArenaMapId => ARENA_MAPS.includes(value as ArenaMapId);
 
