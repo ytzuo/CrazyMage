@@ -10,7 +10,8 @@ import { SpecialEnemyCombat } from './SpecialEnemyCombat';
 import { SPECIAL_ENEMIES } from './specialConfig';
 import { FireFields } from '../spells/FireFields';
 import type { BurnSpec } from '../combat/BurnSpec';
-import { RACE_WAVES, type GameMode } from '../modes';
+import { bossDrawWave, pathAt, trialEncounter, trialEnemy, type Route } from '../trial/rules';
+import { waveLimit, type GameMode } from '../modes';
 import Phaser from 'phaser';
 import { ARENA, ENEMY, PLAYER, type Direction } from '../config';
 import { Health } from '../combat/Health';
@@ -114,6 +115,7 @@ export class EnemySystem {
   get fireFieldCount():number {return this.fireFields.count;}
   private bossWaves = new Set<number>();
   mode: GameMode = 'race';
+  trialRoute?: Route;
   mapId: ArenaMapId = DEFAULT_MAP;
   get capacity(): number { return enemyCapacity(this.waveClock.wave); }
   private pendingSpawns: {wave:number; index:number; remaining:number; eliteIndex:number; eliteRemaining:number; eliteMapOnly:boolean} | null = null;
@@ -163,7 +165,7 @@ export class EnemySystem {
   }
 
   private spawn(player: Player, wave: number, kind: EnemyKind, eliteAffix: EliteAffix | null = null): Enemy | null {
-    const reserve = isBoss(kind) ? 0 : Math.max(1, bossSlots(this.waveClock.wave + 1));
+    const reserve = isBoss(kind) ? 0 : Math.max(1, bossSlots(bossDrawWave(this.mode, this.waveClock.wave + 1)));
     if (this.enemies.length >= this.capacity - reserve) return null;
     // A capped special slot becomes a chaser, retaining the registered wave size.
     if (!eliteAffix && (kind === 'bomber' || kind === 'priest') && this.enemies.filter(enemy => enemy.spec.kind === kind).length >= SPECIAL_ENEMIES[kind].maximum) kind = 'chaser';
@@ -337,6 +339,7 @@ export class EnemySystem {
     this.special.reset();
     this.elites.reset();
     this.lastEliteAffix = null;
+    this.trialRoute = undefined;
     for (const enemy of this.enemies) enemy.view.destroy();
     this.enemies.length = 0;
     this.enemyById.clear();
@@ -393,15 +396,15 @@ export class EnemySystem {
   }
 
   private spawnWave(player: Player, wave = this.waveClock.wave): void {
-    const kinds = bossKinds(wave, this.random);
+    const kinds = bossKinds(bossDrawWave(this.mode, wave), this.random);
     const spawnedBosses: Enemy[] = [];
     for (const kind of kinds) {
       const boss = this.spawn(player, wave, kind);
       if (boss) spawnedBosses.push(boss);
     }
     if (spawnedBosses.length > 0) this.bossWaves.add(wave);
-    const count = waveDifficulty(wave,this.mode).count;
-    const eliteTotal = eliteCountForWave(wave, this.mode);
+    const { count, elites: eliteTotal } = trialEncounter(pathAt(this.trialRoute, wave),
+      waveDifficulty(wave, this.mode).count, eliteCountForWave(wave, this.mode));
     // Register the whole wave before replenishing; its final reserved spawn must also die.
     this.waves.register(wave, count + eliteTotal + spawnedBosses.length);
     this.pendingSpawns = { wave, index: 0, remaining: count, eliteIndex: 0, eliteRemaining: eliteTotal, eliteMapOnly: spawnedBosses.length > 0 };
@@ -418,7 +421,7 @@ export class EnemySystem {
   private replenish(player: Player): void {
     const pending=this.pendingSpawns;
     if(!pending) return;
-    const reserve = Math.max(1, bossSlots(this.waveClock.wave + 1));
+    const reserve = Math.max(1, bossSlots(bossDrawWave(this.mode, this.waveClock.wave + 1)));
     const eliteCap = maxActiveElites(this.mode);
     let budget = 8;
     while (pending.eliteRemaining > 0 && this.elites.activeCount < eliteCap && this.enemies.length < this.capacity - reserve && budget-- > 0) {
@@ -430,7 +433,8 @@ export class EnemySystem {
       pending.eliteRemaining--;
     }
     while(pending.remaining > 0 && this.enemies.length < this.capacity - reserve && budget-- > 0) {
-      if(!this.spawn(player,pending.wave,enemyKind(pending.wave,pending.index))) break;
+      const override = trialEnemy(pathAt(this.trialRoute, pending.wave), pending.index);
+      if(!this.spawn(player,pending.wave,override ?? enemyKind(pending.wave,pending.index))) break;
       pending.index++; pending.remaining--;
     }
     if(pending.remaining===0 && pending.eliteRemaining===0) this.pendingSpawns=null;
@@ -451,8 +455,9 @@ export class EnemySystem {
     this.elites.update(delta, player, this);
     if (this.clearedDuringUpdate || player.health.dead) return;
     this.replenish(player);
-    const nextReserve = Math.max(1, bossSlots(this.waveClock.wave + 1));
-    const canAdvance = !this.pendingSpawns && this.enemies.length <= enemyCapacity(this.waveClock.wave+1) - nextReserve && (this.mode==='endless' || this.waveClock.wave<RACE_WAVES);
+    const nextReserve = Math.max(1, bossSlots(bossDrawWave(this.mode, this.waveClock.wave + 1)));
+    const canAdvance = !this.pendingSpawns && this.enemies.length <= enemyCapacity(this.waveClock.wave+1) - nextReserve && this.waveClock.wave < waveLimit(this.mode)
+      && (this.mode !== 'trial' || this.waves.cleared === this.waveClock.wave);
     // One advance per update prevents a large delta from replacing a pending batch.
     const waves = this.waveClock.update(delta, canAdvance);
     for (let i = 0; i < waves; i++) this.spawnWave(player, this.waveClock.wave - waves + i + 1);

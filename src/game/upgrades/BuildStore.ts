@@ -1,9 +1,10 @@
+import { DECLINE, isFork, isTrialChoice, pathAt, trialOptions, type TrialChoice, type PathId, type PowerId } from '../trial/rules.ts';
 import type { GameMode } from '../modes.ts';
 import { ELITE_CONFIG } from '../enemies/eliteRules.ts';
 import { applyUpgrade, canAcquire, compileBuild, initialBuild, stacks, type BuildState, type EffectiveBuild } from './build.ts';
 import { UPGRADES, ULTIMATE_UPGRADES, definition, type School } from './definitions.ts';
 export interface HistoryEntry { readonly sequence: number; readonly id: string; readonly wave: number; readonly elapsed: number; readonly level: number }
-export interface ChoiceBatch { readonly id: string; readonly wave: number; readonly kind: 'normal' | 'elite' | 'ultimate'; readonly options: readonly string[] }
+export interface ChoiceBatch { readonly id: string; readonly wave: number; readonly kind: 'normal' | 'elite' | 'ultimate' | TrialChoice; readonly options: readonly string[] }
 export interface BuildSnapshot { readonly build: BuildState; readonly effective: EffectiveBuild; readonly history: readonly HistoryEntry[]; readonly choice: ChoiceBatch | null; readonly completedWaves: number; readonly pendingRewards: number; readonly rerolls: number; readonly exhausted: boolean }
 /** Owns atomic choices; previews consume neither wave rewards nor randomness. */
 export class BuildStore {
@@ -18,7 +19,7 @@ export class BuildStore {
   private clearedCount = 0;
   private rerolls = 0;
   private eliteKillProgress = 0;
-  private rewards: { wave: number; kind: 'normal' | 'elite' | 'ultimate' }[] = [];
+  private rewards: { wave: number; kind: ChoiceBatch['kind'] }[] = [];
   private random: () => number;
   constructor(random: () => number = Math.random) { this.random = random; }
   get effectiveBuild(): EffectiveBuild { return this.effective; }
@@ -32,6 +33,10 @@ export class BuildStore {
     this.build = initialBuild(++this.runId, school, mode); this.effective = compileBuild(this.build);
     this.history = Object.freeze([]); this.choice = null; this.rewards = []; this.rewardedWaves.clear(); this.completedBefore=this.clearedCount=0; this.batchId = 0;
     this.rerolls = 0; this.eliteKillProgress = 0;
+    if (mode === 'trial') {
+      this.rewards.push({ wave: 0, kind: 'relic' });
+      this.offer();
+    }
   }
   /** Track elite kills toward bounded Reroll charges (+1 reroll every 2 elite kills, cap 3). */
   grantEliteKill(): boolean {
@@ -46,26 +51,48 @@ export class BuildStore {
     if (!Number.isInteger(wave) || wave <= this.completedBefore || this.rewardedWaves.has(wave)) return;
     this.rewardedWaves.add(wave); this.clearedCount++;
     while(this.rewardedWaves.delete(this.completedBefore+1)) this.completedBefore++;
+    const trial = this.build.mode === 'trial';
+    const path = pathAt(this.build.route, wave);
+    if (path === 'forge') this.rerolls = Math.min(ELITE_CONFIG.maxRerolls, this.rerolls + 2);
     const normalAvailable = !this.snapshot.exhausted;
-    const ultimateAvailable = bossDefeated && ULTIMATE_UPGRADES.some(card => canAcquire(this.build, card));
-    if (!normalAvailable && !ultimateAvailable) return;
-    if (normalAvailable) this.rewards.push({ wave, kind: eliteTrophy && !bossDefeated ? 'elite' : 'normal' });
+    const ultimateAvailable = (bossDefeated || path === 'ambush') && ULTIMATE_UPGRADES.some(card => canAcquire(this.build, card));
+
+    if (normalAvailable) this.rewards.push({ wave, kind: (eliteTrophy || path === 'forge') && !bossDefeated ? 'elite' : 'normal' });
+    if (path === 'swarm') this.rewards.push({ wave, kind: 'normal' });
     if (ultimateAvailable) this.rewards.push({ wave, kind: 'ultimate' });
+    if (trial) {
+      if (bossDefeated || path === 'hunt') this.rewards.push({ wave, kind: 'relic' });
+      if (path === 'vault') this.rewards.push({ wave, kind: 'pact' });
+      if (isFork(wave)) this.rewards.push({ wave, kind: 'route' });
+    }
     this.offer();
   }
   preview(id: string): EffectiveBuild {
     if (!this.choice?.options.includes(id)) throw new Error('Not in current choice');
-    return compileBuild(applyUpgrade(this.build, id));
+    return compileBuild(this.selectedBuild(this.choice, id));
+  }
+  private selectedBuild(choice: ChoiceBatch, id: string): BuildState {
+    if (!isTrialChoice(choice.kind)) return applyUpgrade(this.build, id);
+    const next = { ...this.build, revision: this.build.revision + 1 };
+    if (id === DECLINE) return Object.freeze(next);
+    if (choice.kind === 'route') {
+      return Object.freeze({ ...next, route: Object.freeze({ wave: choice.wave + 1, id: id as PathId }) });
+    }
+    return Object.freeze({ ...next, powers: Object.freeze([...(this.build.powers ?? []), id as PowerId]) });
   }
   reroll(batchId: string): boolean {
     if (!this.choice || this.choice.id !== batchId || this.rerolls <= 0) return false;
     const current = this.choice;
-    const targetCount = current.kind === 'elite' ? 4 : 3;
+    if (isTrialChoice(current.kind)) return false;
+    const targetCount = this.optionCount(current.kind);
     const fullPool = (current.kind === 'ultimate' ? ULTIMATE_UPGRADES : UPGRADES).filter(card => canAcquire(this.build, card));
     if (fullPool.length <= current.options.length) return false;
     const prevSet = new Set(current.options);
     const freshPool = fullPool.filter(card => !prevSet.has(card.id));
-    const options = this.drawOptions(freshPool.length >= targetCount ? freshPool : fullPool, targetCount, current.kind !== 'ultimate');
+    const options = this.build.mode === 'trial' && current.kind === 'ultimate'
+      ? [...this.drawOptions(freshPool, targetCount, false),
+          ...this.drawOptions(fullPool.filter(card => prevSet.has(card.id)), Math.max(0, targetCount - freshPool.length), false)]
+      : this.drawOptions(freshPool.length >= targetCount ? freshPool : fullPool, targetCount, current.kind !== 'ultimate');
     if (!options.length) return false;
     this.rerolls--;
     this.choice = Object.freeze({ id: `${this.build.runId}:${++this.batchId}`, wave: current.wave, kind: current.kind, options: Object.freeze(options) });
@@ -74,10 +101,12 @@ export class BuildStore {
   choose(batchId: string, id: string, elapsed: number): boolean {
     if (!this.choice || this.choice.id !== batchId || !this.choice.options.includes(id)) return false;
     const card = definition(id);
-    if (!card || !canAcquire(this.build, card)) return false;
-    const next = applyUpgrade(this.build, id);
+    if (!isTrialChoice(this.choice.kind) && (!card || !canAcquire(this.build, card))) return false;
+    const next = this.selectedBuild(this.choice, id);
     const effective = compileBuild(next);
-    const history = Object.freeze([...this.history.slice(-199), Object.freeze({ sequence: this.build.revision + 1, id, wave: this.choice.wave, elapsed, level: card.effect.kind !== 'passive' && card.effect.kind !== 'ultimate' && card.effect.kind !== 'skill' ? next.spellLevel : stacks(next, card) })]);
+    const level = !card ? 1 : card.effect.kind === next.school ? next.spellLevel : stacks(next, card);
+    const entry = Object.freeze({ sequence: next.revision, id, wave: this.choice.wave, elapsed, level });
+    const history = Object.freeze([...this.history.slice(-199), entry]);
     this.rewards.shift();
     this.build = next; this.effective = effective; this.history = history; this.choice = null;
     this.offer();
@@ -99,17 +128,22 @@ export class BuildStore {
     while (options.length < count && draw()) { /* weighted draw without replacement */ }
     return options;
   }
+  private optionCount(kind: ChoiceBatch['kind']): number {
+    return kind === 'elite' ? 4 : kind === 'ultimate' && this.build.mode === 'trial' ? 2 : 3;
+  }
   private offer(): void {
-    if (this.choice || !this.rewards.length) return;
-    // Exhausted pools discard only their own reward, preserving later boss rewards.
-    let pool = (this.rewards[0].kind === 'ultimate' ? ULTIMATE_UPGRADES : UPGRADES).filter(card => canAcquire(this.build, card));
-    while (!pool.length) {
-      this.rewards.shift();
-      if (!this.rewards.length) return;
-      pool = (this.rewards[0].kind === 'ultimate' ? ULTIMATE_UPGRADES : UPGRADES).filter(card => canAcquire(this.build, card));
+    while (!this.choice && this.rewards.length) {
+      const reward = this.rewards[0];
+      const { kind, wave } = reward;
+      const options = isTrialChoice(kind)
+        ? trialOptions(kind, wave, this.build.powers ?? [], this.random)
+        : this.drawOptions((kind === 'ultimate' ? ULTIMATE_UPGRADES : UPGRADES).filter(card => canAcquire(this.build, card)),
+          this.optionCount(kind), kind !== 'ultimate');
+      if (!options.length) {
+        this.rewards.shift();
+        continue;
+      }
+      this.choice = Object.freeze({ id: `${this.build.runId}:${++this.batchId}`, ...reward, options: Object.freeze(options) });
     }
-    const targetCount = this.rewards[0].kind === 'elite' ? 4 : 3;
-    const options = this.drawOptions(pool, targetCount, this.rewards[0].kind !== 'ultimate');
-    this.choice = Object.freeze({ id: `${this.build.runId}:${++this.batchId}`, ...this.rewards[0], options: Object.freeze(options) });
   }
 }

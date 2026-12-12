@@ -1,3 +1,4 @@
+import { compileTrial, type PowerId, type Route } from '../trial/rules.ts';
 import type { IceEffectsSpec } from '../combat/IceEffectsSpec';
 import type { BurnSpec } from '../combat/BurnSpec';
 import type { GameMode } from '../modes';
@@ -7,6 +8,8 @@ import { FIREBALL, ICE, LIGHTNING, PLAYER } from '../config.ts';
 import { definition, SPELL_MAX_LEVEL, UPGRADES, ULTIMATE_UPGRADES, type SkillModule, type UltimateModule, type School, type SpellModule, type Passive, type UpgradeDefinition } from './definitions.ts';
 export interface BuildState {
   readonly mode: GameMode;
+  readonly powers?: readonly PowerId[];
+  readonly route?: Route;
   readonly runId: number;
   readonly revision: number;
   readonly school: School;
@@ -38,6 +41,7 @@ export interface LightningSpec {
   readonly jumpRange:number; readonly maxTargets:number; readonly falloff:number;
 }
 export interface EffectiveBuild {
+  readonly trial?: ReturnType<typeof compileTrial>;
   readonly school: School;
   readonly skill: SkillSpec;
   readonly ultimate: UltimateSpec;
@@ -72,13 +76,14 @@ export function applyUpgrade(build: BuildState, id: string): BuildState {
   else if (card.effect.kind === 'ultimate') ultimateModules[card.effect.module] = stacks(build, card) + 1;
   else if (card.effect.kind !== 'passive') modules[card.effect.module] = stacks(build, card) + 1;
   else passives[card.effect.stat] = stacks(build, card) + 1;
-  return Object.freeze({ mode: build.mode, runId: build.runId, revision: build.revision + 1, school: build.school, spellLevel: build.spellLevel + Number(card.effect.kind !== 'passive' && card.effect.kind !== 'ultimate' && card.effect.kind !== 'skill'), modules: Object.freeze(modules), ultimateModules: Object.freeze(ultimateModules), skillModules: Object.freeze(skillModules), passives: Object.freeze(passives) });
+  return Object.freeze({ ...build, revision: build.revision + 1, spellLevel: build.spellLevel + Number(card.effect.kind !== 'passive' && card.effect.kind !== 'ultimate' && card.effect.kind !== 'skill'), modules: Object.freeze(modules), ultimateModules: Object.freeze(ultimateModules), skillModules: Object.freeze(skillModules), passives: Object.freeze(passives) });
 }
 /** Pure compilation, performed only when a choice is committed. Runtime and UI share this result. */
 export function compileBuild(build: BuildState): EffectiveBuild {
   const endless = build.mode === 'endless';
   // Every endless choice adds lasting power even after coverage/object limits are reached.
-  const growth = endless ? 1+0.02*build.revision : 1;
+  const trial = build.mode === 'trial' ? compileTrial(build.powers ?? []) : undefined;
+  const growth = endless ? 1+0.02*build.revision : trial?.basicPower ?? 1;
   const m = build.school === 'fire' ? build.modules : {}, i = build.school === 'ice' ? build.modules : {}, l = build.school === 'lightning' ? build.modules : {}, p = build.passives;
   const fireDamage = growth * FIREBALL.damage * (1 + 0.3 * (m.damage ?? 0)) * (1 + (endless ? 0.15 * Math.max(0,(m.multi??0)-4) + 0.1 * Math.max(0,(m.pierce??0)-35) : 0)) * (m.multi ? 0.65 : 1);
   const deathField = m.burn ? Object.freeze({damage:fireDamage*0.18*(1+0.3*((m.burn??1)-1)),radius:Math.min(420,Math.max(90,m.explosion?Math.min(600,80*(1+0.15*((m.explosion??1)-1)))*1.25:90)*(1+0.15*((m.burn??1)-1))),duration:Math.min(6000,3000+500*((m.burn??1)-1))}) : null;
@@ -102,13 +107,18 @@ export function compileBuild(build: BuildState): EffectiveBuild {
     fork:l.fork?Object.freeze({multiplier:0.4*(1+0.25*((l.fork??1)-1)),range:Math.min(480,180*(1+0.25*(l.range??0))+20*((l.fork??1)-1)),perHop:Math.min(2,l.fork),budget:8}):null,
     charge:l.charge?Object.freeze({damage:lightningDamage*(1+0.35*((l.charge??1)-1)),radius:Math.min(420,150+25*((l.charge??1)-1)),targets:Math.min(8,4+(l.charge??1)-1),threshold:3,duration:4000}):null,
   });
-  return Object.freeze({ revision: build.revision, school:build.school, fireball, ice, lightning, skill:compileSkill(build), ultimate: compileUltimate(build,growth),
-    player: Object.freeze({ speed: PLAYER.speed * (1 + (endless ? 0.8*(p.speed??0)/(10+(p.speed??0)) : 0.08*(p.speed??0))), maximum: PLAYER.health + 20 * (p.health ?? 0), shield: 20 * (p.shield ?? 0) }),
+  return Object.freeze({ revision: build.revision, school:build.school, fireball, ice, lightning, trial, skill:compileSkill(build,trial), ultimate: compileUltimate(build,trial?.ultimatePower ?? growth),
+    player: Object.freeze({ speed: PLAYER.speed * (trial?.speed ?? 1) * (1 + (endless ? 0.8*(p.speed??0)/(10+(p.speed??0)) : 0.08*(p.speed??0))), maximum: (PLAYER.health + 20 * (p.health ?? 0)) * (trial?.health ?? 1), shield: (trial?.shield ?? 0) + 20 * (p.shield ?? 0) }),
     breakdown: Object.freeze([...UPGRADES, ...ULTIMATE_UPGRADES].filter(card => stacks(build, card) > 0).map(card => `${card.name} ×${stacks(build, card)}：${card.description}`)),
   });
 }
 
-function compileSkill(build: BuildState): SkillSpec {
+function compileSkill(build: BuildState, trial: EffectiveBuild['trial']): SkillSpec {
+  if (trial) {
+    const spec = skillSpec(build.school, build.skillModules);
+    return Object.freeze({ ...spec, cooldown: spec.cooldown * trial.skillTime,
+      damage: spec.damage * trial.skillPower, initialDamage: spec.initialDamage * trial.skillPower });
+  }
   if(build.mode !== 'endless') return skillSpec(build.school,build.skillModules);
   const modules=build.skillModules, spec=skillSpec(build.school,{...modules,tempo:0});
   return Object.freeze({...spec,initialDamage:spec.initialDamage*(1+0.02*build.revision),damage:spec.damage*(1+0.02*build.revision),cooldown:Math.max(1200,spec.cooldown/(1+0.15*(modules.tempo??0))),radius:Math.min(900,spec.radius),reach:Math.min(3000,spec.reach),width:Math.min(280,spec.width)});

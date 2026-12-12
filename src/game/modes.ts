@@ -1,10 +1,12 @@
+import { TRIAL_WAVES } from './trial/rules.ts';
 import { DEFAULT_MAP, isArenaMap, type ArenaMapId } from './arena/maps.ts';
 import type { School } from './upgrades/definitions';
-export type GameMode = 'race' | 'endless';
+export type GameMode = 'race' | 'endless' | 'trial';
 export const RACE_WAVES = 20;
-export const MODE_NAMES = { race: '竞速模式', endless: '无尽模式' } as const;
-export const isGameMode = (value: string): value is GameMode => value === 'race' || value === 'endless';
-export interface SchoolRecord { fastestMs?: number; mostWaves?: number }
+export const MODE_NAMES = { race: '竞速模式', endless: '无尽模式', trial: '失控试炼' } as const;
+export const isGameMode = (value: string): value is GameMode => value === 'race' || value === 'endless' || value === 'trial';
+export const waveLimit = (mode: GameMode) => mode === 'trial' ? TRIAL_WAVES : mode === 'race' ? RACE_WAVES : Infinity;
+export interface SchoolRecord { fastestMs?: number; mostWaves?: number; trialWaves?: number }
 const LEGACY_KEY = 'mage-mode-records-v1';
 const KEY_V2 = 'mage-mode-records-v2';
 
@@ -16,6 +18,8 @@ function parseSchoolMap(raw: unknown): Partial<Record<School, SchoolRecord>> {
     if (!entry || typeof entry !== 'object') continue;
     records[school] = {
       fastestMs: typeof entry.fastestMs === 'number' && Number.isFinite(entry.fastestMs) && entry.fastestMs > 0 ? entry.fastestMs : undefined,
+      ...(typeof entry.trialWaves === 'number' && Number.isInteger(entry.trialWaves)
+        && entry.trialWaves > 0 && entry.trialWaves <= TRIAL_WAVES ? { trialWaves: entry.trialWaves } : {}),
       mostWaves: typeof entry.mostWaves === 'number' && Number.isInteger(entry.mostWaves) && entry.mostWaves >= 0 ? entry.mostWaves : undefined,
     };
   }
@@ -44,6 +48,9 @@ export function saveRecord(mode: GameMode, school: School, value: number, mapId:
   if (mode === 'race') {
     if (old.fastestMs !== undefined && old.fastestMs <= value) return false;
     old.fastestMs = value;
+  } else if (mode === 'trial') {
+    if (!Number.isInteger(value) || value > TRIAL_WAVES || (old.trialWaves ?? 0) >= value) return false;
+    old.trialWaves = value;
   } else {
     if (!Number.isInteger(value) || (old.mostWaves ?? 0) >= value) return false;
     old.mostWaves = value;

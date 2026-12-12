@@ -1,0 +1,103 @@
+import type { GameMode } from '../modes.ts';
+
+export const TRIAL_WAVES = 15;
+export const actOf = (wave: number) => Math.ceil(wave / 5);
+export const isFork = (wave: number) => wave < TRIAL_WAVES && (wave % 5 === 1 || wave % 5 === 3);
+
+export const PATHS = {
+  hunt:    { name: '王冠猎场', symbol: '♛', effect: '额外迎战 2 名精英', prize: '遗物三选一' },
+  vault:   { name: '禁书密室', symbol: '✧', effect: '普通敌人增加 25%，额外迎战 1 名精英', prize: '禁忌契约，可拒绝' },
+  spring:  { name: '月光泉庭', symbol: '☾', effect: '普通敌人减少 30%', prize: '额外恢复 45 生命' },
+  swarm:   { name: '裂隙潮汐', symbol: '≋', effect: '普通敌人增加 50%', prize: '额外强化一次' },
+  ambush:  { name: '追猎回廊', symbol: '»', effect: '每 3 名普通敌人中，首位为迅捷怪', prize: '大招强化一次' },
+  forge:   { name: '符文工坊', symbol: '◇', effect: '每 4 名普通敌人中，首位为重型怪', prize: '本波强化四选一，刷新 +2' },
+} as const;
+export type PathId = keyof typeof PATHS;
+export interface Route { readonly wave: number; readonly id: PathId }
+export function pathAt(route: Route | undefined, wave: number): PathId | undefined {
+  return route?.wave === wave ? route.id : undefined;
+}
+export function trialEncounter(path: PathId | undefined, count: number, elites: number) {
+  switch (path) {
+    case 'hunt': return { count, elites: elites + 2 };
+    case 'vault': return { count: Math.ceil(count * 1.25), elites: elites + 1 };
+    case 'spring': return { count: Math.ceil(count * 0.7), elites };
+    case 'swarm': return { count: Math.ceil(count * 1.5), elites };
+    default: return { count, elites };
+  }
+}
+export function trialEnemy(path: PathId | undefined, index: number) {
+  if (path === 'ambush' && index % 3 === 0) return 'swift';
+  if (path === 'forge' && index % 4 === 0) return 'brute';
+}
+// Use the existing paired encounter draw without changing the actual wave or difficulty.
+export function bossDrawWave(mode: GameMode, wave: number) {
+  return mode === 'trial' && wave === TRIAL_WAVES ? 20 : wave;
+}
+
+export const RELICS = {
+  hourglass: { name: '破碎沙漏', symbol: '⌛︎', effect: '击杀精英立即充满小技能 E。' },
+  dynamo:    { name: '永动齿轮', symbol: '⚙︎', effect: '每次成功普攻，E 剩余冷却缩短 12%。' },
+  chalice:   { name: '赤玉圣杯', symbol: '♜', effect: '每击杀一个敌人恢复 2 点生命。' },
+  moon:      { name: '双月石', symbol: '☽', effect: '释放大招 Q 时，立即充满小技能 E。' },
+  conduit:   { name: '引星针', symbol: '✴', effect: '每次施放 E，为 Q 增加 4 点充能。' },
+  shell:     { name: '琥珀之心', symbol: '◈', effect: '获得 35 点可再生护盾。' },
+  thorn:     { name: '荆棘冠冕', symbol: '♚', effect: '受到伤害时为 Q 增加 3 点充能，护盾吸收也生效。' },
+  storm:     { name: '逐风羽', symbol: '➶', effect: '移动时，普攻和 E 的冷却恢复速度提高 40%。' },
+  anchor:    { name: '定星锚', symbol: '✥', effect: '站定时，命中伤害提高 55%。' },
+  fever:     { name: '猩红之眼', symbol: '◉', effect: '生命不高于一半时，命中伤害翻倍。' },
+  tide:      { name: '潮汐护符', symbol: '≋', effect: '释放 Q 时恢复 18 点生命。' },
+  spark:     { name: '余烬戒指', symbol: '☼', effect: '击杀非首领敌人时，E 剩余冷却缩短 10%。' },
+} as const;
+export const PACTS = {
+  glass:  { name: '琉璃之躯', symbol: '◇', effect: '所有攻击威力翻倍。', cost: '生命上限减半' },
+  ritual: { name: '献祭仪式', symbol: '✡', effect: 'E 威力变为 3 倍，冷却减半。', cost: '普攻威力降低 45%' },
+  frenzy: { name: '狂热脉搏', symbol: 'ϟ', effect: '普攻与 E 冷却恢复速度翻倍。', cost: '失去每波 15 点基础回血' },
+  stone:  { name: '石化圣像', symbol: '⬡', effect: '获得 90 点可再生护盾。', cost: '移动速度降低 25%' },
+  focus:  { name: '孤星誓言', symbol: '✦', effect: '普攻威力提高 90%。', cost: 'E 和 Q 威力减半' },
+  eclipse:{ name: '蚀月契约', symbol: '◐', effect: 'Q 威力变为 3 倍。', cost: 'E 冷却时间翻倍' },
+} as const;
+export const POWERS = { ...RELICS, ...PACTS };
+export type PowerId = keyof typeof POWERS;
+export type TrialChoice = 'route' | 'relic' | 'pact';
+export const isTrialChoice = (kind: string): kind is TrialChoice => kind === 'route' || kind === 'relic' || kind === 'pact';
+export const DECLINE = 'decline';
+export const REFUSAL = { name: '封存禁书', symbol: '⊘', effect: '拒绝契约，立即充满 E 和 Q。' };
+
+export function trialCard(id: string) {
+  if (id === DECLINE) return REFUSAL;
+  if (Object.hasOwn(PATHS, id)) return PATHS[id as PathId];
+  if (Object.hasOwn(POWERS, id)) return POWERS[id as PowerId];
+}
+
+export function trialOptions(kind: TrialChoice, wave: number, owned: readonly PowerId[], random: () => number): string[] {
+  const pick = (items: string[]) => items.splice(Math.min(items.length - 1, Math.floor(random() * items.length)), 1)[0];
+  if (kind === 'route') {
+    const risk = wave % 5 === 1 ? 'hunt' : 'vault';
+    const other = pick(['spring', 'swarm', 'ambush', 'forge']);
+    return random() < 0.5 ? [risk, other] : [other, risk];
+  }
+  const pool = Object.keys(kind === 'relic' ? RELICS : PACTS).filter(id => !owned.includes(id as PowerId));
+  const cards = [];
+  while (pool.length && cards.length < (kind === 'pact' ? 2 : 3)) cards.push(pick(pool));
+  if (kind === 'pact') cards.push(DECLINE);
+  return cards;
+}
+
+export function compileTrial(owned: readonly PowerId[]) {
+  const has = (id: PowerId) => owned.includes(id);
+  const all = has('glass') ? 2 : 1;
+  const skill = all * (has('focus') ? 0.5 : 1);
+  return Object.freeze({
+    owned, basicPower: all * (has('ritual') ? 0.55 : 1) * (has('focus') ? 1.9 : 1),
+    skillPower: skill * (has('ritual') ? 3 : 1), ultimatePower: skill * (has('eclipse') ? 3 : 1),
+    skillTime: (has('ritual') ? 0.5 : 1) * (has('eclipse') ? 2 : 1),
+    health: has('glass') ? 0.5 : 1, speed: has('stone') ? 0.75 : 1,
+    shield: (has('shell') ? 35 : 0) + (has('stone') ? 90 : 0),
+    cooldownRate: has('frenzy') ? 2 : 1, noWaveHeal: has('frenzy'),
+    moveRate: has('storm') ? 1.4 : 1, stationary: has('anchor') ? 1.55 : 1, lowHealth: has('fever') ? 2 : 1,
+    eliteRefill: has('hourglass'), basicCut: has('dynamo') ? 0.12 : 0, killCut: has('spark') ? 0.1 : 0,
+    killHeal: has('chalice') ? 2 : 0, skillCharge: has('conduit') ? 4 : 0, hurtCharge: has('thorn') ? 3 : 0,
+    ultimateRefill: has('moon'), ultimateHeal: has('tide') ? 18 : 0,
+  });
+}

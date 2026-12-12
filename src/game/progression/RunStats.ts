@@ -1,5 +1,6 @@
+import { POWERS } from '../trial/rules.ts';
 import { ARENA_MAP_SPECS, DEFAULT_MAP, type ArenaMapId } from '../arena/maps.ts';
-import { formatTime, MODE_NAMES, RACE_WAVES, type GameMode, type SchoolRecord } from '../modes.ts';
+import { formatTime, MODE_NAMES, waveLimit, type GameMode, type SchoolRecord } from '../modes.ts';
 import { SCHOOL_SKILLS } from '../spells/skillDefinitions.ts';
 import type { BuildState, EffectiveBuild } from '../upgrades/build.ts';
 import { stacks } from '../upgrades/build.ts';
@@ -120,7 +121,7 @@ export interface SummaryUpgradeItem {
   readonly name: string;
   readonly symbol: string;
   readonly stacks: number;
-  readonly category: 'spell' | 'skill' | 'ultimate' | 'passive';
+  readonly category: 'spell' | 'skill' | 'ultimate' | 'passive' | 'trial';
   readonly categoryLabel: string;
 }
 
@@ -341,6 +342,7 @@ export function summarizeRun(input: RunSummaryInput): RunSummaryData {
   }));
 
   const categoryOrder: Record<SummaryUpgradeItem['category'], number> = {
+    trial: -1,
     spell: 0,
     skill: 1,
     ultimate: 2,
@@ -372,14 +374,21 @@ export function summarizeRun(input: RunSummaryInput): RunSummaryData {
       categoryLabel,
     }));
   }
+  for (const id of effective.trial?.owned ?? []) {
+    const power = POWERS[id];
+    upgrades.push(Object.freeze({ id, name: power.name, symbol: power.symbol, stacks: 1,
+      category: 'trial', categoryLabel: 'cost' in power ? '禁忌契约' : '试炼遗物' }));
+    totalUpgradeStacks++;
+  }
   upgrades.sort((a, b) => categoryOrder[a.category] - categoryOrder[b.category] || b.stacks - a.stacks);
 
-  const waveLabel = mode === 'race'
-    ? `${clearedWaves} / ${RACE_WAVES} 波`
+  const waveLabel = mode !== 'endless'
+    ? `${clearedWaves} / ${waveLimit(mode)} 波`
     : `完成 ${clearedWaves} 波（止步第 ${Math.max(1, reachedWave)} 波）`;
 
   const recordLabel = mode === 'race'
     ? `最快通关 ${record?.fastestMs ? formatTime(record.fastestMs) : '—'}`
+    : mode === 'trial' ? `试炼最佳 ${record?.trialWaves ?? 0} 波`
     : `历史最高 ${record?.mostWaves ?? 0} 波`;
 
   const playerMetrics = Object.freeze([
@@ -395,7 +404,7 @@ export function summarizeRun(input: RunSummaryInput): RunSummaryData {
     mapName: mapSpec.name,
     mapSymbol: mapSpec.symbol,
     outcome,
-    headline: won ? '20 波挑战完成' : '你倒下了',
+    headline: won ? (mode === 'trial' ? '失控试炼通关' : '20 波挑战完成') : '你倒下了',
     school,
     schoolName: info.name,
     schoolSymbol: info.symbol,

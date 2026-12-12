@@ -1,3 +1,4 @@
+import { waveLimit } from '../game/modes';
 import { formatNumber, type DamageChannel, type RunSummaryData } from '../game/progression/RunStats';
 import type { School } from '../game/upgrades/definitions';
 
@@ -94,7 +95,7 @@ export async function renderBuildCardCanvas(
   ctx.font = `600 16px ${sans}`;
   ctx.fillText(`✧ 失控法师 · ${data.modeName} · ${data.mapName}`, 56, 68);
 
-  const badgeText = data.outcome === 'victory' ? '20 波通关' : '试验中止';
+  const badgeText = data.outcome === 'victory' ? `${waveLimit(data.mode)} 波通关` : '试验中止';
   ctx.font = `600 15px ${sans}`;
   const badgeW = ctx.measureText(badgeText).width + 30;
   let rightX = width - 56;
@@ -351,7 +352,7 @@ export async function exportBuildCardPng(
 ): Promise<boolean> {
   try {
     const canvas = await renderBuildCardCanvas(data, artwork);
-    const filename = `unstable-mage-${data.school}-w${data.mode === 'race' && data.outcome === 'victory' ? 20 : data.waveLabel.match(/\d+/)?.[0] ?? 0}.png`;
+    const filename = `unstable-mage-${data.school}-w${data.outcome === 'victory' ? waveLimit(data.mode) : data.waveLabel.match(/\d+/)?.[0] ?? 0}.png`;
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
     const link = document.createElement('a');
     link.download = filename;

@@ -1,0 +1,64 @@
+.launch-mode-options button { gap: 5px; padding-inline: 2px; white-space: nowrap; letter-spacing: 1px; }
+.launch-mode-options button[data-mode="trial"] { flex: 1.4; }
+.launch-mode-options button[data-mode="trial"][aria-pressed="true"] { color: #f5c288; }
+#wave-prefix[hidden] + #wave-countdown { font: 600 17px "Songti SC", serif; text-align: center; letter-spacing: .08em; color: #edd29b; }
+.trial-panel { width: min(870px,100%); background: radial-gradient(ellipse at top,#303830,#131f1c 75%); border: 1px solid #bc9c6075; }
+.trial-panel header { margin-bottom: 16px; }
+.trial-panel small { color: #d5be8a; letter-spacing: .1em; }
+.trial-panel h2, .trial-option strong { font-family: "Songti SC", "Noto Serif SC", serif; letter-spacing: .06em; }
+.trial-panel h2 { color: #f3e9ce; }
+.trial-track { display: flex; gap: 6px; align-items: center; margin-bottom: 20px; }
+.trial-track::before, .trial-track::after { content: ""; flex: 1; height: 1px; background: #cdb47747; }
+.trial-track i { color: #627068; font: normal 9px Georgia,serif; }
+.trial-track i:nth-child(5n) { font-size: 15px; }
+.trial-track i:nth-child(5), .trial-track i:nth-child(10) { margin-right: 6px; }
+.trial-track .past { color: #ac945e; }
+.trial-track .current { color: #ffe7a6; text-shadow: 0 0 8px #ffc952; transform: scale(1.4); }
+.trial-options { display: flex; justify-content: center; gap: 16px; }
+.trial-option {
+  --tone: #edcc82;
+  flex: 1; min-width: 0; max-width: 315px; display: flex; align-items: center; flex-direction: column;
+  padding: 20px; color: var(--tone); border-radius: 5px; border: 1px solid color-mix(in srgb,var(--tone) 50%,transparent);
+  background: radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--tone) 14%,transparent),transparent 53%),#101c19;
+  outline: 1px solid #e4cd9226; outline-offset: -6px; transition: transform 150ms, border-color 150ms;
+}
+.trial-option.path { --tone: #b5caf8; }
+.trial-option.danger, .trial-cost { --tone: #ff9f8c; color: var(--tone); }
+.trial-option.safe { --tone: #97dfc3; }
+.trial-option:is(:hover,:focus-visible) { border-color: var(--tone); outline-color: var(--tone); box-shadow: 0 0 24px #d4b06e16; }
+@media (prefers-reduced-motion: no-preference) { .trial-option:hover { transform: translateY(-3px); } }
+.trial-category { font-size: 12px; letter-spacing: .28em; }
+.trial-seal { width: 104px; aspect-ratio: 1; display: grid; place-items: center; margin: 14px 0; }
+.trial-seal > * { grid-area: 1 / 1; }
+.trial-seal svg { width: 100%; opacity: .75; }
+.trial-seal b { font: 34px Georgia,serif; text-shadow: 0 0 14px currentColor; }
+.trial-option strong { font-size: 21px; color: #fff1cf; }
+.trial-effect { flex: 1; color: #c9d2c6; font-size: 14px; line-height: 1.65; margin: 10px 0 18px; }
+.trial-note { font-size: 13px; width: 100%; line-height: 1.5; border-top: 1px solid #d8cba72b; padding-top: 12px; }
+@media (min-width: 761px), (min-width: 600px) and (max-height: 500px) {
+  .reward-options.two-cards { grid-template-columns: repeat(2, minmax(0,300px)); justify-content: center; }
+}
+@media (max-width: 599px), (max-width: 760px) and (min-height: 501px) {
+  .trial-options { flex-direction: column; gap: 10px; }
+  .trial-option { max-width: none; display: grid; grid-template-columns: 58px 1fr; gap: 4px 12px; padding: 15px; text-align: left; }
+  .trial-seal { width: 58px; grid-column: 1; grid-row: 1 / 4; margin: 0; }
+  .trial-seal b { font-size: 20px; }
+  .trial-option strong { font-size: 18px; }
+  .trial-effect { margin: 0; font-size: 13px; }
+  .trial-note { grid-column: 1 / 3; padding-top: 6px; margin-top: 4px; }
+  .trial-panel h2 { font-size: 18px; }
+  .trial-panel small { letter-spacing: 0; font-size: 10px; }
+  .trial-track { gap: 4px; margin-bottom: 10px; }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .trial-panel { padding: 12px 18px; }
+  .trial-panel header { margin-bottom: 4px; }
+  .trial-panel h2 { font-size: 18px; margin: 0; }
+  .trial-track { margin-bottom: 6px; }
+  .trial-option { padding: 12px; }
+  .trial-seal { width: 54px; margin: 4px 0; }
+  .trial-seal b { font-size: 18px; }
+  .trial-option strong { font-size: 16px; }
+  .trial-effect, .trial-note { font-size: 12px; margin: 4px 0; }
+  .trial-note { padding-top: 5px; }
+}

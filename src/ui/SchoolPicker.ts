@@ -1,3 +1,4 @@
+import { TRIAL_WAVES } from '../game/trial/rules';
 import { ARENA_MAPS, ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../game/arena/maps';
 import { MODE_NAMES, isGameMode, readRecords, formatTime, type GameMode } from '../game/modes';
 import type { SchoolArtwork, CharacterGender } from '../game/art/CharacterTextures';
@@ -63,7 +64,7 @@ export class SchoolPicker {
         <div class="launch-model-label"><span id="launch-appearance"></span><strong id="launch-school-name"></strong><span id="launch-spell"></span></div>
       </section>
       <section class="launch-settings" aria-label="本局选择">
-        <div class="launch-mode-options" role="group" aria-label="游戏模式"><button data-mode="race" aria-pressed="true"><span>竞速</span><small>20 波</small></button><button data-mode="endless" aria-pressed="false"><span>无尽</span><small aria-hidden="true">∞</small></button></div>
+        <div class="launch-mode-options" role="group" aria-label="游戏模式"><button data-mode="race" aria-pressed="true"><span>竞速</span><small>20 波</small></button><button data-mode="endless" aria-pressed="false"><span>无尽</span><small aria-hidden="true">∞</small></button><button data-mode="trial" aria-pressed="false"><span>失控试炼</span><small>3 幕</small></button></div>
         <div class="launch-maps" role="group" aria-label="试验场地图">${ARENA_MAPS.map(id => {
           const spec = ARENA_MAP_SPECS[id];
           return `<button class="launch-map map-${id}" data-map="${id}" aria-pressed="${id === DEFAULT_MAP}" aria-label="选择${spec.name}"><span class="map-sym" aria-hidden="true">${spec.symbol}</span><span>${spec.shortName}</span></button>`;
@@ -232,6 +233,8 @@ export class SchoolPicker {
     const record=records[this.school];
     this.host.querySelector<HTMLElement>('#launch-record')!.textContent=this.mode==='race'
       ? `${ARENA_MAP_SPECS[this.map].name} · 最快通关 ${record?.fastestMs ? formatTime(record.fastestMs) : '—'}`
+      : this.mode === 'trial'
+      ? `${ARENA_MAP_SPECS[this.map].name} · 试炼最佳 ${record?.trialWaves ?? 0} / ${TRIAL_WAVES} 波`
       : `${ARENA_MAP_SPECS[this.map].name} · 最高完成 ${record?.mostWaves ?? 0} 波`;
   }
   destroy():void{this.clearReaction();this.stopIdleLoop();this.abort.abort();}

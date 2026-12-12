@@ -1,3 +1,5 @@
+import { isTrialChoice } from '../game/trial/rules';
+import { ownedPowers, trialPanel } from './TrialPanel';
 import type { BuildSnapshot } from '../game/upgrades/BuildStore';
 import { stacks, type EffectiveBuild } from '../game/upgrades/build';
 import { SCHOOL_SKILLS } from '../game/spells/SchoolSkill';
@@ -89,6 +91,11 @@ export class BuildPanel {
     const key = `${snapshot.build.runId}/${snapshot.build.revision}/${snapshot.choice?.id}/${snapshot.rerolls}/${inspecting}`;
     if (!visible || key === this.key) return;
     this.key = key;
+    if (!inspecting && snapshot.choice && isTrialChoice(snapshot.choice.kind)) {
+      this.host.innerHTML = trialPanel(snapshot.choice);
+      this.host.querySelector<HTMLButtonElement>('[data-upgrade]')?.focus({ preventScroll: true });
+      return;
+    }
     if (!inspecting && snapshot.choice && this.revealedBatch !== batch) {
       this.ritualBatch = batch;
       this.host.innerHTML = this.ritual(snapshot);
@@ -113,7 +120,7 @@ export class BuildPanel {
 
   private options(snapshot: BuildSnapshot): string {
     const four = snapshot.choice!.options.length >= 4;
-    return `<div class="upgrade-options reward-options${four ? ' four-cards' : ''}">${snapshot.choice!.options.map((id, index) => {
+    return `<div class="upgrade-options reward-options${four ? ' four-cards' : snapshot.choice!.options.length === 2 ? ' two-cards' : ''}">${snapshot.choice!.options.map((id, index) => {
       const card = definition(id)!;
       const passive = card.effect.kind === 'passive';
       const symbol = UPGRADE_PRESENTATION[id]?.symbol ?? '✦';
@@ -129,7 +136,7 @@ export class BuildPanel {
   private details(snapshot: BuildSnapshot): string {
     const school=SCHOOL_INFO[snapshot.build.school];
     const ultimate=snapshot.effective.ultimate;
-    const collection = [...UPGRADES,...ULTIMATE_UPGRADES].filter(card=>stacks(snapshot.build,card)>0).map(card=>{
+    const collection = ownedPowers(snapshot.effective.trial?.owned) + [...UPGRADES,...ULTIMATE_UPGRADES].filter(card=>stacks(snapshot.build,card)>0).map(card=>{
       const id=card.id, count=stacks(snapshot.build,card);
       const passive=card.effect.kind==='passive', art=UPGRADE_PRESENTATION[id];
       return `<article class="owned-card school-${snapshot.build.school}${passive?' owned-passive':card.effect.kind==='ultimate'?' owned-ultimate':''}"><span class="owned-kind">${card.effect.kind==='skill'?`${snapshot.effective.skill.name} · E`:card.effect.kind==='ultimate'?`${ultimate.name} · Q`:passive?'被动':'法术强化'}<b>×${count}</b></span><span class="owned-symbol" aria-hidden="true">${art?.symbol ?? '✦'}</span><h4>${card.name}</h4><p>${upgradeSummary(id, snapshot.build.mode)}</p></article>`;

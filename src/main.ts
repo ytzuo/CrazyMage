@@ -1,5 +1,6 @@
 import { ARENA_MAP_SPECS } from './game/arena/maps';
-import { RACE_WAVES, MODE_NAMES, saveRecord, readRecords } from './game/modes';
+import { actOf, DECLINE, PATHS, pathAt, trialCard, TRIAL_WAVES } from './game/trial/rules';
+import { waveLimit, MODE_NAMES, saveRecord, readRecords } from './game/modes';
 import Phaser from 'phaser';
 import './style.css';
 import { ARENA, PLAYER, type MovementState } from './game/config';
@@ -8,6 +9,7 @@ import { ArenaScene } from './game/scenes/ArenaScene';
 import { observePerformance } from './game/diagnostics/performance';
 import { BuildPanel, spellSummary } from './ui/BuildPanel';
 import { SchoolPicker } from './ui/SchoolPicker';
+import './ui/trial.css';
 import { RunSummaryPanel } from './ui/RunSummaryPanel';
 import { summarizeRun } from './game/progression/RunStats';
 import { SCHOOL_SKILLS } from './game/spells/SchoolSkill';
@@ -41,7 +43,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div class="upgrade-heading"><span id="spell-level">火球 Lv.1</span><span id="wave-remaining">本波剩余 6</span></div>
       <div id="arena-buff" class="arena-buff" hidden><span id="arena-buff-sym" aria-hidden="true"></span><strong id="arena-buff-name"></strong><small id="arena-buff-time"></small><span class="arena-buff-track" aria-hidden="true"><span id="arena-buff-fill"></span></span></div>
     </aside>
-    <aside class="wave-status" aria-label="波次与本局时长"><span id="wave-number">第 1 波</span><div class="wave-timer">下一波 <b id="wave-countdown">30s</b></div><div class="run-timer">本局时长 <time id="run-time">00:00</time></div></aside>
+    <aside class="wave-status" aria-label="波次与本局时长"><span id="wave-number">第 1 波</span><div class="wave-timer"><span id="wave-prefix">下一波</span> <b id="wave-countdown">30s</b></div><div class="run-timer">本局时长 <time id="run-time">00:00</time></div></aside>
     <aside id="boss-hud" class="boss-hud" aria-label="Boss 生命值" hidden>
       <div class="boss-portrait" aria-hidden="true"><img id="boss-avatar" alt="" width="48" height="48" /></div>
       <div class="boss-hud-body">
@@ -272,7 +274,9 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
   if (runSeconds !== lastRunSeconds) { element('run-time').textContent = duration; lastRunSeconds = runSeconds; }
   const seconds = Math.ceil(state.nextWaveIn / 1000);
   if (`${state.mode}/${state.wave}` !== lastWave) {
-    element('wave-number').textContent = `${MODE_NAMES[state.mode]} · ${state.wave}${state.mode==='race'?` / ${RACE_WAVES}`:''} 波`;
+    element('wave-number').textContent = state.mode === 'trial'
+      ? `第 ${actOf(state.wave)} 幕 · ${state.wave} / ${TRIAL_WAVES} 波`
+      : `${MODE_NAMES[state.mode]} · ${state.wave}${state.mode==='race'?` / ${waveLimit(state.mode)}`:''} 波`;
     if (sameRun && state.wave > lastWaveNumber && state.wave > 1) {
       waveFlip = !waveFlip;
       waveStatus.classList.toggle('wave-pop-a', waveFlip);
@@ -282,9 +286,18 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     }
     lastWaveNumber = state.wave;
     lastWave = `${state.mode}/${state.wave}`;
+    if (state.mode === 'trial') {
+      const path = pathAt(state.progression.build.route, state.wave);
+      const name = path ? PATHS[path].name : state.wave === TRIAL_WAVES ? '终幕 · 双首领' : state.wave % 5 === 0 ? '首领试炼' : '失控试炼';
+      element('wave-prefix').hidden = true;
+      element('wave-countdown').className = '';
+      element('wave-countdown').textContent = name;
+      lastWaveSeconds = -1;
+    }
   }
-  if (seconds !== lastWaveSeconds) {
-    element('wave-countdown').textContent = state.mode==='race' && state.wave===RACE_WAVES ? '最终波' : `${seconds}s`;
+  if (state.mode !== 'trial' && seconds !== lastWaveSeconds) {
+    element('wave-prefix').hidden = false;
+    element('wave-countdown').textContent = state.wave===waveLimit(state.mode) ? '最终波' : `${seconds}s`;
     element('wave-countdown').classList.toggle('soon', seconds <= 5);
     element('wave-countdown').classList.toggle('countdown-a', seconds <= 3 && seconds % 2 === 0);
     element('wave-countdown').classList.toggle('countdown-b', seconds <= 3 && seconds % 2 !== 0);
@@ -397,7 +410,7 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
   const scoreKey=`${state.progression.build.runId}/${state.mode}/${state.map}/${state.clearedWaves}/${state.won}`;
   if(!selectingSchool && scoreKey!==recordKey) {
     recordKey=scoreKey;
-    if(state.mode==='endless' && saveRecord('endless',state.progression.build.school,state.clearedWaves,state.map)) runNewRecord = true;
+    if(state.mode!=='race' && saveRecord(state.mode,state.progression.build.school,state.clearedWaves,state.map)) runNewRecord = true;
     else if(state.mode==='race' && state.won && saveRecord('race',state.progression.build.school,state.elapsedTime,state.map)) runNewRecord = true;
   }
   if (dead !== (state.dead || state.won)) {
@@ -534,7 +547,9 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
 
 panel = new BuildPanel(element('build-overlay'), (batch, id) => {
   if (scene.chooseUpgrade(batch, id)) {
-    notice.show('强化完成', definition(id)!.name, latestBuild!.build.school);
+    const card = trialCard(id);
+    const label = card && 'prize' in card ? '已选择路线' : id === DECLINE ? '已拒绝契约' : '强化完成';
+    notice.show(label, card?.name ?? definition(id)!.name, latestBuild!.build.school);
     syncPause();
   }
 }, inspectBuild, batch => scene.rerollUpgrade(batch));
