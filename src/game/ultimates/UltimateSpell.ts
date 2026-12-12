@@ -1,8 +1,9 @@
+import { LightningFlash, lightningFrame, lightningShapes } from '../effects/LightningFlash.ts';
 import { FireWall, fireFront, FIRE_HALF_ANGLE } from '../effects/FireWall.ts';
 import { audioFor } from '../audio/GameAudio';
 import { IceZone } from '../spells/IceZone';
 import type { LightningChargeHit } from '../combat/LightningChargeHit';
-import { prepareFireTextures, prepareLightningTextures, prepareIceTextures, randomSpellVariant, SPELL_VARIANTS } from '../art/SpellTextures';
+import { prepareFireTextures, prepareLightningTextures, prepareIceTextures, pickVariantIndex, randomSpellVariant, SPELL_VARIANTS } from '../art/SpellTextures';
 import Phaser from 'phaser';
 import type { EnemySystem } from '../enemies/EnemySystem';
 import type { Direction } from '../config';
@@ -11,7 +12,7 @@ import { UltimateCharge } from './UltimateCharge';
 import { ultimateSpec, type UltimateSpec } from './definitions';
 interface Sequence { spec:UltimateSpec; x:number; y:number; enemies:EnemySystem; elapsed:number; next:number; aim:Direction; fireHits:number[][]; fireBlastHits:Set<number>[] }
 interface WallView { view: Phaser.GameObjects.Graphics; age: number; life: number; range: number; round: number }
-interface Visual { view:Phaser.GameObjects.Image; age:number; life:number; size:number; ring:boolean }
+interface Visual {flash?:LightningFlash; view:Phaser.GameObjects.Image; age:number; life:number; size:number; ring:boolean }
 /** One bounded sequence at a time; snapshots and timers advance only with active game time. */
 export class UltimateSpell {
   readonly charge = new UltimateCharge();
@@ -25,21 +26,6 @@ export class UltimateSpell {
   get effectCount():number{return this.visuals.length+Number(!!this.wall)+Number(!!this.iceZone)+Number(!!this.runner?.water?.surging);}
   constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit,private runner?:import('../spells/SpellRunner').SpellRunner){
     prepareFireTextures(scene);prepareLightningTextures(scene);prepareIceTextures(scene);
-    if(scene.textures.exists('ultimate-ring'))return;
-    const tex=scene.textures.createCanvas('ultimate-ring',256,256)!;
-    const c=tex.context;
-    const glow=c.createRadialGradient(128,128,68,128,128,126);
-    glow.addColorStop(0,'#ffffff00');glow.addColorStop(0.65,'#ffffff28');glow.addColorStop(0.88,'#ffffffaa');glow.addColorStop(1,'#ffffff00');
-    c.fillStyle=glow;c.fillRect(0,0,256,256);
-    c.strokeStyle='#ffffff';c.lineWidth=3.6;c.beginPath();c.arc(128,128,118,0,Math.PI*2);c.stroke();
-    c.strokeStyle='#ffffffaa';c.lineWidth=1.8;c.setLineDash([12,10]);c.beginPath();c.arc(128,128,104,0,Math.PI*2);c.stroke();c.setLineDash([]);
-    c.strokeStyle='#ffffff66';c.lineWidth=1.4;c.beginPath();c.arc(128,128,74,0,Math.PI*2);c.stroke();
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8,cs=Math.cos(a),sn=Math.sin(a),inner=i%2===0?86:98;
-      c.strokeStyle=i%2===0?'#ffffffdd':'#ffffff88';c.lineWidth=i%2===0?2.6:1.6;
-      c.beginPath();c.moveTo(128+cs*inner,128+sn*inner);c.lineTo(128+cs*116,128+sn*116);c.stroke();
-    }
-    tex.refresh();
   }
   configure(school:School | UltimateSpec,level=1):void{
     this.spec=typeof school==='string'?ultimateSpec(school,level):school;
@@ -47,15 +33,16 @@ export class UltimateSpell {
   }
   private visual(x:number,y:number,size:number,ring:boolean,life=800,texture?:string):void {
     if(this.visuals.length>=(this.wall ? 39 : 40))this.visuals.shift()!.view.destroy();
-    const key=texture ?? (ring?(this.spec.school==='fire'?randomSpellVariant('fire-nova-detail',SPELL_VARIANTS.fireNova):this.spec.school==='ice'?'ice-frost-detail':'ultimate-ring'):randomSpellVariant('lightning-bolt-detail',SPELL_VARIANTS.lightningBolt));
-    const view=this.scene.add.image(x,y,key).setTint(ring && (!texture || texture==='ultimate-ring')?0xb8caff:0xffffff).setDepth(ring?8:14);
+    const index=ring ? 0 : pickVariantIndex(lightningShapes.bolt.count);
+    const key=texture ?? lightningFrame('bolt',index);
+    const view=this.scene.add.image(x,y,key).setDepth(ring?8:14);
     if(ring){
       view.setDisplaySize(size,size).setRotation(Math.random()*Math.PI*2);
-      if(key==='ultimate-ring')view.setBlendMode(Phaser.BlendModes.ADD);
+      if(key.startsWith('lightning-discharge'))view.setBlendMode(Phaser.BlendModes.ADD);
     }else{
-      view.setOrigin(0.5,1).setDisplaySize(64,size).setFlipX(Math.random()<0.5).setBlendMode(Phaser.BlendModes.ADD);
+      view.setOrigin(0.5,1).setDisplaySize(146,size).setFlipX(Math.random()<0.5).setBlendMode(Phaser.BlendModes.ADD);
     }
-    this.visuals.push({view,age:0,life,size,ring});
+    this.visuals.push({view,age:0,life,size,ring,flash:ring?undefined:new LightningFlash('bolt',index)});
   }
   private targets(seq:Sequence) {
     const checkRadius=seq.spec.school==='water'?seq.spec.radius+320:seq.spec.radius;
@@ -98,7 +85,8 @@ export class UltimateSpell {
       const hit=enemies.hit(enemy,spec.damage,{x:dx/d,y:dy/d},'ultimate');
 
       if(spec.school==='lightning'){
-        this.visual(tx,ty,260,false,400);this.visual(tx,ty,70,true,400);
+        this.visual(tx,ty,370,false,350);
+        this.visual(tx,ty,114,true,280,randomSpellVariant('lightning-discharge-detail',SPELL_VARIANTS.lightningDischarge));
         enemies.effects.spellHit(tx,ty,'lightning',{x:dx/d,y:dy/d});
         if(enemies.waves.cleared!==cleared){this.sequence=null;return;}
         if(hit&&enemy.health.current+enemy.health.shield<before)
@@ -195,7 +183,8 @@ export class UltimateSpell {
       const v=this.visuals[i];v.age+=delta;
       if(v.age>=v.life){v.view.destroy();this.visuals.splice(i,1);continue;}
       const t=v.age/v.life;
-      v.view.setAlpha((1-t)*(v.ring?1:0.75+0.25*Math.cos(v.age*0.07)**2));
+      if(v.flash)v.flash.update(v.view,v.age,v.life);
+      else v.view.setAlpha(1-t);
       if(v.ring)v.view.setDisplaySize(v.size*(0.78+0.26*t),v.size*(0.78+0.26*t)).setRotation(t*0.55);
     }
   }

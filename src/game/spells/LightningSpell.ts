@@ -1,5 +1,6 @@
+import { LightningFlash, lightningFrame, lightningShapes } from '../effects/LightningFlash.ts';
 import { audioFor } from '../audio/GameAudio';
-import { prepareLightningTextures, randomSpellVariant, SPELL_VARIANTS } from '../art/SpellTextures';
+import { prepareLightningTextures, pickVariantIndex, randomSpellVariant, SPELL_VARIANTS } from '../art/SpellTextures';
 import Phaser from 'phaser';
 import type { Direction } from '../config';
 import type { Enemy, EnemySystem } from '../enemies/EnemySystem';
@@ -7,7 +8,7 @@ import type { LightningSpec } from '../upgrades/build';
 import { preserveCooldown } from '../combat/DamageResolver';
 import { chainTargets } from './chain';
 import type { DamageSource } from '../ultimates/UltimateCharge';
-interface Arc {view:Phaser.GameObjects.Image;age:number;duration:number;diameter?:number}
+interface Arc {flash?:LightningFlash;view:Phaser.GameObjects.Image;age:number;duration:number;diameter?:number}
 type ChargeSpec=NonNullable<LightningSpec['charge']>;
 interface Charge {view:Phaser.GameObjects.Image;stacks:number;remaining:number;spec:ChargeSpec;source:DamageSource}
 /** Main chain, non-recursive forks and three-hit discharge share compiled parameters. */
@@ -37,7 +38,8 @@ export class LightningSpell {
       if(arc.age>=arc.duration){arc.view.destroy();this.arcs.splice(i,1);}
       else {
         const t=arc.age/arc.duration;
-        arc.view.setAlpha((1-t)*(0.75+0.25*Math.cos(arc.age*0.09)**2));
+        if(arc.flash)arc.flash.update(arc.view,arc.age,arc.duration);
+        else arc.view.setAlpha((1-t)*(0.75+0.25*Math.cos(arc.age*0.09)**2));
         if(arc.diameter)arc.view.setDisplaySize(arc.diameter*(0.65+0.35*t),arc.diameter*(0.65+0.35*t));
       }
     }
@@ -51,17 +53,18 @@ export class LightningSpell {
         .setDisplaySize(size,size).setAlpha(Math.min(1,charge.remaining/250)*(0.8+0.2*Math.cos(charge.remaining/100)**2));
     }
   }
-  private remember(view:Phaser.GameObjects.Image,duration=180,diameter?:number):void {
+  private remember(view:Phaser.GameObjects.Image,duration=180,diameter?:number,flash?:LightningFlash):void {
     if(this.arcs.length>=40)this.arcs.shift()!.view.destroy();
-    this.arcs.push({view,age:0,duration,diameter});
+    this.arcs.push({view,age:0,duration,diameter,flash});
   }
   private arc(x:number,y:number,tx:number,ty:number,thin=false):void {
     const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy)||1;
-    const key=randomSpellVariant('lightning-arc-detail',SPELL_VARIANTS.lightningArc);
+    const index=pickVariantIndex(lightningShapes.arc.count);
+    const key=lightningFrame('arc',index);
     const view=this.scene.add.image(x,y,key).setOrigin(0,0.5)
-      .setDisplaySize(d,thin?22:34).setFlipY(Math.random()<0.5).setBlendMode(Phaser.BlendModes.ADD).setRotation(Math.atan2(dy,dx)).setDepth(12);
+      .setDisplaySize(d,Math.min(thin?40:65,18+d*.22)).setFlipY(Math.random()<0.5).setBlendMode(Phaser.BlendModes.ADD).setRotation(Math.atan2(dy,dx)).setDepth(12);
     if(thin)view.setTint(0xc8aaff);
-    this.remember(view);
+    this.remember(view,180,undefined,new LightningFlash('arc',index));
   }
   private removeCharge(id:number):void {
     const charge=this.charges.get(id);if(charge)charge.view.destroy();this.charges.delete(id);

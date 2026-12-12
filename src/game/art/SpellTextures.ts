@@ -1,3 +1,4 @@
+import { lightningFrame, lightningShapes, type Strike } from '../effects/LightningFlash.ts';
 import type Phaser from 'phaser';
 
 export const SPELL_VARIANTS = {
@@ -5,8 +6,8 @@ export const SPELL_VARIANTS = {
   fireTongue: 4,
   fireImpact: 3,
   fireNova: 3,
-  lightningArc: 3,
-  lightningBolt: 3,
+  lightningArc: lightningShapes.arc.count,
+  lightningBolt: lightningShapes.bolt.count,
   lightningDischarge: 3,
 } as const;
 
@@ -335,14 +336,14 @@ export function prepareLightningTextures(scene: Phaser.Scene): void {
   });
   // Three cohesive center-outward jagged lightning discharge bursts (no outer rings or geometric frames).
   const dischargeSets:readonly (readonly [number,number,number,number])[][]=[
-    [[0.08,56,6,1],[1.12,48,-5,0],[2.18,58,7,1],[3.24,46,-6,0],[4.28,54,5,1],[5.36,50,-7,0]],
-    [[0.35,58,-6,1],[1.18,44,5,0],[1.98,55,-7,1],[2.92,48,6,0],[3.82,60,-5,1],[4.76,45,7,1],[5.62,52,-5,0]],
-    [[0.22,52,7,1],[1.32,59,-6,1],[2.38,45,6,0],[3.42,57,-7,1],[4.52,48,5,0],[5.58,55,-6,1]],
+    [[0.08,56,6,1],[1.12,48,-5,0],[2.18,58,7,0],[3.24,46,-6,0],[4.28,54,5,1],[5.36,50,-7,0]],
+    [[0.35,58,-6,1],[1.18,44,5,0],[1.98,55,-7,0],[2.92,48,6,0],[3.82,60,-5,1],[4.76,45,7,0],[5.62,52,-5,0]],
+    [[0.22,52,7,0],[1.32,59,-6,1],[2.38,45,6,0],[3.42,57,-7,0],[4.52,48,5,0],[5.58,55,-6,1]],
   ];
   for(let v=0;v<SPELL_VARIANTS.lightningDischarge;v++)make(`lightning-discharge-detail-${v}`,128,128,c=>{
-    cloud(c,64,64,48,48,[[0,'#fffce6cc'],[0.28,'#a8ceff58'],[0.65,'#8d68ff20'],[1,'#6238cc00']]);
-    const passes=[[6.5,'#987aff38'],[3.2,'#9cc8ff92'],[1.7,'#fffbe6']] as const;
-    const subPasses=[[3,'#94c4ff50'],[1.2,'#eef6ff']] as const;
+    cloud(c,64,64,48,48,[[0,'#fffce6cc'],[0.28,'#bc83ff78'],[0.65,'#8d68ff20'],[1,'#6238cc00']]);
+    const passes=[[6.5,'#9041ff66'],[3.2,'#c38dffca'],[1.7,'#fff4c5']] as const;
+    const subPasses=[[3,'#c297ff96'],[1.2,'#eef6ff']] as const;
     const rays=dischargeSets[v%3];
     for(let i=0;i<rays.length;i++){
       const [a,len,bend,fork]=rays[i],cs=Math.cos(a),sn=Math.sin(a);
@@ -363,40 +364,86 @@ export function prepareLightningTextures(scene: Phaser.Scene): void {
       c.beginPath();c.arc(64+Math.cos(a)*r,64+Math.sin(a)*r,1.5+(i%2)*0.6,0,Math.PI*2);c.fill();
     }
   });
-  // Three distinct arc styles (0: sharp zigzag, 1: twin intertwined filaments, 2: rapid crackle + big mid fork).
-  for(let v=0;v<SPELL_VARIANTS.lightningArc;v++)make(`lightning-arc-detail-${v}`,256,64,c=>{
-    const mainPasses=[[13,'#8c75df22'],[6.5,'#8ec4ff58'],[3.2,'#d0e8ffbb'],[1.8,'#fffbe6']] as const;
-    const subPasses=[[3.5,'#8ebeff48'],[1.3,'#eef6ff']] as const;
-    if(v===0){
-      strokePath(c,[0,32,36,21,68,42,108,16,144,44,186,22,220,38,256,32],mainPasses);
-      strokePath(c,[68,42,84,54,96,52],subPasses);
-      strokePath(c,[144,44,162,56,174,50],subPasses);
-    }else if(v===1){
-      strokePath(c,[0,32,42,18,86,38,132,18,176,40,218,22,256,32],mainPasses);
-      strokePath(c,[0,32,34,42,78,22,124,44,170,20,214,40,256,32],[[7,'#987aff2e'],[2.8,'#b6d8ff99'],[1.2,'#fff7d6']]);
-    }else{
-      strokePath(c,[0,32,20,26,38,38,58,24,78,39,102,20,124,35,148,18,172,41,196,26,218,36,238,28,256,32],mainPasses);
-      strokePath(c,[102,20,122,9,144,11,160,3],subPasses);
-      strokePath(c,[172,41,190,53,210,56],subPasses);
+  for (const kind of ['arc','beam','bolt'] as const) {
+    const {width,height,count} = lightningShapes[kind];
+    for (let i=0; i<count; i++) {
+      make(lightningFrame(kind,i),width,height,c=>paintStrike(c,kind,i));
     }
-  });
-  // Three distinct sky-bolt styles (0: crisp single strike, 1: Y-forked twin bolt, 2: sweeping S-curve bolt).
-  for(let v=0;v<SPELL_VARIANTS.lightningBolt;v++)make(`lightning-bolt-detail-${v}`,64,192,c=>{
-    cloud(c,32,182,22,10,[[0,'#ffffffcc'],[0.45,'#a6ccff55'],[1,'#8874da00']]);
-    const mainPasses=[[15,'#8874da22'],[8,'#94c6ff62'],[3.8,'#d4ecffcc'],[2.2,'#fffbe6']] as const;
-    const subPasses=[[3.5,'#9acaff4c'],[1.5,'#f2f7ff']] as const;
-    if(v===0){
-      strokePath(c,[36,2,23,48,40,42,20,98,38,88,26,144,35,134,32,190],mainPasses);
-      strokePath(c,[23,48,10,72,18,68,6,92],subPasses);
-      strokePath(c,[38,88,52,110,44,108,56,132],subPasses);
-    }else if(v===1){
-      strokePath(c,[18,2,24,44,16,74,30,116,25,150,32,190],mainPasses);
-      strokePath(c,[48,4,39,48,46,78,30,116],[[10,'#8874da24'],[5,'#9bcaff60'],[1.8,'#fff8dc']]);
-      strokePath(c,[25,150,12,166,18,174],subPasses);
-    }else{
-      strokePath(c,[26,2,42,34,48,66,30,96,16,128,28,158,32,190],mainPasses);
-      strokePath(c,[48,66,58,86,52,96],subPasses);
-      strokePath(c,[16,128,6,148,12,158],subPasses);
+  }
+}
+
+// These paths are rasterized once per texture manager, never on a combat tick.
+function paintStrike(c: CanvasRenderingContext2D, kind: Strike, variant: number) {
+  const {width,height} = lightningShapes[kind];
+  const vertical = kind === 'bolt', beam = kind === 'beam';
+  const length = vertical ? height : width;
+  const mid = (vertical ? width : height) / 2;
+  let seed = 131 + variant*719 + length;
+  const random = () => ((seed = Math.imul(seed,1664525) + 1013904223 >>> 0) / 4294967296);
+  const point = (along: number, across: number) =>
+    vertical ? [mid+across,along] : [along,mid+across];
+  const path = (values: number[]) => {
+    const result: number[] = [];
+    for (let i=0; i<values.length; i+=2) result.push(...point(values[i],values[i+1]));
+    return result;
+  };
+  const core = vertical ? 4.6 : beam ? 4 : 3.2;
+  const main = [
+    [core*9,'#6324fd12'],[core*5,'#7544ff32'],[core*3,'#935aff60'],
+    [core*1.9,'#c494ffbd'],[core*1.24,'#ffe392'],[core*.74,'#fffef1'],
+  ] as const;
+  const fork = [[8,'#753aff30'],[3.5,'#ae81ffac'],[1.35,'#fff7c8']] as const;
+  const filament = [[3,'#7649ff65'],[1,'#eadcffcc']] as const;
+  const count = vertical ? 19 : beam ? 32 : 16;
+  const trunk: number[] = [];
+  for (let i=0; i<=count; i++) {
+    const t = i/count;
+    const along = i===0 || i===count ? length*t : length*t+(random()-.5)*15;
+    const envelope = vertical ? Math.min(1,(1-t)*4) : Math.min(1,t*6,(1-t)*6);
+    const drift = Math.sin(11*t+variant*2.1)*(vertical ? 23 : beam ? 7 : 11);
+    const offset = envelope*(drift+(random()-.5)*(vertical ? 32 : 21));
+    // Small backward steps break up the regular sawtooth silhouette.
+    if (i>1 && i<count && i%4===2) {
+      trunk.push(along+4,offset*.65+trunk[trunk.length-1]*.35);
     }
-  });
+    trunk.push(along,offset);
+  }
+  const limit = (v: number) => Math.max(4-mid,Math.min(mid-4,v));
+  for (let i=4; i<trunk.length-4; i+=10) {
+    const u=trunk[i], v=trunk[i+1], sign=v>0 ? 1 : -1;
+    const run=Math.min(length-u-2,28+random()*60);
+    const tip=limit(v+sign*(18+random()*mid*.62));
+    const elbow=limit(v+(tip-v)*.7);
+    strokePath(c,path([u,v,u+run*.28,elbow,u+run*.48,elbow-sign*6,
+      u+run*.44,elbow+sign*2,u+run,tip]),fork);
+    strokePath(c,path([u+run*.28,elbow,u+run*.39,limit(elbow+sign*10),
+      u+run*.67,limit(tip+sign*4)]),filament);
+  }
+  if (vertical) {
+    // A second high branch joins the bolt before the point of impact.
+    const side=variant===1 ? 1 : -1;
+    strokePath(c,path([0,side*54,53,side*38,82,side*48,153,side*18,
+      145,side*40,212,side*16,trunk[28],trunk[29]]),fork);
+    cloud(c,mid,length-10,68,36,[[0,'#fff6b3'],[.34,'#c592ff88'],[1,'#8040ff00']]);
+  }
+  if (beam) {
+    cloud(c,length/2,mid,length*.58,mid,[[0,'#a376ff66'],[.55,'#663cff26'],[1,'#643aff00']]);
+    strokePath(c,[0,mid,length,mid],[[15,'#9652ff33'],[5,'#ffedaa77'],[1.7,'#fffde4']]);
+  }
+  strokePath(c,path(trunk),main);
+  // Flare where the channel closes. Stay inside the texture at the target end.
+  if (!beam) {
+    const x = vertical ? mid : length-6, y = vertical ? length-10 : mid;
+    const radius = vertical ? 42 : 16;
+    cloud(c,x,y,radius,radius,[[0,'#fffde6'],[.23,'#ffdf8cbd'],[.55,'#a068ff66'],[1,'#8844ff00']]);
+    if (vertical) {
+      strokePath(c,[x-48,y,x+48,y],[[5,'#b29aff55'],[1.6,'#fffbe2']]);
+      strokePath(c,[x-19,y-22,x,y,x+15,y-16],fork);
+    }
+  }
+  for(let i=0;i<count;i++){
+    const u=random()*(length-14)+4,v=(random()-.5)*(mid*1.72);
+    strokePath(c,path([u,v,u+2+random()*7,v+(random()-.5)*6]),
+      [[1+random(),i%2 ? '#ffe99def' : '#dac2ffbb']]);
+  }
 }

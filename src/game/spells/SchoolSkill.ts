@@ -1,3 +1,4 @@
+import { LightningFlash, lightningFrame, lightningShapes } from '../effects/LightningFlash.ts';
 import { audioFor } from '../audio/GameAudio';
 import { IceZone } from './IceZone';
 import type { LightningChargeHit } from '../combat/LightningChargeHit';
@@ -6,12 +7,12 @@ import { ARENA, type Direction } from '../config';
 import type { School } from '../upgrades/definitions';
 import type { EnemySystem } from '../enemies/EnemySystem';
 import { segmentCircleHit } from '../combat/collision';
-import { prepareFireTextures, prepareIceTextures, prepareLightningTextures, randomSpellVariant, SPELL_VARIANTS } from '../art/SpellTextures';
+import { prepareFireTextures, prepareIceTextures, prepareLightningTextures, pickVariantIndex, randomSpellVariant, SPELL_VARIANTS } from '../art/SpellTextures';
 
 import { skillSpec, type SkillSpec } from './skillDefinitions';
 import type { SurfRider } from './WaterSpell';
 export { SCHOOL_SKILLS } from './skillDefinitions';
-interface Visual {view:Phaser.GameObjects.Image; age:number; size:number; line:boolean; thickness:number; life:number}
+interface Visual {flash?:LightningFlash;view:Phaser.GameObjects.Image; age:number; size:number; line:boolean; thickness:number; life:number}
 interface Release {school:'fire'|'lightning'; x:number; y:number; tx:number; ty:number; aim:Direction; age:number; enemies:EnemySystem; view:Phaser.GameObjects.Image; spec:SkillSpec}
 /** Clip the release along its aim vector at map edges. */
 export function skillEndpoint(x:number,y:number,direction:Direction,reach:number):{x:number;y:number} {
@@ -33,12 +34,12 @@ export class SchoolSkill {
   get ready():boolean{return this.remaining===0;}
   get remainingMs():number{return this.remaining;}
   get energy():number{return Math.floor(100*(1-this.remaining/this.spec.cooldown));}
-  private visual(x:number,y:number,texture:string,size:number,line=false,angle=0,thickness=36,life=400):Phaser.GameObjects.Image {
+  private visual(x:number,y:number,texture:string,size:number,line=false,angle=0,thickness=36,life=400,flash?:LightningFlash):Phaser.GameObjects.Image {
     if(this.visuals.length>=16)this.visuals.shift()!.view.destroy();
     const view=this.scene.add.image(x,y,texture).setDepth(12).setRotation(angle);
     if(line)view.setOrigin(0,0.5).setDisplaySize(size,thickness).setBlendMode(Phaser.BlendModes.ADD);
     else view.setDisplaySize(size,size);
-    this.visuals.push({view,age:0,size,line,thickness,life});
+    this.visuals.push({view,age:0,size,line,thickness,life,flash});
     return view;
   }
   refill():void {
@@ -69,11 +70,10 @@ export class SchoolSkill {
           audioFor(this.scene)?.play('lightning_skill',{priority:2});
           this.release=null;release.view.setVisible(false);
           const angle=Math.atan2(release.aim.y,release.aim.x), reach=Math.hypot(release.tx-release.x,release.ty-release.y);
-          const arcA=randomSpellVariant('lightning-arc-detail',SPELL_VARIANTS.lightningArc);
-          const arcB=randomSpellVariant('lightning-arc-detail',SPELL_VARIANTS.lightningArc);
+          const index=pickVariantIndex(lightningShapes.beam.count);
           const endKey=randomSpellVariant('lightning-discharge-detail',SPELL_VARIANTS.lightningDischarge);
-          this.visual(release.x,release.y,arcA,reach,true,angle,release.spec.width*0.85,260).setFlipY(Math.random()<0.5);
-          this.visual(release.x,release.y,arcB,reach,true,angle,13,180).setFlipY(Math.random()<0.5);
+          this.visual(release.x,release.y,lightningFrame('beam',index),reach,true,angle,
+            release.spec.width*1.65,260,new LightningFlash('beam',index));
           this.visual(release.tx,release.ty,endKey,98,false,Math.random()*Math.PI*2,36,220).setBlendMode(Phaser.BlendModes.ADD);
           release.enemies.effects.skillBurst(release.tx,release.ty,'lightning',64,release.aim);
           release.enemies.effects.shake(65,0.0018);
@@ -113,7 +113,8 @@ export class SchoolSkill {
       v.age+=delta;
       if(v.age>=v.life){v.view.destroy();this.visuals.splice(i,1);continue;}
       const t=v.age/v.life;
-      if(v.view!==this.release?.view)v.view.setAlpha(1-t);
+      if(v.flash)v.flash.update(v.view,v.age,v.life);
+      else if(v.view!==this.release?.view)v.view.setAlpha(1-t);
       if(v.line)v.view.setDisplaySize(v.size,v.thickness*(1-0.4*t));
       if(!v.line && v.view!==this.release?.view)v.view.setDisplaySize(v.size*(0.85+0.15*t),v.size*(0.85+0.15*t));
     }
