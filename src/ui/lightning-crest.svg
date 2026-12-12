@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="24" viewBox="0 0 144 24" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="charge" x2="0" y2="1">
+      <stop stop-color="#8645ff" stop-opacity="0"/><stop offset="1" stop-color="#ad68fa" stop-opacity=".8"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#charge)" d="M0 6H144V24H0Z"/>
+  <g fill="none" stroke-linejoin="bevel">
+    <path stroke="#a888ff" stroke-width="1.6" d="M14 16L30 15 37 5 48 2M62 14L73 6 84 9 93 2M99 15L111 9 114 4M117 15L129 12 137 4"/>
+    <path stroke="#a85cff" stroke-width="6" d="M0 17L19 17 40 9 34 18 58 14 70 19 101 7 94 16 117 13 129 17H144"/>
+    <path stroke="#ffe699" stroke-width="2.5" d="M0 17L19 17 40 9 34 18 58 14 70 19 101 7 94 16 117 13 129 17H144"/>
+    <path stroke="white" stroke-width="1.3" d="M20 17L40 9 34 18 58 14M70 19L101 7 94 16 117 13"/>
+  </g>
+  <path fill="#fff9cb" d="M39 2l1 6 7 1-7 1-1 5-1-5-6-1 6-1ZM101 0l1 6 7 1-7 1-1 6-1-6-6-1 6-1Z"/>
+</svg>
