@@ -7,6 +7,10 @@ import { UPGRADE_PRESENTATION, upgradeSummary } from './UpgradePresentation';
 import { definition, SCHOOL_INFO, SPELL_MAX_LEVEL, UPGRADES, ULTIMATE_UPGRADES } from '../game/upgrades/definitions';
 export const number = (value: number): string => Number(value.toFixed(2)).toString();
 export function spellSummary(effective: EffectiveBuild): string {
+  if(effective.school === 'water') {
+    const w=effective.water;
+    return `逐浪 ${+w.damage.toFixed(1)} 伤害 · ${Math.round(w.cooldown)} ms · 宽度 ${w.startWidth}–${w.maxWidth} · 距离 ${w.range} · 穿透 ${w.targets}`;
+  }
   if(effective.school === 'ice') {
     const i=effective.ice;
     return `${i.pulses} 枚冰矛 · 每次 ${number(i.damage)} 伤害 · ${number(i.cooldown)} ms · 射程 ${number(i.reach??560)} · 无限贯穿 · 减速 ${number(i.slow*100)}% / ${number(i.duration/1000)}s`;
@@ -114,7 +118,7 @@ export class BuildPanel {
   }
   private ritual(snapshot: BuildSnapshot): string {
     const school = snapshot.build.school, info = SCHOOL_INFO[school];
-    const title = snapshot.choice?.kind === 'ultimate' ? '魔核觉醒' : snapshot.choice?.kind === 'elite' ? '精英战利品' : {fire:'余烬凝聚', ice:'寒霜凝结', lightning:'雷光汇聚'}[school];
+    const title = snapshot.choice?.kind === 'ultimate' ? '魔核觉醒' : snapshot.choice?.kind === 'elite' ? '精英战利品' : {water:'潮汐汇聚',fire:'余烬凝聚', ice:'寒霜凝结', lightning:'雷光汇聚'}[school];
     return `<section class="wave-ritual ritual-${school}" tabindex="-1" role="status" aria-label="第 ${snapshot.choice!.wave} 波完成，${title}"><div class="ritual-art" aria-hidden="true"><i class="ritual-ring ring-outer"></i><i class="ritual-ring ring-inner"></i><b class="ritual-core">${info.symbol}</b>${Array.from({length:8},(_,i)=>`<span class="ritual-orbit" style="--orbit:${i}"><i class="ritual-mote"></i></span>`).join('')}${school==='lightning'?'<svg class="ritual-bolts" viewBox="0 0 240 240"><path d="M120 8L98 67L133 55L116 108M232 142L174 121L185 155L133 130M54 211L84 158L56 166L111 125"/></svg>':''}</div><small>第 ${snapshot.choice!.wave} 波 · 清理完成</small><h2>${title}</h2><div class="ritual-progress" aria-hidden="true"><i></i></div></section>`;
   }
 

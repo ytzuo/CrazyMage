@@ -13,7 +13,7 @@ const KEY_V2 = 'mage-mode-records-v2';
 function parseSchoolMap(raw: unknown): Partial<Record<School, SchoolRecord>> {
   if (!raw || typeof raw !== 'object') return {};
   const records: Partial<Record<School, SchoolRecord>> = {};
-  for (const school of ['fire', 'ice', 'lightning'] as const) {
+  for (const school of ['fire', 'ice', 'lightning', 'water'] as const) {
     const entry = (raw as Record<string, unknown>)[school] as Record<string, unknown> | undefined;
     if (!entry || typeof entry !== 'object') continue;
     records[school] = {

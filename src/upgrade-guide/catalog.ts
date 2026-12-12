@@ -52,12 +52,31 @@ export function metrics(card:UpgradeDefinition,layers:number):Metric[] {
     return {label,before:format(before),after:format(after)};
   };
   const e=card.effect;
+  if(e.kind==='water')switch(e.module) {
+    case 'damage':return [row('水浪伤害',b=>b.water.damage)];
+    case 'double':return [row('追加水浪数',b=>b.water.followCount),row('追加浪威力',b=>b.water.followScale||null,'%',100)];
+    case 'width':return [row('最大宽度',b=>b.water.maxWidth),row('初始宽度',b=>b.water.startWidth)];
+    case 'flow':return [row('推进速度',b=>b.water.waveSpeed),row('推进距离',b=>b.water.range)];
+    case 'pierce':return [row('穿透上限',b=>b.water.targets)];
+    case 'splash':return [row('溅射水弹数',b=>b.water.splashCount),row('单弹伤害',b=>b.water.splashDamage||null)];
+    case 'rain':return [row('路径水滴数',b=>b.water.rainCount),row('单滴伤害',b=>b.water.rainDamage||null),row('水滴半径',b=>b.water.rainRadius||null)];
+    case 'basin':return [row('积水半径',b=>b.water.radius)];
+    case 'undertow':return [row('暗流牵引速度',b=>b.water.pull)];
+    case 'surge':return [row('侧浪伤害',b=>b.water.sideDamage||null),row('侧浪距离',b=>b.water.sideRange||null),row('侧浪宽度',b=>b.water.sideWidth||null)];
+    case 'pressure':return [row('水浪推动距离',b=>b.water.push)];
+    case 'tide':return [row('单份水域额外增伤',b=>b.water.tideScale,'%',100),row('基础卷水增伤',b=>b.water.waterBonus,'%',100)];
+  }
   if(e.kind==='skill') {
+    if(e.school==='water'&&e.module==='power')return [row('沿途冲浪伤害',b=>b.skill.damage),row('终点爆发伤害',b=>b.skill.initialDamage)];
+    if(e.school==='water'&&e.module==='reach')return [row('位移距离',b=>b.skill.reach),row('冲浪宽度',b=>b.skill.width),row('爆发半径',b=>b.skill.radius)];
     if(e.module==='tempo')return [row('充能时间',b=>b.skill.cooldown,' 秒',.001)];
     if(e.module==='reach')return [row(e.school==='lightning'?'射程':'覆盖半径',b=>e.school==='lightning'?b.skill.reach:b.skill.radius),row(e.school==='lightning'?'宽度':'射程',b=>e.school==='lightning'?b.skill.width:b.skill.reach)];
     return e.school==='ice'?[row('首击伤害',b=>b.skill.initialDamage),row('持续伤害 / 0.3 秒',b=>b.skill.damage)]:[row('命中伤害',b=>b.skill.damage)];
   }
   if(e.kind==='ultimate') {
+    if(e.school==='water'&&e.module==='power')return [row('鲸落伤害',b=>b.ultimate.damage),row('跃出伤害',b=>b.ultimate.leapDamage),row('环形海啸',b=>b.ultimate.ringDamage)];
+    if(e.school==='water'&&e.module==='reach')return [row('巨鲸长度',b=>b.ultimate.whaleLength),row('鲸落半径',b=>b.ultimate.radius)];
+    if(e.school==='water'&&e.module==='mastery')return [row('暴雨时间',b=>b.ultimate.duration,' 秒',.001),row('每轮水弹数',b=>b.ultimate.rainDrops)];
     if(e.module==='power')return [row(e.school==='ice'?'伤害 / 0.4 秒':'每轮伤害',b=>b.ultimate.damage)];
     if(e.module==='reach')return [row('覆盖半径',b=>b.ultimate.radius)];
     return e.school==='ice'?[row('持续时间',b=>b.ultimate.duration,' 秒',.001),row('冻结时间',b=>b.ultimate.freeze,' 秒',.001),row('每次寒霜',b=>b.ultimate.frostGain)]:[row('攻击轮数',b=>b.ultimate.pulses),row('每轮间隔',b=>b.ultimate.interval,' 秒',.001)];

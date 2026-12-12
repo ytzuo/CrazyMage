@@ -830,3 +830,10 @@ button:disabled { opacity: 0.45; cursor: default; }
   .arena-tools > button { width: 30px; height: 32px; padding: 0; }
   .health-hud { width: calc(100vw - 212px); }
 }
+
+.ultimate-button[data-school-tone="water"] { --ultimate-color:#85f6e7; --ultimate-grad:linear-gradient(90deg,#127798,#72f3d9); }
+.ultimate-button[data-school-tone="water"] .ready-aura i { background:#a4ffee; border-radius:70% 40% 65% 35%; }
+.reward-card.school-water { --reward-color:#82f9e2; --reward-wash:#32b8c028; }
+.ritual-water { --ritual-color:#a2fff3; --ritual-wash:#41dcc628; }
+.owned-card.school-water { --owned-color:#90f5e0; }
+.start-countdown[data-school="water"] { --countdown-accent:#7de4d8; }

@@ -1,6 +1,7 @@
-export type School = 'fire' | 'ice' | 'lightning';
-export const SCHOOLS: readonly School[] = ['fire', 'ice', 'lightning'];
+export type School = 'fire' | 'ice' | 'lightning' | 'water';
+export const SCHOOLS: readonly School[] = ['fire', 'ice', 'lightning', 'water'];
 export const SCHOOL_INFO = {
+  water: {name:'潮汐',spell:'逐浪',symbol:'≋',description:'释放不断展开的弧形水浪，消散留下积水并经水域强化；搭配踏浪位移与巨鲸大招。'},
   fire: {name:'火焰', spell:'火球', symbol:'✹', description:'定向火球，组合多发、穿透、爆炸、灼烧、火区与回旋。'},
   ice: {name:'冰霜', spell:'冰矛', symbol:'❄', description:'远程冰矛自带穿透与寒霜积累，组合追袭、驻留冰棘和碎冰。'},
   lightning: {name:'闪电', spell:'连锁闪电', symbol:'ϟ', description:'定向电击在怪群中跳跃，组合分叉、蓄雷与稳定传导。'},
@@ -9,14 +10,30 @@ export const isSchool = (value:string): value is School => SCHOOLS.includes(valu
 export type FireModule = 'damage' | 'multi' | 'pierce' | 'explosion' | 'burn' | 'rebound';
 export type IceModule = 'damage' | 'radius' | 'cold' | 'echo' | 'shards' | 'ground';
 export type LightningModule = 'damage' | 'chain' | 'range' | 'conduction' | 'fork' | 'charge';
-export type SpellModule = FireModule | IceModule | LightningModule;
+export type WaterModule = 'damage' | 'double' | 'width' | 'flow' | 'pierce' | 'splash' | 'rain' | 'basin' | 'undertow' | 'surge' | 'pressure' | 'tide';
+export type SpellModule = WaterModule | FireModule | IceModule | LightningModule;
 export type Passive = 'speed' | 'health' | 'shield' | 'cooldown';
 export type SkillModule = 'power' | 'reach' | 'tempo';
 export type UltimateModule = 'power' | 'reach' | 'mastery';
-export type UpgradeEffect = { kind:'skill'; school:School; module:SkillModule } | { kind: 'ultimate'; school: School; module: UltimateModule } | { kind: 'fire'; module: FireModule } | { kind: 'ice'; module: IceModule } | { kind: 'lightning'; module: LightningModule } | { kind: 'passive'; stat: Passive };
+export type UpgradeEffect = {kind:"water";module:WaterModule} | { kind:'skill'; school:School; module:SkillModule } | { kind: 'ultimate'; school: School; module: UltimateModule } | { kind: 'fire'; module: FireModule } | { kind: 'ice'; module: IceModule } | { kind: 'lightning'; module: LightningModule } | { kind: 'passive'; stat: Passive };
 export const SPELL_MAX_LEVEL = 8;
 export interface UpgradeDefinition { id: string; name: string; description: string; maxStacks: number; effect: UpgradeEffect }
 export const UPGRADES: readonly UpgradeDefinition[] = [
+  {id:'water.damage',name:'怒涛',description:'水浪伤害提高 30%。',maxStacks:3,effect:{kind:'water',module:'damage'}},
+  {id:'water.double',name:'双重浪涌',description:'第一波水浪后追加一道较弱水浪。',maxStacks:2,effect:{kind:'water',module:'double'}},
+  {id:'water.width',name:'排山倒海',description:'提高水浪最大宽度。',maxStacks:2,effect:{kind:'water',module:'width'}},
+  {id:'water.flow',name:'奔流不息',description:'提高水浪推进速度和距离。',maxStacks:2,effect:{kind:'water',module:'flow'}},
+  {id:'water.pierce',name:'横贯江海',description:'水浪可以穿透更多敌人。',maxStacks:2,effect:{kind:'water',module:'pierce'}},
+  {id:'water.splash',name:'飞溅',description:'命中时向周围溅射水弹。',maxStacks:2,effect:{kind:'water',module:'splash'}},
+  {id:'water.rain',name:'暴雨',description:'水浪经过路径随机降下水滴攻击。',maxStacks:2,effect:{kind:'water',module:'rain'}},
+  {id:'water.basin',name:'水漫金山',description:'增加积水面积。',maxStacks:2,effect:{kind:'water',module:'basin'}},
+  {id:'water.undertow',name:'暗流',description:'积水持续牵引附近的非首领敌人。',maxStacks:2,effect:{kind:'water',module:'undertow'}},
+  {id:'water.surge',name:'涌潮',description:'水浪经过积水时，从积水两侧生成侧向小浪。',maxStacks:2,effect:{kind:'water',module:'surge'}},
+  {id:'water.pressure',name:'水压',description:'提高水浪的推动能力。',maxStacks:2,effect:{kind:'water',module:'pressure'}},
+  {id:'water.tide',name:'潮汐之力',description:'水域面积越大，卷入后的强化越高。',maxStacks:2,effect:{kind:'water',module:'tide'}},
+  {id:'skill.water.power',name:'惊涛',description:'增加冲浪及终点爆发伤害。',maxStacks:3,effect:{kind:'skill',school:'water',module:'power'}},
+  {id:'skill.water.reach',name:'乘风破浪',description:'增加冲浪宽度和位移距离。',maxStacks:3,effect:{kind:'skill',school:'water',module:'reach'}},
+  {id:'skill.water.tempo',name:'潮汐循环',description:'缩短踏浪而行冷却时间。',maxStacks:3,effect:{kind:'skill',school:'water',module:'tempo'}},
   {id:'skill.fire.power',name:'烈焰凝聚',description:'提升焰爆的威力。',maxStacks:3,effect:{kind:'skill',school:'fire',module:'power'}},
   {id:'skill.fire.reach',name:'焰浪扩张',description:'扩大焰爆的覆盖范围。',maxStacks:3,effect:{kind:'skill',school:'fire',module:'reach'}},
   {id:'skill.fire.tempo',name:'余火复燃',description:'让焰爆更快充能。',maxStacks:3,effect:{kind:'skill',school:'fire',module:'tempo'}},
@@ -51,6 +68,9 @@ export const UPGRADES: readonly UpgradeDefinition[] = [
 ];
 /** Boss rewards have their own pool and never consume a normal spell level or passive slot. */
 export const ULTIMATE_UPGRADES: readonly UpgradeDefinition[] = [
+  {id:'ultimate.water.power',name:'远古巨兽',description:'提高巨鲸及鲸落伤害。',maxStacks:3,effect:{kind:'ultimate',school:'water',module:'power'}},
+  {id:'ultimate.water.reach',name:'无垠之海',description:'增大巨鲸体型和鲸落范围。',maxStacks:3,effect:{kind:'ultimate',school:'water',module:'reach'}},
+  {id:'ultimate.water.mastery',name:'倾盆暴雨',description:'延长暴雨时间，增加水弹数量。',maxStacks:3,effect:{kind:'ultimate',school:'water',module:'mastery'}},
   { id:'ultimate.fire.power', name:'烈焰洪流', description:'火墙的冲击更强。', maxStacks:3, effect:{kind:'ultimate',school:'fire',module:'power'} },
   { id:'ultimate.fire.reach', name:'燎原之势', description:'火墙向更远处推进。', maxStacks:3, effect:{kind:'ultimate',school:'fire',module:'reach'} },
   { id:'ultimate.fire.mastery', name:'余烬续燃', description:'追加一轮向前推进的火墙。', maxStacks:3, effect:{kind:'ultimate',school:'fire',module:'mastery'} },

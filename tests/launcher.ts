@@ -50,20 +50,20 @@ document.querySelector<HTMLButtonElement>('#check')!.onclick=async()=>{
     }
     initialMap.click();
     const counts:number[]=[];
-    for(const mode of ['race','endless'])for(const gender of ['male','female'])for(const school of ['fire','ice','lightning']) {
+    for(const mode of ['race','endless'])for(const gender of ['male','female'])for(const school of ['fire','ice','water','lightning']) {
       doc.querySelector<HTMLButtonElement>(`[data-mode="${mode}"]`)!.click();
       doc.querySelector<HTMLButtonElement>(`[data-gender="${gender}"]`)!.click();
       doc.querySelector<HTMLButtonElement>(`#school-overlay button[data-school="${school}"]`)!.click();
       assert(state().selectingSchool&&state().enemies===0&&loop()==='false','Selection started before confirmation');
       assert(doc.querySelector<HTMLButtonElement>(`[data-gender="${gender}"]`)!.getAttribute('aria-pressed')==='true','Wrong selected appearance');
-      assert(get('launch-summary').textContent!.includes(school==='fire'?'火焰':school==='ice'?'冰霜':'闪电'),'Launch summary wrong');
+      assert(get('launch-summary').textContent!.includes(school==='fire'?'火焰':school==='ice'?'冰霜':school==='water'?'潮汐':'闪电'),'Launch summary wrong');
       click('start-run');const run=state().runId;click('start-run');
       assert(state().school===school&&state().enemies===6&&state().runId===run&&!state().selectingSchool&&loop()==='true','Start not atomic');
       assert(get('wave-number').textContent!.includes(mode==='race'?'竞速':'无尽'),'Wrong mode applied');
       counts.push(state().objects);click('reset');
       assert(state().selectingSchool&&state().enemies===0&&state().elapsedTime===0&&loop()==='false','Restart did not clean battle');
     }
-    assert(counts.every(n=>n===counts[0]),'Restart accumulates objects');reports.push({check:'12 mode / appearance / school combinations; selections wait for start; duplicate start guarded; restart clean',counts});
+    assert(counts.every(n=>n===counts[0]),'Restart accumulates objects');reports.push({check:'16 mode / appearance / school combinations; selections wait for start; duplicate start guarded; restart clean',counts});
     click('start-run');win.dispatchEvent(new Event('blur'));
     assert(loop()==='false'&&!get('pause-overlay').hidden,'Focus loss did not pause the run');click('resume');
     for(let i=0;i<5;i++) {click('pause');const before=state().elapsedTime;await delay(120);assert(loop()==='false'&&state().elapsedTime===before,'Pause advanced time');click('resume');assert(loop()==='true','Resume failed');}

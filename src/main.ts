@@ -227,8 +227,8 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     button.title = `${describeUltimate(spec)}。${state.ultimateKillsRequired} 次击杀充满；${chargeRule}；击杀 Boss 立即充满。范围内无目标时不消耗。`;
     button.setAttribute('aria-label', `${spec.name}，${state.ultimateKills} / ${state.ultimateKillsRequired} 击杀${ready ? '，已就绪，按 Q 或点击释放' : ''}`);
     element('ultimate-name').textContent = spec.name;
-    element('ultimate-kind').textContent = school === 'fire' ? '➶' : '◎';
-    element('ultimate-kind').title = school === 'fire' ? '指向型' : '身边 AOE';
+    element('ultimate-kind').textContent = school === 'fire' || school === 'water' ? '➶' : '◎';
+    element('ultimate-kind').title = school === 'fire' || school === 'water' ? '指向型' : '身边 AOE';
     element('ultimate-kind').setAttribute('aria-label', element('ultimate-kind').title);
     element('ultimate-charge').textContent = `${state.ultimateKills} / ${state.ultimateKillsRequired} 击杀${ready ? ' · 已就绪' : ''}`;
     element('ultimate-fill').style.transform = `scaleX(${state.ultimateEnergy / 100})`;

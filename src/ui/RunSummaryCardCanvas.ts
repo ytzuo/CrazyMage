@@ -6,6 +6,7 @@ import type { School } from '../game/upgrades/definitions';
 const SCHOOL_PALETTE: Readonly<Record<School, { accent: string; soft: string; glow: string }>> = {
   fire: { accent: '#ffbe82', soft: '#d9884c', glow: 'rgba(232, 128, 56, 0.22)' },
   ice: { accent: '#aae9ff', soft: '#6dbcd8', glow: 'rgba(116, 206, 236, 0.22)' },
+  water: {accent:'#84f8e6',soft:'#7bcbe0',glow:'rgba(64,213,206,0.23)'},
   lightning: { accent: '#f4e392', soft: '#b9a6ee', glow: 'rgba(189, 165, 240, 0.22)' },
 };
 

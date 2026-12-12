@@ -63,7 +63,7 @@ function preview():void {
         for(const p of [base,large]){p.setGender(gender);p.setSchool(school);this.players.push(p);}
         base.view.setPosition(900+col*260,820+row*250);
         large.view.setPosition(1020+col*260,820+row*250).setScale(2.1);
-        this.add.text(930+col*260,710+row*250,`${gender==='male'?'男':'女'} · ${{fire:'火',ice:'冰',lightning:'雷'}[school]}`,{fontSize:'18px',color:'#eddbb9'});
+        this.add.text(930+col*260,710+row*250,`${gender==='male'?'男':'女'} · ${{fire:'火',ice:'冰',lightning:'雷',water:'水'}[school]}`,{fontSize:'18px',color:'#eddbb9'});
       }
       result.textContent='长袍下双脚交替迈步，双手恢复原样，法杖保留原施法动作。';
     }

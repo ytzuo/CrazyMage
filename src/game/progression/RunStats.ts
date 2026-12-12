@@ -180,6 +180,7 @@ export interface RunSummaryData {
 const DERIVED_LABELS: Readonly<Record<School, string>> = {
   fire: '爆炸与灼烧',
   ice: '冰片与冰棘',
+  water: '水域与派生',
   lightning: '分叉与放电',
 };
 
@@ -200,7 +201,25 @@ export function buildArchetype(build: BuildState, outcome: 'victory' | 'defeat')
   let title: string;
   let subtitle: string;
 
-  if (build.school === 'fire') {
+  if (build.school === 'water') {
+    if ((m.tide ?? 0) > 0 && ((m.basin ?? 0) > 0 || (m.surge ?? 0) > 0)) {
+      title = '深海潮主'; subtitle = '以广袤水域与涌潮潮汐之力支配战场';
+    } else if ((m.double ?? 0) > 0 && ((m.width ?? 0) > 0 || (m.flow ?? 0) > 0)) {
+      title = '排山破浪'; subtitle = '连绵巨浪排山倒海席卷敌阵';
+    } else if ((m.rain ?? 0) > 0 || (m.splash ?? 0) > 0) {
+      title = '暴雨行者'; subtitle = '飞溅水弹与沿途暴雨密集覆盖怪群';
+    } else if ((m.undertow ?? 0) > 0 || (m.pressure ?? 0) > 0) {
+      title = '暗流压境'; subtitle = '强力水压与暗流牵引掌控敌群站位';
+    } else if (ultimateTotal >= 2) {
+      title = '海神使者'; subtitle = '召唤远古巨鲸与倾盆暴雨主宰战局';
+    } else if (skillTotal >= 2) {
+      title = '踏浪游侠'; subtitle = '高频踏浪冲锋穿梭敌阵并引爆水域';
+    } else if (totalUpgrades >= 2) {
+      title = '潮汐法师'; subtitle = '稳健强化逐浪、水域与踏浪连携';
+    } else {
+      title = '潮汐学徒'; subtitle = '初入魔法试验场的潮汐学徒';
+    }
+  } else if (build.school === 'fire') {
     if ((m.multi ?? 0) > 0 && (m.explosion ?? 0) > 0) {
       title = '炽焰弹幕'; subtitle = '扇形齐射与首击爆燃压制全场';
     } else if ((m.burn ?? 0) > 0 && ((m.explosion ?? 0) > 0 || (m.multi ?? 0) > 0)) {
@@ -300,6 +319,10 @@ function formatCompactDecimal(value: number): string {
 }
 
 function compileAttackSummary(effective: EffectiveBuild): string {
+  if (effective.school === 'water') {
+    const w = effective.water;
+    return `逐浪 ${formatCompactDecimal(w.damage)} 伤 · 宽 ${w.startWidth}–${w.maxWidth} · 距 ${w.range} · 穿透 ${w.targets}`;
+  }
   if (effective.school === 'ice') {
     const i = effective.ice;
     return `${i.pulses} 枚冰矛 · 单枚 ${formatCompactDecimal(i.damage)} 伤 · 间隔 ${Math.round(i.cooldown)} ms · 减速 ${Math.round(i.slow * 100)}%`;

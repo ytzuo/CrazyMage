@@ -38,7 +38,7 @@ export class PreviewScene extends Phaser.Scene {
     this.player=new Player(this);
     this.enemies=new EnemySystem(this,undefined,undefined,()=>.5,(id,x,y,source)=>this.spells.enemyDefeated(id,x,y,this.enemies,source));
     this.spells=new SpellRunner(this,previewBuild(this.selection.card,0));
-    this.skill=new SchoolSkill(this,this.spells.accumulateLightning);this.ultimate=new UltimateSpell(this,this.spells.accumulateLightning);
+    this.skill=new SchoolSkill(this,this.spells.accumulateLightning,this.spells);this.ultimate=new UltimateSpell(this,this.spells.accumulateLightning,this.spells);
     this.add.rectangle(0,0,80,6,0x18211c).setDepth(20).setName('health-background');
     this.bar=this.add.rectangle(0,0,80,5,0x91b374).setOrigin(0,.5).setDepth(21);
     this.shield=this.add.rectangle(0,0,80,3,0x86c5dd).setOrigin(0,.5).setDepth(22);
@@ -92,6 +92,10 @@ export class PreviewScene extends Phaser.Scene {
     const far=id==='passive.cooldown'?600:Math.max(0,...points.map(([x])=>x));
     this.worldWidth=id==='passive.speed'?900:far?Math.max(760,far+200):480;
     this.centerX=id==='passive.speed'?1000:this.origin.x+far/2;
+    if(build.school==='water'&&(id==='water.surge'||id==='water.tide'||kind==='skill'||kind==='ultimate')) {
+      this.spells.water?.seedPool(this.origin.x+190,this.origin.y);
+      if(kind==='ultimate'||id==='water.tide')this.spells.water?.seedPool(this.origin.x+240,this.origin.y);
+    }
     this.enemies.waves.register(1,this.enemies.enemies.length);
     this.fitCamera();this.updateBars();this.report();
   }
@@ -100,18 +104,19 @@ export class PreviewScene extends Phaser.Scene {
     if(!this.booted||delta<=0)return;
     this.elapsed+=delta;this.publishWait+=delta;
     const card=this.selection.card,kind=category(card);
+    const surfing=!!this.spells.water?.surfing;
     if(card.id==='passive.speed') {
       // Equal active time and fixed endpoints make the real speed change observable.
       const direction={x:Math.floor(this.elapsed/1600)%2===0?1:-1,y:0};this.player.update(direction,delta,this.aim);
     } else this.player.update(this.idle,delta,this.aim);
     this.enemies.update(delta,this.player);
-    this.spells.update(delta,this.enemies,this.player.view);this.skill.update(delta);this.ultimate.update(delta,this.player.view);
+    this.spells.update(delta,this.enemies,this.player.view,1,this.player);this.skill.update(delta);this.ultimate.update(delta,this.player.view);
     if((card.id==='passive.health'||card.id==='passive.shield')&&!this.struck&&this.elapsed>=1100){
       this.struck=true;this.player.hurt(30,this.player.view.x+80,this.player.view.y);this.enemies.effects.hit(this.player.view.x,this.player.view.y,{x:-1,y:0});
     }
-    if(kind!=='passive'||card.id==='passive.cooldown')if(this.elapsed>=this.nextCast) {
+    if(kind!=='passive'||card.id==='passive.cooldown')if(this.elapsed>=this.nextCast&&!surfing) {
       let cast=false;
-      if(kind==='skill') {cast=this.skill.cast(this.player.view.x,this.player.view.y,this.aim,this.enemies);this.nextCast=this.elapsed+100;}
+      if(kind==='skill') {cast=this.skill.cast(this.player.view.x,this.player.view.y,this.aim,this.enemies,this.player);this.nextCast=this.elapsed+100;}
       else if(kind==='ultimate'){if(this.casts===0)cast=this.ultimate.cast(this.player.view.x,this.player.view.y,this.enemies,this.aim);this.nextCast=this.elapsed+100;}
       else {cast=this.spells.cast(this.player.view.x,this.player.view.y,this.aim,this.enemies);this.nextCast=this.elapsed+50;}
       if(cast){this.casts++;this.player.cast(this.aim,schoolOf(card));}

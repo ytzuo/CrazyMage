@@ -502,3 +502,4 @@
   .summary-actions button { flex: 1 1 0; min-width: 0; padding: 10px 2px; letter-spacing: 0; font-size: 12px; }
   .summary-export-status { width: 100%; text-align: center; }
 }
+.summary-overlay[data-school="water"] { --summary-accent:#85f6e7; --summary-glow:#41dcc626; }

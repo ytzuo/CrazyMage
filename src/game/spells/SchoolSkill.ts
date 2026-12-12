@@ -9,6 +9,7 @@ import { segmentCircleHit } from '../combat/collision';
 import { prepareFireTextures, prepareIceTextures, prepareLightningTextures, randomSpellVariant, SPELL_VARIANTS } from '../art/SpellTextures';
 
 import { skillSpec, type SkillSpec } from './skillDefinitions';
+import type { SurfRider } from './WaterSpell';
 export { SCHOOL_SKILLS } from './skillDefinitions';
 interface Visual {view:Phaser.GameObjects.Image; age:number; size:number; line:boolean; thickness:number; life:number}
 interface Release {school:'fire'|'lightning'; x:number; y:number; tx:number; ty:number; aim:Direction; age:number; enemies:EnemySystem; view:Phaser.GameObjects.Image; spec:SkillSpec}
@@ -28,7 +29,7 @@ export class SchoolSkill {
   private release:Release|null=null;
   private iceZone:IceZone|null=null;
   casts = 0;
-  constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit){prepareFireTextures(scene);prepareIceTextures(scene);prepareLightningTextures(scene);}
+  constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit,private runner?:import('../spells/SpellRunner').SpellRunner){prepareFireTextures(scene);prepareIceTextures(scene);prepareLightningTextures(scene);}
   get ready():boolean{return this.remaining===0;}
   get remainingMs():number{return this.remaining;}
   get energy():number{return Math.floor(100*(1-this.remaining/this.spec.cooldown));}
@@ -117,14 +118,17 @@ export class SchoolSkill {
       if(!v.line && v.view!==this.release?.view)v.view.setDisplaySize(v.size*(0.85+0.15*t),v.size*(0.85+0.15*t));
     }
   }
-  cast(x:number,y:number,aim:Direction,enemies:EnemySystem):boolean {
-    if(!this.ready||this.release)return false;
+  cast(x:number,y:number,aim:Direction,enemies:EnemySystem,player?:SurfRider):boolean {
+    if(!this.ready||this.release||this.runner?.water?.surfing)return false;
     const school=this.school;
     this.casts++;
     this.remaining=this.spec.cooldown;
     const length=Math.hypot(aim.x,aim.y), direction=length?{x:aim.x/length,y:aim.y/length}:{x:1,y:0};
     const angle=Math.atan2(direction.y,direction.x);
-    if(school==='ice'){
+    if(school==='water'){
+      this.runner?.water?.surfDash(x,y,direction,this.spec,player);
+      audioFor(this.scene)?.play('ice_skill',{priority:2});
+    }else if(school==='ice'){
       audioFor(this.scene)?.play('ice_skill',{priority:2});
       this.iceZone?.reset();
       this.iceZone=new IceZone(this.scene,enemies,x,y,direction,{radius:this.spec.radius,damage:this.spec.damage,duration:this.spec.duration,interval:300,initialDamage:this.spec.initialDamage,fan:true,source:'spell',frost:0,freeze:0});

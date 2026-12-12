@@ -40,7 +40,52 @@ export interface LightningSpec {
   readonly damage:number; readonly cooldown:number; readonly range:number;
   readonly jumpRange:number; readonly maxTargets:number; readonly falloff:number;
 }
+export function waterSpec(m: BuildState['modules'], growth: number, cooldown: number) {
+  const damage = 24 * growth * (1 + 0.3 * (m.damage ?? 0));
+  const dbl = m.double ?? 0;
+  const width = m.width ?? 0;
+  const flow = m.flow ?? 0;
+  const pierce = m.pierce ?? 0;
+  const splash = m.splash ?? 0;
+  const rain = m.rain ?? 0;
+  const basin = m.basin ?? 0;
+  const undertow = m.undertow ?? 0;
+  const surge = m.surge ?? 0;
+  const pressure = m.pressure ?? 0;
+  const tide = m.tide ?? 0;
+  return Object.freeze({
+    damage,
+    cooldown: Math.max(200, 850 * cooldown),
+    waveSpeed: Math.min(900, 500 * (1 + 0.2 * flow)),
+    range: Math.min(820, 440 + 100 * flow),
+    startWidth: Math.min(120, 60 + 10 * width),
+    maxWidth: Math.min(340, 160 + 45 * width),
+    targets: Math.min(36, 6 + 3 * pierce),
+    waterBonus: 0.3,
+    tideScale: 0.14 * tide,
+    followCount: Math.min(3, dbl),
+    followScale: dbl ? 0.55 + 0.05 * Math.min(2, dbl - 1) + 0.12 * Math.max(0, dbl - 3) : 0,
+    followDelay: 150,
+    splashCount: splash ? Math.min(6, 2 + splash) : 0,
+    splashDamage: splash ? damage * (0.35 + 0.1 * (splash - 1)) : 0,
+    rainCount: rain ? Math.min(8, 2 + rain) : 0,
+    rainDamage: rain ? damage * (0.4 + 0.12 * (rain - 1)) : 0,
+    rainRadius: rain ? Math.min(110, 52 + 10 * (rain - 1)) : 0,
+    radius: Math.min(160, 70 + 22 * basin),
+    duration: 5000,
+    pull: Math.min(140, 50 * undertow),
+    sideWaves: surge > 0,
+    sideDamage: surge ? damage * (0.45 + 0.15 * (surge - 1)) : 0,
+    sideRange: surge ? Math.min(340, 210 + 40 * (surge - 1)) : 0,
+    sideWidth: surge ? Math.min(130, 84 + 14 * (surge - 1)) : 0,
+    push: Math.min(120, 28 + 26 * pressure),
+    speed: 1.15,
+    tick: 5 * growth,
+  });
+}
+export type WaterSpec = ReturnType<typeof waterSpec>;
 export interface EffectiveBuild {
+  readonly water: WaterSpec;
   readonly trial?: ReturnType<typeof compileTrial>;
   readonly school: School;
   readonly skill: SkillSpec;
@@ -107,7 +152,7 @@ export function compileBuild(build: BuildState): EffectiveBuild {
     fork:l.fork?Object.freeze({multiplier:0.4*(1+0.25*((l.fork??1)-1)),range:Math.min(480,180*(1+0.25*(l.range??0))+20*((l.fork??1)-1)),perHop:Math.min(2,l.fork),budget:8}):null,
     charge:l.charge?Object.freeze({damage:lightningDamage*(1+0.35*((l.charge??1)-1)),radius:Math.min(420,150+25*((l.charge??1)-1)),targets:Math.min(8,4+(l.charge??1)-1),threshold:3,duration:4000}):null,
   });
-  return Object.freeze({ revision: build.revision, school:build.school, fireball, ice, lightning, trial, skill:compileSkill(build,trial), ultimate: compileUltimate(build,trial?.ultimatePower ?? growth),
+  return Object.freeze({ revision: build.revision, school:build.school, fireball, ice, lightning, trial, water:waterSpec(build.school==='water'?build.modules:{},growth,endless?1/(1+.15*(p.cooldown??0)):1-.1*(p.cooldown??0)), skill:compileSkill(build,trial), ultimate: compileUltimate(build,trial?.ultimatePower ?? growth),
     player: Object.freeze({ speed: PLAYER.speed * (trial?.speed ?? 1) * (1 + (endless ? 0.8*(p.speed??0)/(10+(p.speed??0)) : 0.08*(p.speed??0))), maximum: (PLAYER.health + 20 * (p.health ?? 0)) * (trial?.health ?? 1), shield: ((trial?.shield ?? 0) + 20 * (p.shield ?? 0)) * (trial?.health ?? 1) }),
     breakdown: Object.freeze([...UPGRADES, ...ULTIMATE_UPGRADES].filter(card => stacks(build, card) > 0).map(card => `${card.name} ×${stacks(build, card)}：${card.description}`)),
   });
@@ -126,5 +171,5 @@ function compileSkill(build: BuildState, trial: EffectiveBuild['trial']): SkillS
 
 function compileUltimate(build: BuildState, growth: number): UltimateSpec {
   const spec=ultimateSpec(build.school,build.spellLevel,build.ultimateModules,build.mode==='endless');
-  return Object.freeze({...spec,damage:spec.damage*growth});
+  return Object.freeze({...spec,damage:spec.damage*growth,leapDamage:spec.leapDamage*growth,ringDamage:spec.ringDamage*growth,rainDamage:spec.rainDamage*growth});
 }

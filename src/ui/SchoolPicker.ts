@@ -72,7 +72,7 @@ export class SchoolPicker {
           return `<button class="launch-map map-${id}" data-map="${id}" aria-pressed="${id === DEFAULT_MAP}" aria-label="选择${spec.name}">${arenaGlyph(id)}<span>${spec.shortName}</span></button>`;
         }).join('')}</div>
         <div class="launch-schools" role="group" aria-label="法术流派">${SCHOOLS.map(school=>{
-          const symbol=school==='fire'
+          const symbol=school==='water' ? '<path d="M32 5Q9 32 12 42A21 21 0 0 0 53 41Q53 32 32 5Z"/><path class="sigil-core" d="M16 39Q24 30 33 39T49 38Q34 63 16 39Z"/>' : school==='fire'
             ? '<path d="M33 5C37 20 18 24 22 38C13 33 14 25 15 21C3 35 10 54 30 55C51 56 58 32 43 20C45 31 38 34 36 30C33 24 43 17 33 5Z"/><path class="sigil-core" d="M31 34C33 41 25 42 27 49C37 52 42 43 36 38C37 44 33 43 31 34Z"/>'
             : school==='ice'
               ? '<path d="M32 5V59M9 18L55 46M9 46L55 18M24 10L32 18L40 10M24 54L32 46L40 54M10 28L20 25L18 14M46 50L44 39L54 36M10 36L20 39L18 50M46 14L44 25L54 28"/>'

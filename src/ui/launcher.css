@@ -76,6 +76,10 @@
   background: #f5dca0; transform: rotate(45deg); box-shadow: 0 0 0 2px #3a3325;
 }
 .launch-mode-options button:hover { color: #f5e4bd; background-color: #f5e4bd09; }
+.launch-schools { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.launch-school.school-water { --sigil:#7bf0df; }
+.launch-page[data-launch-school="water"] { --launch-accent:#72eedc; --launch-glow:#39bdb2; }
+.launch-page[data-launch-school="water"] .launch-icebolt { display:block; background:linear-gradient(90deg,#129ab822,#24d5e3cc 58%,#ecffff); border-radius:0 999px 999px 0 / 0 50% 50% 0; height:58px; box-shadow:6px 0 18px #7bf5ec88; }
 .launch-maps { margin: 22px 0 18px; }
 .launch-map {
   --map-tone: #c6b7ff; --map-bg: #302952;

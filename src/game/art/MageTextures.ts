@@ -25,6 +25,7 @@ export const MAGE_ART = {
 export const MAGE_PALETTES = {
   fire: { robe: 0xa54b3c, light: 0xe18a59, dark: 0x602e38, trim: 0xffd19a, crystal: 0xffae55 },
   ice: { robe: 0x4c8ba7, light: 0xa3d6dd, dark: 0x2d526d, trim: 0xe0faff, crystal: 0x9deaff },
+  water: { robe:0x147e87, light:0x6ee4d7, dark:0x10345b, trim:0xffdfab, crystal:0x74fff6 },
   lightning: { robe: 0x735aab, light: 0xb59ace, dark: 0x3f315f, trim: 0xf6dfa0, crystal: 0xffe77a },
 } as const;
 
@@ -629,6 +630,8 @@ export function paintMageHeadCanvas(c: Ctx, school: School, gender: CharacterGen
   if (school === 'fire') {
     poly(c, [60, 57, 56, 69, 63, 67, 67, 73, 70, 63, 64, 52], crystalHex, trimHex, 1.35);
     poly(c, [63, 57, 60.5, 65.5, 64.5, 67, 66.5, 62.5], '#fff6cc', '#fff6cc', 0);
+  } else if (school === 'water') {
+    poly(c,[64,53,56,67,59,73,67,73,72,66],crystalHex,trimHex,1.4);
   } else if (school === 'ice') {
     c.strokeStyle = crystalHex;
     c.lineWidth = 2.1;
@@ -729,6 +732,8 @@ export function paintMageStaffCanvas(c: Ctx, school: School): void {
   if (school === 'fire') {
     poly(c, [38, 23, 35, 15, 41, 10, 44, 1, 49, 10, 52, 16, 48, 25], crystalHex, trimHex, 1.35);
     poly(c, [41, 21, 39, 15, 44, 6, 48, 15, 46, 22], '#fff5c8', '#fff5c8', 0);
+  } else if (school === 'water') {
+    poly(c,[28,6,37,17,41,16,44,1,47,16,51,17,60,6,56,22,44,29,32,22],crystalHex,trimHex,1.5);
   } else if (school === 'ice') {
     c.strokeStyle = trimHex;
     c.lineWidth = 2.1;

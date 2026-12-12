@@ -19,8 +19,8 @@ export class UltimateSpell {
   private iceZone:IceZone|null=null;
   spec:UltimateSpec=ultimateSpec('fire',1);
   casts=0;
-  get effectCount():number{return this.visuals.length+Number(!!this.iceZone);}
-  constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit){
+  get effectCount():number{return this.visuals.length+Number(!!this.iceZone)+Number(!!this.runner?.water?.surging);}
+  constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit,private runner?:import('../spells/SpellRunner').SpellRunner){
     prepareFireTextures(scene);prepareLightningTextures(scene);prepareIceTextures(scene);
     if(scene.textures.exists('ultimate-ring'))return;
     const tex=scene.textures.createCanvas('ultimate-ring',256,256)!;
@@ -55,16 +55,22 @@ export class UltimateSpell {
     this.visuals.push({view,age:0,life,size,ring,motion});
   }
   private targets(seq:Sequence) {
-    return seq.enemies.enemies.filter(e=>e.spawning===0&&!e.burrowed&&!e.health.dead&&(e.view.x-seq.x)**2+(e.view.y-seq.y)**2<=(seq.spec.radius+e.spec.radius)**2)
+    const checkRadius=seq.spec.school==='water'?seq.spec.radius+320:seq.spec.radius;
+    return seq.enemies.enemies.filter(e=>e.spawning===0&&!e.burrowed&&!e.health.dead&&(e.view.x-seq.x)**2+(e.view.y-seq.y)**2<=(checkRadius+e.spec.radius)**2)
       .filter(e=>seq.spec.school!=='fire'||this.inFan(seq,e.view.x,e.view.y,e.spec.radius))
       .sort((a,b)=>((a.view.x-seq.x)**2+(a.view.y-seq.y)**2)-((b.view.x-seq.x)**2+(b.view.y-seq.y)**2)||a.id-b.id).slice(0,seq.spec.targets);
   }
   cast(x:number,y:number,enemies:EnemySystem,aim:Direction={x:1,y:0}):boolean {
-    if(!this.charge.ready || this.sequence || this.iceZone)return false;
+    if(this.runner?.water?.surging || !this.charge.ready || this.sequence || this.iceZone)return false;
     const length=Math.hypot(aim.x,aim.y);
     const seq:Sequence={spec:this.spec,x,y,enemies,elapsed:0,next:1,aim:length>0?{x:aim.x/length,y:aim.y/length}:{x:1,y:0},fireHits:Array.from({length:this.spec.pulses},()=>[]),fireBlastHits:Array.from({length:this.spec.pulses},()=>new Set<number>())};
     if(!this.targets(seq).length)return false;
     this.charge.consume();this.casts++;
+    if(seq.spec.school==='water'){
+      this.runner?.water?.summon(x,y,seq.aim,seq.spec);
+      audioFor(this.scene)?.play('ice_ultimate',{priority:2});
+      return true;
+    }
     if(seq.spec.school==='ice'){
       audioFor(this.scene)?.play('ice_ultimate',{priority:2});
       const spec=seq.spec;

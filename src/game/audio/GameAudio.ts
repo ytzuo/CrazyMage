@@ -195,8 +195,8 @@ export class GameAudio {
     if (index === previous && ids.length > 1) index = (index + 1) % ids.length;
     if (this.play(ids[index], { ...options, group })) this.variants.set(group, index);
   }
-  cast(school: School): void { this.variant(`${school}-cast`, [1,2,3].map(n => `${school}_cast_0${n}`), { volume: 0.48, gap: 0.07 }); }
-  impact(school: School): void { this.variant('impact', [1,2].map(n => `${school}_impact_0${n}`), { volume: 0.32, gap: 0.085, priority: 0 }); }
+  cast(school: School): void { if(school==="water")school="ice"; this.variant(`${school}-cast`, [1,2,3].map(n => `${school}_cast_0${n}`), { volume: 0.48, gap: 0.07 }); }
+  impact(school: School): void { if(school==="water")school="ice"; this.variant('impact', [1,2].map(n => `${school}_impact_0${n}`), { volume: 0.32, gap: 0.085, priority: 0 }); }
   private release(voice: Voice): void {
     if (!this.voices.delete(voice)) return;
     voice.source.onended = null; voice.source.stop(); voice.source.disconnect(); voice.gain.disconnect();

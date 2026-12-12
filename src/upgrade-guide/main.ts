@@ -17,7 +17,7 @@ const selection=()=>({card:current,layers,upgraded});
 scene.selection=selection();
 const game=new Phaser.Game({type:Phaser.AUTO,parent:'stage',width:900,height:360,backgroundColor:'#15221e',scene,audio:{noAudio:true},render:{antialias:true}});
 function renderFilters():void {
-  $('schools').replaceChildren(...(['fire','ice','lightning','passive'] as const).map(value=>{
+  $('schools').replaceChildren(...(['fire','ice','lightning','water','passive'] as const).map(value=>{
     const button=document.createElement('button');button.textContent=value==='passive'?'通用':SCHOOL_INFO[value].name;
     button.setAttribute('aria-pressed',String(value===filter));button.onclick=()=>{filter=value;type='all';renderFilters();renderList(true);};return button;
   }));
@@ -45,7 +45,7 @@ function renderList(selectFirst=false):void {
   list.scrollLeft=left;list.scrollTop=top;
 }
 function renderEntry():void {
-  document.documentElement.style.setProperty('--accent',category(current)==='passive'?'#d5c28d':schoolOf(current)==='fire'?'#efb16d':schoolOf(current)==='ice'?'#9fd7e3':'#cebbf4');
+  document.documentElement.style.setProperty('--accent',category(current)==='passive'?'#d5c28d':schoolOf(current)==='water'?'#70f4df':schoolOf(current)==='fire'?'#efb16d':schoolOf(current)==='ice'?'#9fd7e3':'#cebbf4');
   $('entry-kind').textContent=category(current)==='passive'?'通用强化':`${SCHOOL_INFO[schoolOf(current)].name} / ${CATEGORY_NAMES[category(current)]}`;
   $('entry-layers').textContent=`最多 ${current.maxStacks} 层`;$('upgrade-name').textContent=current.name;$('note').textContent=note(current);$('subject').textContent=subject(current);
   document.title=`${current.name} · 强化图鉴`;

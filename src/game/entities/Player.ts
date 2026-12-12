@@ -74,6 +74,7 @@ export class Player {
   private hurtDir = -1;
   private tinted = false;
   speed: number = PLAYER.speed;
+  invulnerable = false;
 
   constructor(private scene: Phaser.Scene, private onHurt?: (healthLost: number, shieldLost: number) => void) {
     this.view = scene.add.container(ARENA.width / 2, ARENA.height / 2).setDepth(10);
@@ -469,30 +470,36 @@ export class Player {
 
     const shielded = this.health.shield > 0;
     const lowHp = this.health.current <= this.health.maximum * 0.3;
+    const surfing = this.invulnerable;
     this.aura
-      .setAlpha(this.moving ? 0.78 : 1)
-      .setScale(this.casting ? 1 + glowPower * (this.castKind === 'ultimate' ? 0.24 : 0.1) : 1 + breath * 0.015);
+      .setAlpha(surfing ? 0.95 : this.moving ? 0.78 : 1)
+      .setScale(surfing ? 1.32 : this.casting ? 1 + glowPower * (this.castKind === 'ultimate' ? 0.24 : 0.1) : 1 + breath * 0.015);
     this.aura.setFillStyle(
-      this.health.protected ? 0xff9b85 : shielded ? 0x82caf5 : lowHp ? 0xff6e5a : SCHOOL_COLOR[this.school],
-      this.health.protected ? 0.1 : shielded ? 0.065 : lowHp ? 0.06 : 0.035,
+      surfing ? 0x62fff2 : this.health.protected ? 0xff9b85 : shielded ? 0x82caf5 : lowHp ? 0xff6e5a : SCHOOL_COLOR[this.school],
+      surfing ? 0.22 : this.health.protected ? 0.1 : shielded ? 0.065 : lowHp ? 0.06 : 0.035,
     );
-    this.figure.setAlpha(this.health.protected && Math.floor(this.flashTime / 75) % 2 === 0 ? 0.4 : 1);
+    this.figure.setAlpha(surfing ? 0.62 : this.health.protected && Math.floor(this.flashTime / 75) % 2 === 0 ? 0.4 : 1);
     this.aura.setStrokeStyle(
-      this.health.protected || shielded ? 2 : 1.3,
-      this.health.protected ? 0xffa18b : shielded ? 0x8ad8ff : lowHp ? 0xff8270 : SCHOOL_COLOR[this.school],
-      this.health.protected ? 0.9 : shielded ? 0.65 : lowHp ? 0.6 : 0.35,
+      surfing || this.health.protected || shielded ? 2.2 : 1.3,
+      surfing ? 0xcaffff : this.health.protected ? 0xffa18b : shielded ? 0x8ad8ff : lowHp ? 0xff8270 : SCHOOL_COLOR[this.school],
+      surfing ? 0.95 : this.health.protected ? 0.9 : shielded ? 0.65 : lowHp ? 0.6 : 0.35,
     );
   }
 
-  hurt(damage: number, sourceX: number, sourceY: number): boolean {
+  hurt(damage: number, sourceX: number, sourceY: number, hazardInterval?: number): boolean {
+    if (this.invulnerable) return false;
     const health = this.health.current, shield = this.health.shield;
-    if (!this.health.hurt(damage, PLAYER.invulnerability)) return false;
+    if (!this.health.hurt(damage, hazardInterval ?? PLAYER.invulnerability)) return false;
     this.onHurt?.(Math.max(0, health - this.health.current), Math.max(0, shield - this.health.shield));
     const audio = audioFor(this.scene);
     if (shield > 0 && this.health.shield === 0) audio?.play('shield_break', { priority: 3 });
     if (this.health.dead) audio?.play('defeat', { combat: false, priority: 3 });
     else if (this.health.current < health) {
       audio?.variant('hurt', this.gender === 'male' ? ['player_hurt_01', 'player_hurt_03'] : ['player_hurt_02', 'player_hurt_04'], { priority: 3, volume: 0.85 });
+    }
+    if (hazardInterval) {
+      this.flashTime = hazardInterval;
+      return true;
     }
     const dx = this.view.x - sourceX;
     const dy = this.view.y - sourceY;
@@ -522,6 +529,7 @@ export class Player {
     this.look.y = 0;
     this.health.reset();
     this.knockback.x = this.knockback.y = 0;
+    this.invulnerable = false;
     this.flashTime = this.castTime = 0;
     this.castKind = 'basic';
     this.castDuration = CAST_DURATION.basic;

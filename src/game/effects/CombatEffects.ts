@@ -8,7 +8,7 @@ import type { EnemyKind } from '../enemies/roster';
 import type { EnemyVariant } from '../enemies/variants';
 import type { School } from '../upgrades/definitions';
 interface Mote { view:Phaser.GameObjects.Image; age:number; life:number; vx:number; vy:number; size:number; grow:number; spin:number }
-export const SCHOOL_COLOR:Record<School,number>={fire:0xffb36a,ice:0xa4eaff,lightning:0xeee3a0};
+export const SCHOOL_COLOR:Record<School,number>={fire:0xffb36a,ice:0xa4eaff,lightning:0xeee3a0,water:0x56efdc};
 /** Cosmetic only: at most 96 images, lifetime ≤650 ms, active game time. */
 export class CombatEffects {
   static readonly limit=96;
@@ -61,7 +61,7 @@ export class CombatEffects {
       c.strokeStyle='#ffffff';c.lineWidth=2.2;c.stroke();
     });
   }
-  private schoolMote(school:School):string { return school==='fire'?'feedback-ember':school==='ice'?'feedback-frost':'feedback-zap'; }
+  private schoolMote(school:School):string { return school==='fire'?'feedback-ember':school==='ice'||school==='water'?'feedback-frost':'feedback-zap'; }
   private add(x:number,y:number,color:number,size:number,life:number,vx=0,vy=0,grow=0,ring=false,texture?:string,rotation?:number,additive=true):void{
     if(this.motes.length>=CombatEffects.limit)this.motes.shift()!.view.destroy();
     const view=this.scene.add.image(x,y,texture ?? (ring?'feedback-ring':'feedback-spark')).setTint(color).setDepth(13).setDisplaySize(size,size);

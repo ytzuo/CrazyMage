@@ -94,8 +94,8 @@ export class ArenaScene extends Phaser.Scene {
     });
     this.spell = new SpellRunner(this, this.builds.effectiveBuild);
     this.spell.reset(this.builds.snapshot.build.runId);
-    this.ultimate = new UltimateSpell(this,this.spell.accumulateLightning);
-    this.skill = new SchoolSkill(this,this.spell.accumulateLightning);
+    this.ultimate = new UltimateSpell(this,this.spell.accumulateLightning,this.spell);
+    this.skill = new SchoolSkill(this,this.spell.accumulateLightning,this.spell);
     this.interactables = new ArenaInteractables(this, {
       onRefillSkill: () => this.skill?.refill(),
     });
@@ -162,6 +162,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private completeWaveClear(wave: number, bossDefeated: boolean): void {
+    this.spell.water?.endSurf();
     if (!this.builds.effectiveBuild.trial?.noWaveHeal) this.player.health.heal(PLAYER.waveHealing);
     if (pathAt(this.enemies.trialRoute, wave) === 'spring') this.player.health.heal(45 * (this.builds.effectiveBuild.trial?.healing ?? 1));
     if (this.enemies.waves.cleared === waveLimit(this.mode)) {
@@ -175,6 +176,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private startWaveClearDelay(wave: number, bossDefeated: boolean): void {
+    this.spell.water?.endSurf();
     this.pendingWaveClears.push({ wave, bossDefeated });
     const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.waveClearDelayMs = waveClearDelayMs(reducedMotion);
@@ -199,6 +201,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private startBossDefeatFinale(wave: number, bossDefeated: boolean, target: { x: number; y: number }): void {
+    this.spell.water?.endSurf();
     this.pendingWaveClears.push({ wave, bossDefeated });
     this.attachBossDefeatCamera(target);
   }
@@ -405,8 +408,10 @@ export class ArenaScene extends Phaser.Scene {
     }
     const attack = this.movement.readAttack() ?? this.touchAim();
     const frostSlow = this.enemies.elites.playerSlowFactor(this.player.view.x, this.player.view.y, this.interactables.isOnStarflow);
-    this.player.speed = this.builds.effectiveBuild.player.speed * this.interactables.speedMultiplier * frostSlow;
-    this.player.update(this.movement.read(), step, attack);
+    const movement=this.movement.read();
+    const surfing = !!this.spell.water?.surfing;
+    this.player.speed = this.builds.effectiveBuild.player.speed * this.interactables.speedMultiplier * frostSlow * (this.spell.water?.speed(this.player.view) ?? 1);
+    this.player.update(surfing ? { x: 0, y: 0 } : movement, step, attack);
     this.enemies.playerDamageScale = this.interactables.damageMultiplier;
     let cooldownRate = this.interactables.cooldownRate;
     const trial = this.builds.effectiveBuild.trial;
@@ -429,7 +434,7 @@ export class ArenaScene extends Phaser.Scene {
       this.castSkill();
       if (this.won || this.builds.pendingChoice || this.pendingWaveClears.length > 0) return;
     }
-    this.spell.update(step, this.enemies, {x:this.player.view.x,y:this.player.view.y-12}, cooldownRate);
+    this.spell.update(step, this.enemies, {x:this.player.view.x,y:this.player.view.y-12}, cooldownRate, this.player);
     if (this.won || this.builds.pendingChoice || this.pendingWaveClears.length > 0) { this.movement.setEnabled(false); this.publish(); return; }
     let activeBossKind: BossKind | null = null;
     let activeBossEnraged = false;
@@ -448,7 +453,7 @@ export class ArenaScene extends Phaser.Scene {
     if (this.entrance.active || this.pendingWaveClears.length > 0) { this.publish(); return; }
     if(this.won || this.builds.pendingChoice) {this.movement.setEnabled(false);this.publish();return;}
     if (!this.won && !this.player.health.dead) {
-      if (attack && this.spell.cast(this.player.view.x, this.player.view.y, attack, this.enemies)) {
+      if (attack && !this.spell.water?.surfing && this.spell.cast(this.player.view.x, this.player.view.y, attack, this.enemies)) {
         const school = this.builds.snapshot.build.school;
         this.stats.recordCast('basic');
         if (trial?.basicCut) this.skill.reduceCooldown(trial.basicCut);
@@ -550,6 +555,10 @@ export class ArenaScene extends Phaser.Scene {
     const input = this.movement.readAttack();
     const fallback = input ?? this.player.aimDirection;
     if (school === 'ice') return input ?? this.touchAim() ?? fallback;
+    if (school === 'water') {
+      const move = this.movement.touchDevice ? this.movement.read() : null;
+      return input ?? (move && (move.x !== 0 || move.y !== 0) ? move : null) ?? fallback;
+    }
     const automatic = this.movement.touchDevice && !input;
     const spec = this.builds.effectiveBuild.skill;
     const reach = spec.reach + (school === 'fire' ? spec.radius : 0);
@@ -574,7 +583,7 @@ export class ArenaScene extends Phaser.Scene {
   castSkill(): boolean {
     if (!this.player || this.paused || this.selectingSchool || this.countdownMs > 0 || this.entrance.active || this.pendingWaveClears.length > 0 || this.won || this.player.health.dead || this.builds.pendingChoice) return false;
     const aim = this.skillAim();
-    if (!this.skill.cast(this.player.view.x, this.player.view.y, aim, this.enemies)) return false;
+    if (!this.skill.cast(this.player.view.x, this.player.view.y, aim, this.enemies, this.player)) return false;
     this.stats.recordCast('skill');
     this.addTrialCharge(this.builds.effectiveBuild.trial?.skillCharge);
     this.player.cast(aim, this.builds.snapshot.build.school, 'skill');
@@ -675,7 +684,7 @@ export class ArenaScene extends Phaser.Scene {
   private touchAim(): Direction | null {
     if (!this.movement.touchDevice) return null;
     const effective = this.builds.effectiveBuild;
-    let closest = effective.school === 'ice' ? (effective.ice.reach ?? 560) : effective.school === 'lightning' ? effective.lightning.range : FIREBALL.speed * FIREBALL.lifetime / 1000;
+    let closest = effective.school === 'water' ? effective.water.range : effective.school === 'ice' ? (effective.ice.reach ?? 560) : effective.school === 'lightning' ? effective.lightning.range : FIREBALL.speed * FIREBALL.lifetime / 1000;
     let aim: Direction | null = null;
     for (const enemy of this.enemies.enemies) {
       if (enemy.spawning > 0 || enemy.burrowed || enemy.health.dead) continue;

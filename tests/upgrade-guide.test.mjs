@@ -4,7 +4,7 @@ import { CATALOG, category, schoolOf, previewBuild, metrics } from '../src/upgra
 import { initialBuild, applyUpgrade, compileBuild } from '../src/game/upgrades/build.ts';
 
 test('guide includes every unique upgrade with valid initial and maximum-layer builds',()=>{
-  assert.equal(CATALOG.length,40);assert.equal(new Set(CATALOG.map(c=>c.id)).size,40);
+  assert.equal(CATALOG.length,58);assert.equal(new Set(CATALOG.map(c=>c.id)).size,58);
   for(const card of CATALOG) {
     let build=initialBuild(0,schoolOf(card));
     assert.deepEqual(previewBuild(card,0),compileBuild(build));

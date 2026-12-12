@@ -1,7 +1,14 @@
+import { UPGRADES, ULTIMATE_UPGRADES } from '../game/upgrades/definitions.ts';
 import type { GameMode } from '../game/modes';
 
 /** Short selection copy; combat parameters remain in the shared build compiler. */
 export const UPGRADE_PRESENTATION: Record<string, { symbol: string; summary: string }> = {
+  ...Object.fromEntries([...UPGRADES,...ULTIMATE_UPGRADES].filter(c=>c.id.includes('water.')).map(c=>[c.id,{symbol:({
+    'water.damage':'≋','water.double':'≈','water.width':'〰','water.flow':'⇢','water.pierce':'➶','water.splash':'❈',
+    'water.rain':'☂','water.basin':'◎','water.undertow':'◌','water.surge':'⋔','water.pressure':'⇶','water.tide':'◈',
+    'skill.water.power':'≋','skill.water.reach':'⇢','skill.water.tempo':'◷',
+    'ultimate.water.power':'≋','ultimate.water.reach':'◎','ultimate.water.mastery':'☂',
+  } as Record<string,string>)[c.id]??'≋',summary:c.description}])),
   'skill.fire.power': {symbol:'✹', summary:'焰爆打击更强。'},
   'skill.fire.reach': {symbol:'✹', summary:'焰爆覆盖更广。'},
   'skill.fire.tempo': {symbol:'✹', summary:'焰爆更快充能。'},
