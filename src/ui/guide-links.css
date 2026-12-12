@@ -1,0 +1,10 @@
+.guide-links {
+  display: flex;
+  justify-self: end;
+  gap: 20px;
+}
+.guide-links a { padding-block: 12px; }
+@media (max-width: 480px) {
+  .guide-links { gap: 12px; }
+  .guide-links span { display: none; }
+}

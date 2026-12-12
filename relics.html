@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1716">
+  <link rel="icon" type="image/svg+xml" href="/assets/icon-source.svg">
+  <link rel="stylesheet" href="/src/ui/guide-links.css">
+  <title>遗物图鉴 · 失控法师</title>
+</head>
+<body>
+  <main class="book">
+    <header class="book-top">
+      <a href="./index.html">‹ 返回主菜单</a>
+      <h1>遗物图鉴</h1>
+      <nav class="guide-links" aria-label="其他图鉴">
+        <a href="./bestiary.html" aria-label="敌人图鉴">敌人<span>图鉴</span> ›</a>
+        <a href="./upgrades.html" aria-label="强化图鉴">强化<span>图鉴</span> ›</a>
+      </nav>
+    </header>
+    <div class="source">
+      <strong>失控试炼</strong>
+      <p>开局、通过王冠猎场或击败第 5、10 波首领时，均可从三件遗物中选一件。</p>
+    </div>
+    <div class="toolbar">
+      <div id="filters" role="group" aria-label="遗物用途"></div>
+      <input id="search" type="search" placeholder="搜索遗物名称或效果" aria-label="搜索遗物名称或效果" autocomplete="off">
+      <output id="count" aria-live="polite"></output>
+    </div>
+    <ul id="relics" aria-label="试炼遗物"></ul>
+  </main>
+  <script type="module" src="/src/relic-guide/main.ts"></script>
+</body>
+</html>

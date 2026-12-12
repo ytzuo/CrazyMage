@@ -1,9 +1,18 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101815"><link rel="icon" type="image/svg+xml" href="/assets/icon-source.svg"><title>强化图鉴 · 失控法师</title></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101815"><link rel="icon" type="image/svg+xml" href="/assets/icon-source.svg"><title>强化图鉴 · 失控法师</title>
+  <link rel="stylesheet" href="/src/ui/guide-links.css">
+</head>
 <body>
   <main class="book">
-    <header class="book-top"><a href="./index.html" class="back">‹ 返回主菜单</a><h1>强化图鉴</h1><a href="./bestiary.html">敌人图鉴 ›</a></header>
+    <header class="book-top">
+      <a href="./index.html" class="back">‹ 返回主菜单</a>
+      <h1>强化图鉴</h1>
+      <nav class="guide-links" aria-label="其他图鉴">
+        <a href="./bestiary.html" aria-label="敌人图鉴">敌人<span>图鉴</span> ›</a>
+        <a href="./relics.html" aria-label="遗物图鉴">遗物<span>图鉴</span> ›</a>
+      </nav>
+    </header>
     <aside class="catalogue" aria-label="强化目录">
       <nav id="schools" aria-label="流派筛选"></nav>
       <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="查找强化" aria-label="查找强化" autocomplete="off"></label>

@@ -578,7 +578,7 @@ const guideOverlay = new GuideOverlay(element('guide-overlay'), {
 });
 element('school-overlay').addEventListener('click', (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-bestiary], a[data-upgrades]') : null;
+  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('.launch-guides a[href]') : null;
   const href = link?.getAttribute('href');
   if (!href) return;
   event.preventDefault();

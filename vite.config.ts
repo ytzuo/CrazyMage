@@ -16,7 +16,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      input: { game: 'index.html', bestiary: 'bestiary.html', upgrades: 'upgrades.html' },
+      input: { game: 'index.html', bestiary: 'bestiary.html', upgrades: 'upgrades.html', relics: 'relics.html' },
       output: { manualChunks: { phaser: ['phaser'] } },
     },
   },
