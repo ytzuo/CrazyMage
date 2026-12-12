@@ -68,7 +68,7 @@ export class UltimateSpell {
     this.charge.consume();this.casts++;
     if(seq.spec.school==='water'){
       this.runner?.water?.summon(x,y,seq.aim,seq.spec);
-      audioFor(this.scene)?.play('ice_ultimate',{priority:2});
+      audioFor(this.scene)?.play('water_ultimate',{priority:2});
       return true;
     }
     if(seq.spec.school==='ice'){

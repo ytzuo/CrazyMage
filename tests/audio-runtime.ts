@@ -23,7 +23,7 @@ async function run(stress:boolean){
     while(audio.status.state==='suspended'&&performance.now()<unlockDeadline)await wait(50);
     if(audio.isMuted)audio.toggleMute();
     audio.reset();audio.setPaused(false);calls.length=0;
-    check(audio.status.loaded===36,'Not all 36 assets decoded');
+    check(audio.status.loaded===Object.keys(soundUrls).length,'Missing decoded sounds');
     check(audio.status.state==='running','Real user gesture did not unlock audio');
     check(audio.status.homeMusicActive&&audio.status.homeMusicPlaying,'Home theme did not start after user gesture');
     audio.setHomeMusic(false);
@@ -59,7 +59,7 @@ async function run(stress:boolean){
     check(audio.play('wave_clear',{combat:false}),'UI sound blocked while paused');
     audio.toggleMute();check(audio.status.active===0&&!audio.play('ui_select',{combat:false}),'Mute failed');audio.toggleMute();
     audio.reset();audio.setPaused(false);
-    const reports:string[]=['36 decoded; real gesture unlock; home/battle transition; battle pause/resume/mute/reset; 8/12 voice caps; throttling; paused combat/UI separation; mute'];
+    const reports:string[]=[`${audio.status.loaded} decoded`+'; real gesture unlock; home/battle transition; battle pause/resume/mute/reset; 8/12 voice caps; throttling; paused combat/UI separation; mute'];
     game?.destroy(true);
     await new Promise<void>((resolve,reject)=>{
       class Checks extends Phaser.Scene {
@@ -77,7 +77,7 @@ async function run(stress:boolean){
             skill.reset();ultimate.reset(school);targets();ultimate.charge.fill();calls.length=0;
             check(ultimate.cast(player.view.x,player.view.y,enemies,{x:1,y:0}),'Q rejected');
             ultimate.update(450,{x:player.view.x,y:player.view.y});ultimate.update(450,{x:player.view.x,y:player.view.y});
-            check(calls.filter(c=>c.id===school+'_ultimate').length===(school==='ice'?1:3),school+' Q round sound count');
+            check(calls.filter(c=>c.id===school+'_ultimate').length===(school==='ice'||school==='water'?1:3),school+' Q round sound count');
             ultimate.reset();reports.push(school+' E once / Q per round');
           }
           calls.length=0;player.reset();player.setGender('male');player.hurt(1,0,0);player.hurt(1,0,0);

@@ -215,7 +215,10 @@ export class WaterSpell {
   private scene: Phaser.Scene;
   private spec: WaterSpec;
 
-  constructor(scene: Phaser.Scene, spec: WaterSpec) {
+  private readonly cue?: (id: 'water_break' | 'water_crash' | 'impact') => void;
+
+  constructor(scene: Phaser.Scene, spec: WaterSpec, cue?: WaterSpell['cue']) {
+    this.cue = cue;
     this.scene = scene;
     this.spec = spec;
   }
@@ -493,7 +496,8 @@ export class WaterSpell {
       const ex = e.view.x, ey = e.view.y;
       pushEnemy(e, w.dx, w.dy, w.push);
       const channel = w.kind === 'side' ? 'derived' : 'basic';
-      sys.hit(e, damage, { x: w.dx, y: w.dy }, 'spell', null, false, null, false, false, channel);
+      const landed = sys.hit(e, damage, { x: w.dx, y: w.dy }, 'spell', null, false, null, false, false, channel);
+      if (landed && w.kind !== 'side') this.cue?.('impact');
       if (w.kind !== 'side' && s.splashCount > 0) {
         this.spawnSplashDroplets(ex, ey, w.angle, s.splashCount, s.splashDamage, e.id);
       }
@@ -600,6 +604,7 @@ export class WaterSpell {
       this.surf = null;
       this.addSplash(bx, by, burstRadius, 380, 'burst', surf.angle);
       deposit(this.pools, { x: bx, y: by }, poolSpec, poolDur);
+      this.cue?.('water_break');
       sys.effects?.shake?.(80, 0.0024);
       this.area(sys, { x: bx, y: by }, burstRadius, burstDamage, 'skill', 'spell', 44);
     }
@@ -636,6 +641,7 @@ export class WaterSpell {
       const slamDamage = w.spec.damage * (1 + w.poolBonus);
       this.addSplash(w.tx, w.ty, w.spec.radius, 420, 'burst', w.angle);
       deposit(this.pools, { x: w.tx, y: w.ty }, this.spec);
+      this.cue?.('water_crash');
       sys.effects?.shake?.(220, 0.0055);
       this.area(sys, { x: w.tx, y: w.ty }, w.spec.radius, slamDamage, 'ultimate', 'ultimate', 56);
       if (sys.combatStopped) { this.whale = null; return; }

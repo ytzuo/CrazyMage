@@ -127,7 +127,7 @@ export class SchoolSkill {
     const angle=Math.atan2(direction.y,direction.x);
     if(school==='water'){
       this.runner?.water?.surfDash(x,y,direction,this.spec,player);
-      audioFor(this.scene)?.play('ice_skill',{priority:2});
+      audioFor(this.scene)?.play('water_skill',{priority:2});
     }else if(school==='ice'){
       audioFor(this.scene)?.play('ice_skill',{priority:2});
       this.iceZone?.reset();

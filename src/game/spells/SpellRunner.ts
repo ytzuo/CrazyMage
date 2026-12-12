@@ -1,3 +1,4 @@
+import { audioFor } from '../audio/GameAudio';
 import { WaterSpell, type SurfRider } from './WaterSpell';
 import type Phaser from 'phaser';
 import type { Direction } from '../config';
@@ -14,7 +15,11 @@ export class SpellRunner {
   private active:WaterSpell|FireballSpell|IceSpell|LightningSpell;
   private school:EffectiveBuild['school'];
   constructor(private scene:Phaser.Scene,effective:EffectiveBuild){this.school=effective.school;this.active=this.create(effective);}
-  private create(effective:EffectiveBuild){return effective.school==='water'?new WaterSpell(this.scene,effective.water):effective.school==='ice'?new IceSpell(this.scene,effective.ice):effective.school==='lightning'?new LightningSpell(this.scene,effective.lightning):new FireballSpell(this.scene,effective.fireball);}
+  private create(effective:EffectiveBuild){return effective.school==='water'?new WaterSpell(this.scene, effective.water, id => {
+      const audio = audioFor(this.scene);
+      if (id === 'impact') audio?.impact('water');
+      else audio?.play(id, { priority: 2 });
+    }):effective.school==='ice'?new IceSpell(this.scene,effective.ice):effective.school==='lightning'?new LightningSpell(this.scene,effective.lightning):new FireballSpell(this.scene,effective.fireball);}
   get casts(){return this.active.casts;}
   get projectileCount(){return this.active.projectileCount;}
   get impactCount(){return this.active.impactCount;}

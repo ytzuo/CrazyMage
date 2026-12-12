@@ -247,3 +247,28 @@ test('whale gaps protect the player and each wave hits each eligible enemy once'
   for (let t = 0; t <= 12000; t += 25) event.step(t, player, sys, g.clear());
   assert.equal(damage, 25);
 });
+
+test('tidal sounds follow actual hits, detachment and whale impact exactly once', () => {
+  const cues = [];
+  const water = new WaterSpell(scene, base.water, id => cues.push(id));
+  const { sys } = fixture();
+  const advance = ms => {
+    for (let t = 0; t < ms; t += 10) water.update(10, sys, origin);
+  };
+  water.cast(1200, 900, aim);
+  advance(900);
+  assert.deepEqual(cues, ['impact']);
+  water.reset();
+  water.surfDash(1200, 900, aim, base.skill, rider());
+  advance(600);
+  assert.equal(cues.length, 1);
+  advance(300);
+  assert.deepEqual(cues, ['impact', 'water_break']);
+  water.summon(1200, 900, aim, base.ultimate);
+  advance(2410);
+  assert.equal(cues.length, 2);
+  advance(10);
+  assert.equal(cues[2], 'water_crash');
+  advance(4500);
+  assert.equal(cues.length, 3);
+});
