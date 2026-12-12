@@ -711,6 +711,66 @@
     "elite-crown": [
       48,
       48
+    ],
+    "mage-body-water-detail": [
+      256,
+      384
+    ],
+    "mage-body-water-detail-cape": [
+      256,
+      384
+    ],
+    "mage-body-water-detail-torso": [
+      256,
+      384
+    ],
+    "mage-body-water-detail-arm": [
+      256,
+      384
+    ],
+    "mage-body-water-detail-head": [
+      256,
+      384
+    ],
+    "mage-body-water-detail-left": [
+      52,
+      66
+    ],
+    "mage-body-water-detail-right": [
+      52,
+      66
+    ],
+    "mage-body-water-female-detail": [
+      256,
+      384
+    ],
+    "mage-body-water-female-detail-cape": [
+      256,
+      384
+    ],
+    "mage-body-water-female-detail-torso": [
+      256,
+      384
+    ],
+    "mage-body-water-female-detail-arm": [
+      256,
+      384
+    ],
+    "mage-body-water-female-detail-head": [
+      256,
+      384
+    ],
+    "mage-body-water-female-detail-left": [
+      52,
+      66
+    ],
+    "mage-body-water-female-detail-right": [
+      52,
+      66
+    ],
+    "mage-staff-water-detail": [
+      128,
+      224
     ]
   },
   "legs": {

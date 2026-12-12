@@ -600,9 +600,209 @@
         "h": 384
       }
     },
-    "enemy-foundry-detail": {
+    "mage-body-water-detail": {
       "frame": {
         "x": 2,
+        "y": 778,
+        "w": 256,
+        "h": 384
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 384
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 384
+      }
+    },
+    "mage-body-water-detail-cape": {
+      "frame": {
+        "x": 262,
+        "y": 778,
+        "w": 256,
+        "h": 384
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 384
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 384
+      }
+    },
+    "mage-body-water-detail-torso": {
+      "frame": {
+        "x": 522,
+        "y": 778,
+        "w": 256,
+        "h": 384
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 384
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 384
+      }
+    },
+    "mage-body-water-detail-arm": {
+      "frame": {
+        "x": 782,
+        "y": 778,
+        "w": 256,
+        "h": 384
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 384
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 384
+      }
+    },
+    "mage-body-water-detail-head": {
+      "frame": {
+        "x": 1042,
+        "y": 778,
+        "w": 256,
+        "h": 384
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 384
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 384
+      }
+    },
+    "mage-body-water-female-detail": {
+      "frame": {
+        "x": 1302,
+        "y": 778,
+        "w": 256,
+        "h": 384
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 384
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 384
+      }
+    },
+    "mage-body-water-female-detail-cape": {
+      "frame": {
+        "x": 1562,
+        "y": 778,
+        "w": 256,
+        "h": 384
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 384
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 384
+      }
+    },
+    "mage-body-water-female-detail-torso": {
+      "frame": {
+        "x": 1822,
+        "y": 778,
+        "w": 256,
+        "h": 384
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 384
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 384
+      }
+    },
+    "mage-body-water-female-detail-arm": {
+      "frame": {
+        "x": 2082,
+        "y": 778,
+        "w": 256,
+        "h": 384
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 384
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 384
+      }
+    },
+    "mage-body-water-female-detail-head": {
+      "frame": {
+        "x": 2342,
+        "y": 778,
+        "w": 256,
+        "h": 384
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 384
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 384
+      }
+    },
+    "enemy-foundry-detail": {
+      "frame": {
+        "x": 2602,
         "y": 778,
         "w": 340,
         "h": 344
@@ -622,7 +822,7 @@
     },
     "enemy-foundry-enraged-detail": {
       "frame": {
-        "x": 346,
+        "x": 2946,
         "y": 778,
         "w": 340,
         "h": 344
@@ -642,7 +842,7 @@
     },
     "foundry-hull": {
       "frame": {
-        "x": 690,
+        "x": 3290,
         "y": 778,
         "w": 240,
         "h": 336
@@ -662,7 +862,7 @@
     },
     "enemy-bomber-detail": {
       "frame": {
-        "x": 934,
+        "x": 3534,
         "y": 778,
         "w": 256,
         "h": 256
@@ -682,7 +882,7 @@
     },
     "enemy-bomber-detail-chain": {
       "frame": {
-        "x": 1194,
+        "x": 3794,
         "y": 778,
         "w": 256,
         "h": 256
@@ -702,8 +902,8 @@
     },
     "enemy-priest-detail": {
       "frame": {
-        "x": 1454,
-        "y": 778,
+        "x": 2,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -722,8 +922,8 @@
     },
     "enemy-priest-detail-ward": {
       "frame": {
-        "x": 1714,
-        "y": 778,
+        "x": 262,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -742,8 +942,8 @@
     },
     "enemy-chaser-detail": {
       "frame": {
-        "x": 1974,
-        "y": 778,
+        "x": 522,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -762,8 +962,8 @@
     },
     "enemy-swift-detail": {
       "frame": {
-        "x": 2234,
-        "y": 778,
+        "x": 782,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -782,8 +982,8 @@
     },
     "enemy-ranged-detail": {
       "frame": {
-        "x": 2494,
-        "y": 778,
+        "x": 1042,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -802,8 +1002,8 @@
     },
     "enemy-brute-detail": {
       "frame": {
-        "x": 2754,
-        "y": 778,
+        "x": 1302,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -822,8 +1022,8 @@
     },
     "enemy-artillery-detail": {
       "frame": {
-        "x": 3014,
-        "y": 778,
+        "x": 1562,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -842,8 +1042,8 @@
     },
     "enemy-whirlwind-detail": {
       "frame": {
-        "x": 3274,
-        "y": 778,
+        "x": 1822,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -862,8 +1062,8 @@
     },
     "enemy-burrower-detail": {
       "frame": {
-        "x": 3534,
-        "y": 778,
+        "x": 2082,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -882,8 +1082,8 @@
     },
     "enemy-hook-detail": {
       "frame": {
-        "x": 3794,
-        "y": 778,
+        "x": 2342,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -902,8 +1102,8 @@
     },
     "enemy-artillery-detail-triple": {
       "frame": {
-        "x": 2,
-        "y": 1126,
+        "x": 2602,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -922,8 +1122,8 @@
     },
     "enemy-chaser-detail-splitter": {
       "frame": {
-        "x": 262,
-        "y": 1126,
+        "x": 2862,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -942,8 +1142,8 @@
     },
     "enemy-swift-detail-dasher": {
       "frame": {
-        "x": 522,
-        "y": 1126,
+        "x": 3122,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -962,8 +1162,8 @@
     },
     "enemy-ranged-detail-volley": {
       "frame": {
-        "x": 782,
-        "y": 1126,
+        "x": 3382,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -982,8 +1182,8 @@
     },
     "enemy-brute-detail-guardian": {
       "frame": {
-        "x": 1042,
-        "y": 1126,
+        "x": 3642,
+        "y": 1166,
         "w": 256,
         "h": 256
       },
@@ -1002,8 +1202,8 @@
     },
     "enemy-whirlwind-detail-gale": {
       "frame": {
-        "x": 1302,
-        "y": 1126,
+        "x": 2,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1022,8 +1222,8 @@
     },
     "enemy-burrower-detail-spine": {
       "frame": {
-        "x": 1562,
-        "y": 1126,
+        "x": 262,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1042,8 +1242,8 @@
     },
     "enemy-hook-detail-tether": {
       "frame": {
-        "x": 1822,
-        "y": 1126,
+        "x": 522,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1062,8 +1262,8 @@
     },
     "enemy-chaser-detail-torso": {
       "frame": {
-        "x": 2082,
-        "y": 1126,
+        "x": 782,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1082,8 +1282,8 @@
     },
     "enemy-chaser-detail-arm-left": {
       "frame": {
-        "x": 2342,
-        "y": 1126,
+        "x": 1042,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1102,8 +1302,8 @@
     },
     "enemy-chaser-detail-arm-right": {
       "frame": {
-        "x": 2602,
-        "y": 1126,
+        "x": 1302,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1122,8 +1322,8 @@
     },
     "enemy-chaser-detail-splitter-torso": {
       "frame": {
-        "x": 2862,
-        "y": 1126,
+        "x": 1562,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1142,8 +1342,8 @@
     },
     "enemy-chaser-detail-splitter-arm-left": {
       "frame": {
-        "x": 3122,
-        "y": 1126,
+        "x": 1822,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1162,8 +1362,8 @@
     },
     "enemy-chaser-detail-splitter-arm-right": {
       "frame": {
-        "x": 3382,
-        "y": 1126,
+        "x": 2082,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1182,8 +1382,8 @@
     },
     "enemy-swift-detail-torso": {
       "frame": {
-        "x": 3642,
-        "y": 1126,
+        "x": 2342,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1202,8 +1402,8 @@
     },
     "enemy-swift-detail-arm-left": {
       "frame": {
-        "x": 2,
-        "y": 1386,
+        "x": 2602,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1222,8 +1422,8 @@
     },
     "enemy-swift-detail-arm-right": {
       "frame": {
-        "x": 262,
-        "y": 1386,
+        "x": 2862,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1242,8 +1442,8 @@
     },
     "enemy-swift-detail-dasher-torso": {
       "frame": {
-        "x": 522,
-        "y": 1386,
+        "x": 3122,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1262,8 +1462,8 @@
     },
     "enemy-swift-detail-dasher-arm-left": {
       "frame": {
-        "x": 782,
-        "y": 1386,
+        "x": 3382,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1282,8 +1482,8 @@
     },
     "enemy-swift-detail-dasher-arm-right": {
       "frame": {
-        "x": 1042,
-        "y": 1386,
+        "x": 3642,
+        "y": 1426,
         "w": 256,
         "h": 256
       },
@@ -1302,8 +1502,8 @@
     },
     "enemy-brute-detail-torso": {
       "frame": {
-        "x": 1302,
-        "y": 1386,
+        "x": 2,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1322,8 +1522,8 @@
     },
     "enemy-brute-detail-arm-left": {
       "frame": {
-        "x": 1562,
-        "y": 1386,
+        "x": 262,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1342,8 +1542,8 @@
     },
     "enemy-brute-detail-arm-right": {
       "frame": {
-        "x": 1822,
-        "y": 1386,
+        "x": 522,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1362,8 +1562,8 @@
     },
     "enemy-brute-detail-guardian-torso": {
       "frame": {
-        "x": 2082,
-        "y": 1386,
+        "x": 782,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1382,8 +1582,8 @@
     },
     "enemy-brute-detail-guardian-arm-left": {
       "frame": {
-        "x": 2342,
-        "y": 1386,
+        "x": 1042,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1402,8 +1602,8 @@
     },
     "enemy-brute-detail-guardian-arm-right": {
       "frame": {
-        "x": 2602,
-        "y": 1386,
+        "x": 1302,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1422,8 +1622,8 @@
     },
     "enemy-whirlwind-detail-torso": {
       "frame": {
-        "x": 2862,
-        "y": 1386,
+        "x": 1562,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1442,8 +1642,8 @@
     },
     "enemy-whirlwind-detail-arm-left": {
       "frame": {
-        "x": 3122,
-        "y": 1386,
+        "x": 1822,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1462,8 +1662,8 @@
     },
     "enemy-whirlwind-detail-arm-right": {
       "frame": {
-        "x": 3382,
-        "y": 1386,
+        "x": 2082,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1482,8 +1682,8 @@
     },
     "enemy-whirlwind-detail-gale-torso": {
       "frame": {
-        "x": 3642,
-        "y": 1386,
+        "x": 2342,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1502,8 +1702,8 @@
     },
     "enemy-whirlwind-detail-gale-arm-left": {
       "frame": {
-        "x": 2,
-        "y": 1646,
+        "x": 2602,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1522,8 +1722,8 @@
     },
     "enemy-whirlwind-detail-gale-arm-right": {
       "frame": {
-        "x": 262,
-        "y": 1646,
+        "x": 2862,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1542,8 +1742,8 @@
     },
     "enemy-bomber-detail-torso": {
       "frame": {
-        "x": 522,
-        "y": 1646,
+        "x": 3122,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1562,8 +1762,8 @@
     },
     "enemy-bomber-detail-chain-torso": {
       "frame": {
-        "x": 782,
-        "y": 1646,
+        "x": 3382,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1582,8 +1782,8 @@
     },
     "enemy-ranged-detail-torso": {
       "frame": {
-        "x": 1042,
-        "y": 1646,
+        "x": 3642,
+        "y": 1686,
         "w": 256,
         "h": 256
       },
@@ -1602,8 +1802,8 @@
     },
     "enemy-ranged-detail-focus": {
       "frame": {
-        "x": 1302,
-        "y": 1646,
+        "x": 2,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1622,8 +1822,8 @@
     },
     "enemy-ranged-detail-volley-torso": {
       "frame": {
-        "x": 1562,
-        "y": 1646,
+        "x": 262,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1642,8 +1842,8 @@
     },
     "enemy-ranged-detail-volley-focus": {
       "frame": {
-        "x": 1822,
-        "y": 1646,
+        "x": 522,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1662,8 +1862,8 @@
     },
     "enemy-artillery-detail-torso": {
       "frame": {
-        "x": 2082,
-        "y": 1646,
+        "x": 782,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1682,8 +1882,8 @@
     },
     "enemy-artillery-detail-focus": {
       "frame": {
-        "x": 2342,
-        "y": 1646,
+        "x": 1042,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1702,8 +1902,8 @@
     },
     "enemy-artillery-detail-triple-torso": {
       "frame": {
-        "x": 2602,
-        "y": 1646,
+        "x": 1302,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1722,8 +1922,8 @@
     },
     "enemy-artillery-detail-triple-focus": {
       "frame": {
-        "x": 2862,
-        "y": 1646,
+        "x": 1562,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1742,8 +1942,8 @@
     },
     "enemy-priest-detail-torso": {
       "frame": {
-        "x": 3122,
-        "y": 1646,
+        "x": 1822,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1762,8 +1962,8 @@
     },
     "enemy-priest-detail-focus": {
       "frame": {
-        "x": 3382,
-        "y": 1646,
+        "x": 2082,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1782,8 +1982,8 @@
     },
     "enemy-priest-detail-ward-torso": {
       "frame": {
-        "x": 3642,
-        "y": 1646,
+        "x": 2342,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1802,8 +2002,8 @@
     },
     "enemy-priest-detail-ward-focus": {
       "frame": {
-        "x": 2,
-        "y": 1906,
+        "x": 2602,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1822,8 +2022,8 @@
     },
     "enemy-hook-detail-torso": {
       "frame": {
-        "x": 262,
-        "y": 1906,
+        "x": 2862,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1842,8 +2042,8 @@
     },
     "enemy-hook-detail-focus": {
       "frame": {
-        "x": 522,
-        "y": 1906,
+        "x": 3122,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1862,8 +2062,8 @@
     },
     "enemy-hook-detail-tether-torso": {
       "frame": {
-        "x": 782,
-        "y": 1906,
+        "x": 3382,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1882,8 +2082,8 @@
     },
     "enemy-hook-detail-tether-focus": {
       "frame": {
-        "x": 1042,
-        "y": 1906,
+        "x": 3642,
+        "y": 1946,
         "w": 256,
         "h": 256
       },
@@ -1902,8 +2102,8 @@
     },
     "mage-staff-detail": {
       "frame": {
-        "x": 1302,
-        "y": 1906,
+        "x": 3902,
+        "y": 1946,
         "w": 128,
         "h": 224
       },
@@ -1922,8 +2122,8 @@
     },
     "mage-staff-ice-detail": {
       "frame": {
-        "x": 1434,
-        "y": 1906,
+        "x": 2,
+        "y": 2206,
         "w": 128,
         "h": 224
       },
@@ -1942,8 +2142,28 @@
     },
     "mage-staff-lightning-detail": {
       "frame": {
-        "x": 1566,
-        "y": 1906,
+        "x": 134,
+        "y": 2206,
+        "w": 128,
+        "h": 224
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 224
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 224
+      }
+    },
+    "mage-staff-water-detail": {
+      "frame": {
+        "x": 266,
+        "y": 2206,
         "w": 128,
         "h": 224
       },
@@ -1962,8 +2182,8 @@
     },
     "enemy-weaver-detail": {
       "frame": {
-        "x": 1698,
-        "y": 1906,
+        "x": 398,
+        "y": 2206,
         "w": 192,
         "h": 192
       },
@@ -1982,8 +2202,8 @@
     },
     "enemy-weaver-enraged-detail": {
       "frame": {
-        "x": 1894,
-        "y": 1906,
+        "x": 594,
+        "y": 2206,
         "w": 192,
         "h": 192
       },
@@ -2002,8 +2222,8 @@
     },
     "enemy-astrolabe-detail": {
       "frame": {
-        "x": 2090,
-        "y": 1906,
+        "x": 790,
+        "y": 2206,
         "w": 192,
         "h": 192
       },
@@ -2022,8 +2242,8 @@
     },
     "enemy-astrolabe-enraged-detail": {
       "frame": {
-        "x": 2286,
-        "y": 1906,
+        "x": 986,
+        "y": 2206,
         "w": 192,
         "h": 192
       },
@@ -2042,8 +2262,8 @@
     },
     "foundry-bellows": {
       "frame": {
-        "x": 2482,
-        "y": 1906,
+        "x": 1182,
+        "y": 2206,
         "w": 140,
         "h": 136
       },
@@ -2062,8 +2282,8 @@
     },
     "foundry-bellows-broken": {
       "frame": {
-        "x": 2626,
-        "y": 1906,
+        "x": 1326,
+        "y": 2206,
         "w": 140,
         "h": 136
       },
@@ -2082,8 +2302,8 @@
     },
     "weaver-torso": {
       "frame": {
-        "x": 2770,
-        "y": 1906,
+        "x": 1470,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2102,8 +2322,8 @@
     },
     "weaver-torso-enraged": {
       "frame": {
-        "x": 2902,
-        "y": 1906,
+        "x": 1602,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2122,8 +2342,8 @@
     },
     "astro-torso": {
       "frame": {
-        "x": 3034,
-        "y": 1906,
+        "x": 1734,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2142,8 +2362,8 @@
     },
     "astro-torso-enraged": {
       "frame": {
-        "x": 3166,
-        "y": 1906,
+        "x": 1866,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2162,8 +2382,8 @@
     },
     "guardian-torso": {
       "frame": {
-        "x": 3298,
-        "y": 1906,
+        "x": 1998,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2182,8 +2402,8 @@
     },
     "guardian-torso-enraged": {
       "frame": {
-        "x": 3430,
-        "y": 1906,
+        "x": 2130,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2202,8 +2422,8 @@
     },
     "enemy-boss-detail": {
       "frame": {
-        "x": 3562,
-        "y": 1906,
+        "x": 2262,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2222,8 +2442,8 @@
     },
     "enemy-boss-enraged-detail": {
       "frame": {
-        "x": 3694,
-        "y": 1906,
+        "x": 2394,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2242,8 +2462,8 @@
     },
     "enemy-burrower-detail-worm-head": {
       "frame": {
-        "x": 3826,
-        "y": 1906,
+        "x": 2526,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2262,8 +2482,8 @@
     },
     "enemy-burrower-detail-worm-seg": {
       "frame": {
-        "x": 3958,
-        "y": 1906,
+        "x": 2658,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2282,8 +2502,8 @@
     },
     "enemy-burrower-detail-worm-tail": {
       "frame": {
-        "x": 2,
-        "y": 2166,
+        "x": 2790,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2302,8 +2522,8 @@
     },
     "enemy-burrower-detail-spine-worm-head": {
       "frame": {
-        "x": 134,
-        "y": 2166,
+        "x": 2922,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2322,8 +2542,8 @@
     },
     "enemy-burrower-detail-spine-worm-seg": {
       "frame": {
-        "x": 266,
-        "y": 2166,
+        "x": 3054,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2342,8 +2562,8 @@
     },
     "enemy-burrower-detail-spine-worm-tail": {
       "frame": {
-        "x": 398,
-        "y": 2166,
+        "x": 3186,
+        "y": 2206,
         "w": 128,
         "h": 128
       },
@@ -2362,8 +2582,8 @@
     },
     "astro-inner": {
       "frame": {
-        "x": 530,
-        "y": 2166,
+        "x": 3318,
+        "y": 2206,
         "w": 112,
         "h": 112
       },
@@ -2382,8 +2602,8 @@
     },
     "astro-inner-enraged": {
       "frame": {
-        "x": 646,
-        "y": 2166,
+        "x": 3434,
+        "y": 2206,
         "w": 112,
         "h": 112
       },
@@ -2402,8 +2622,8 @@
     },
     "astro-outer-top": {
       "frame": {
-        "x": 762,
-        "y": 2166,
+        "x": 3550,
+        "y": 2206,
         "w": 160,
         "h": 96
       },
@@ -2422,8 +2642,8 @@
     },
     "astro-outer-bottom": {
       "frame": {
-        "x": 926,
-        "y": 2166,
+        "x": 3714,
+        "y": 2206,
         "w": 160,
         "h": 96
       },
@@ -2442,8 +2662,8 @@
     },
     "astro-outer-top-enraged": {
       "frame": {
-        "x": 1090,
-        "y": 2166,
+        "x": 3878,
+        "y": 2206,
         "w": 160,
         "h": 96
       },
@@ -2462,8 +2682,8 @@
     },
     "astro-outer-bottom-enraged": {
       "frame": {
-        "x": 1254,
-        "y": 2166,
+        "x": 2,
+        "y": 2434,
         "w": 160,
         "h": 96
       },
@@ -2482,8 +2702,8 @@
     },
     "enemy-worm-hole": {
       "frame": {
-        "x": 1418,
-        "y": 2166,
+        "x": 166,
+        "y": 2434,
         "w": 192,
         "h": 96
       },
@@ -2502,8 +2722,8 @@
     },
     "enemy-chaser-detail-left": {
       "frame": {
-        "x": 1614,
-        "y": 2166,
+        "x": 362,
+        "y": 2434,
         "w": 64,
         "h": 84
       },
@@ -2522,8 +2742,8 @@
     },
     "enemy-chaser-detail-right": {
       "frame": {
-        "x": 1682,
-        "y": 2166,
+        "x": 430,
+        "y": 2434,
         "w": 64,
         "h": 84
       },
@@ -2542,8 +2762,8 @@
     },
     "enemy-chaser-detail-splitter-left": {
       "frame": {
-        "x": 1750,
-        "y": 2166,
+        "x": 498,
+        "y": 2434,
         "w": 64,
         "h": 84
       },
@@ -2562,8 +2782,8 @@
     },
     "enemy-chaser-detail-splitter-right": {
       "frame": {
-        "x": 1818,
-        "y": 2166,
+        "x": 566,
+        "y": 2434,
         "w": 64,
         "h": 84
       },
@@ -2582,8 +2802,8 @@
     },
     "foundry-foot": {
       "frame": {
-        "x": 1886,
-        "y": 2166,
+        "x": 634,
+        "y": 2434,
         "w": 80,
         "h": 84
       },
@@ -2602,8 +2822,8 @@
     },
     "enemy-swift-detail-left": {
       "frame": {
-        "x": 1970,
-        "y": 2166,
+        "x": 718,
+        "y": 2434,
         "w": 88,
         "h": 82
       },
@@ -2622,8 +2842,8 @@
     },
     "enemy-swift-detail-right": {
       "frame": {
-        "x": 2062,
-        "y": 2166,
+        "x": 810,
+        "y": 2434,
         "w": 88,
         "h": 82
       },
@@ -2642,8 +2862,8 @@
     },
     "enemy-swift-detail-dasher-left": {
       "frame": {
-        "x": 2154,
-        "y": 2166,
+        "x": 902,
+        "y": 2434,
         "w": 88,
         "h": 82
       },
@@ -2662,8 +2882,8 @@
     },
     "enemy-swift-detail-dasher-right": {
       "frame": {
-        "x": 2246,
-        "y": 2166,
+        "x": 994,
+        "y": 2434,
         "w": 88,
         "h": 82
       },
@@ -2682,8 +2902,8 @@
     },
     "enemy-whirlwind-detail-left": {
       "frame": {
-        "x": 2338,
-        "y": 2166,
+        "x": 1086,
+        "y": 2434,
         "w": 60,
         "h": 76
       },
@@ -2702,8 +2922,8 @@
     },
     "enemy-whirlwind-detail-right": {
       "frame": {
-        "x": 2402,
-        "y": 2166,
+        "x": 1150,
+        "y": 2434,
         "w": 60,
         "h": 76
       },
@@ -2722,8 +2942,8 @@
     },
     "enemy-whirlwind-detail-gale-left": {
       "frame": {
-        "x": 2466,
-        "y": 2166,
+        "x": 1214,
+        "y": 2434,
         "w": 60,
         "h": 76
       },
@@ -2742,8 +2962,8 @@
     },
     "enemy-whirlwind-detail-gale-right": {
       "frame": {
-        "x": 2530,
-        "y": 2166,
+        "x": 1278,
+        "y": 2434,
         "w": 60,
         "h": 76
       },
@@ -2762,8 +2982,8 @@
     },
     "mage-body-detail-left": {
       "frame": {
-        "x": 2594,
-        "y": 2166,
+        "x": 1342,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -2782,8 +3002,8 @@
     },
     "mage-body-detail-right": {
       "frame": {
-        "x": 2650,
-        "y": 2166,
+        "x": 1398,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -2802,8 +3022,8 @@
     },
     "mage-body-fire-female-detail-left": {
       "frame": {
-        "x": 2706,
-        "y": 2166,
+        "x": 1454,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -2822,8 +3042,8 @@
     },
     "mage-body-fire-female-detail-right": {
       "frame": {
-        "x": 2762,
-        "y": 2166,
+        "x": 1510,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -2842,8 +3062,8 @@
     },
     "mage-body-ice-detail-left": {
       "frame": {
-        "x": 2818,
-        "y": 2166,
+        "x": 1566,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -2862,8 +3082,8 @@
     },
     "mage-body-ice-detail-right": {
       "frame": {
-        "x": 2874,
-        "y": 2166,
+        "x": 1622,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -2882,8 +3102,8 @@
     },
     "mage-body-ice-female-detail-left": {
       "frame": {
-        "x": 2930,
-        "y": 2166,
+        "x": 1678,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -2902,8 +3122,8 @@
     },
     "mage-body-ice-female-detail-right": {
       "frame": {
-        "x": 2986,
-        "y": 2166,
+        "x": 1734,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -2922,8 +3142,8 @@
     },
     "mage-body-lightning-detail-left": {
       "frame": {
-        "x": 3042,
-        "y": 2166,
+        "x": 1790,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -2942,8 +3162,8 @@
     },
     "mage-body-lightning-detail-right": {
       "frame": {
-        "x": 3098,
-        "y": 2166,
+        "x": 1846,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -2962,8 +3182,8 @@
     },
     "mage-body-lightning-female-detail-left": {
       "frame": {
-        "x": 3154,
-        "y": 2166,
+        "x": 1902,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -2982,8 +3202,88 @@
     },
     "mage-body-lightning-female-detail-right": {
       "frame": {
-        "x": 3210,
-        "y": 2166,
+        "x": 1958,
+        "y": 2434,
+        "w": 52,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 52,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 52,
+        "h": 66
+      }
+    },
+    "mage-body-water-detail-left": {
+      "frame": {
+        "x": 2014,
+        "y": 2434,
+        "w": 52,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 52,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 52,
+        "h": 66
+      }
+    },
+    "mage-body-water-detail-right": {
+      "frame": {
+        "x": 2070,
+        "y": 2434,
+        "w": 52,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 52,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 52,
+        "h": 66
+      }
+    },
+    "mage-body-water-female-detail-left": {
+      "frame": {
+        "x": 2126,
+        "y": 2434,
+        "w": 52,
+        "h": 66
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 52,
+        "h": 66
+      },
+      "sourceSize": {
+        "w": 52,
+        "h": 66
+      }
+    },
+    "mage-body-water-female-detail-right": {
+      "frame": {
+        "x": 2182,
+        "y": 2434,
         "w": 52,
         "h": 66
       },
@@ -3002,8 +3302,8 @@
     },
     "astro-core": {
       "frame": {
-        "x": 3266,
-        "y": 2166,
+        "x": 2238,
+        "y": 2434,
         "w": 64,
         "h": 64
       },
@@ -3022,8 +3322,8 @@
     },
     "astro-anchor": {
       "frame": {
-        "x": 3334,
-        "y": 2166,
+        "x": 2306,
+        "y": 2434,
         "w": 64,
         "h": 64
       },
@@ -3042,8 +3342,8 @@
     },
     "astro-core-enraged": {
       "frame": {
-        "x": 3402,
-        "y": 2166,
+        "x": 2374,
+        "y": 2434,
         "w": 64,
         "h": 64
       },
@@ -3062,8 +3362,8 @@
     },
     "astro-anchor-enraged": {
       "frame": {
-        "x": 3470,
-        "y": 2166,
+        "x": 2442,
+        "y": 2434,
         "w": 64,
         "h": 64
       },
@@ -3082,8 +3382,8 @@
     },
     "guardian-arm-left": {
       "frame": {
-        "x": 3538,
-        "y": 2166,
+        "x": 2510,
+        "y": 2434,
         "w": 64,
         "h": 64
       },
@@ -3102,8 +3402,8 @@
     },
     "guardian-arm-left-enraged": {
       "frame": {
-        "x": 3606,
-        "y": 2166,
+        "x": 2578,
+        "y": 2434,
         "w": 64,
         "h": 64
       },
@@ -3122,8 +3422,8 @@
     },
     "guardian-plate-left": {
       "frame": {
-        "x": 3674,
-        "y": 2166,
+        "x": 2646,
+        "y": 2434,
         "w": 48,
         "h": 64
       },
@@ -3142,8 +3442,8 @@
     },
     "guardian-arm-right": {
       "frame": {
-        "x": 3726,
-        "y": 2166,
+        "x": 2698,
+        "y": 2434,
         "w": 64,
         "h": 64
       },
@@ -3162,8 +3462,8 @@
     },
     "guardian-arm-right-enraged": {
       "frame": {
-        "x": 3794,
-        "y": 2166,
+        "x": 2766,
+        "y": 2434,
         "w": 64,
         "h": 64
       },
@@ -3182,8 +3482,8 @@
     },
     "guardian-plate-right": {
       "frame": {
-        "x": 3862,
-        "y": 2166,
+        "x": 2834,
+        "y": 2434,
         "w": 48,
         "h": 64
       },
@@ -3202,8 +3502,8 @@
     },
     "guardian-core": {
       "frame": {
-        "x": 3914,
-        "y": 2166,
+        "x": 2886,
+        "y": 2434,
         "w": 64,
         "h": 64
       },
@@ -3222,8 +3522,8 @@
     },
     "enemy-bomber-detail-left": {
       "frame": {
-        "x": 3982,
-        "y": 2166,
+        "x": 2954,
+        "y": 2434,
         "w": 50,
         "h": 64
       },
@@ -3242,8 +3542,8 @@
     },
     "enemy-bomber-detail-right": {
       "frame": {
-        "x": 4036,
-        "y": 2166,
+        "x": 3008,
+        "y": 2434,
         "w": 50,
         "h": 64
       },
@@ -3262,8 +3562,8 @@
     },
     "enemy-bomber-detail-chain-left": {
       "frame": {
-        "x": 2,
-        "y": 2298,
+        "x": 3062,
+        "y": 2434,
         "w": 50,
         "h": 64
       },
@@ -3282,8 +3582,8 @@
     },
     "enemy-bomber-detail-chain-right": {
       "frame": {
-        "x": 56,
-        "y": 2298,
+        "x": 3116,
+        "y": 2434,
         "w": 50,
         "h": 64
       },
@@ -3302,8 +3602,8 @@
     },
     "enemy-brute-detail-left": {
       "frame": {
-        "x": 110,
-        "y": 2298,
+        "x": 3170,
+        "y": 2434,
         "w": 52,
         "h": 52
       },
@@ -3322,8 +3622,8 @@
     },
     "enemy-brute-detail-right": {
       "frame": {
-        "x": 166,
-        "y": 2298,
+        "x": 3226,
+        "y": 2434,
         "w": 52,
         "h": 52
       },
@@ -3342,8 +3642,8 @@
     },
     "enemy-brute-detail-guardian-left": {
       "frame": {
-        "x": 222,
-        "y": 2298,
+        "x": 3282,
+        "y": 2434,
         "w": 52,
         "h": 52
       },
@@ -3362,8 +3662,8 @@
     },
     "enemy-brute-detail-guardian-right": {
       "frame": {
-        "x": 278,
-        "y": 2298,
+        "x": 3338,
+        "y": 2434,
         "w": 52,
         "h": 52
       },
@@ -3382,8 +3682,8 @@
     },
     "foundry-grate-glow": {
       "frame": {
-        "x": 334,
-        "y": 2298,
+        "x": 3394,
+        "y": 2434,
         "w": 168,
         "h": 52
       },
@@ -3402,8 +3702,8 @@
     },
     "weaver-arm": {
       "frame": {
-        "x": 506,
-        "y": 2298,
+        "x": 3566,
+        "y": 2434,
         "w": 96,
         "h": 48
       },
@@ -3422,8 +3722,8 @@
     },
     "weaver-fragment": {
       "frame": {
-        "x": 606,
-        "y": 2298,
+        "x": 3666,
+        "y": 2434,
         "w": 40,
         "h": 48
       },
@@ -3442,8 +3742,8 @@
     },
     "weaver-core": {
       "frame": {
-        "x": 650,
-        "y": 2298,
+        "x": 3710,
+        "y": 2434,
         "w": 48,
         "h": 48
       },
@@ -3462,8 +3762,8 @@
     },
     "astro-needle": {
       "frame": {
-        "x": 702,
-        "y": 2298,
+        "x": 3762,
+        "y": 2434,
         "w": 48,
         "h": 48
       },
@@ -3482,8 +3782,8 @@
     },
     "astro-needle-enraged": {
       "frame": {
-        "x": 754,
-        "y": 2298,
+        "x": 3814,
+        "y": 2434,
         "w": 48,
         "h": 48
       },
@@ -3502,8 +3802,8 @@
     },
     "guardian-leg-left": {
       "frame": {
-        "x": 806,
-        "y": 2298,
+        "x": 3866,
+        "y": 2434,
         "w": 48,
         "h": 48
       },
@@ -3522,8 +3822,8 @@
     },
     "guardian-leg-right": {
       "frame": {
-        "x": 858,
-        "y": 2298,
+        "x": 3918,
+        "y": 2434,
         "w": 48,
         "h": 48
       },
@@ -3542,8 +3842,8 @@
     },
     "elite-crown": {
       "frame": {
-        "x": 910,
-        "y": 2298,
+        "x": 3970,
+        "y": 2434,
         "w": 48,
         "h": 48
       },
@@ -3566,7 +3866,7 @@
     "format": "RGBA8888",
     "size": {
       "w": 4096,
-      "h": 2364
+      "h": 2532
     },
     "scale": "1"
   }

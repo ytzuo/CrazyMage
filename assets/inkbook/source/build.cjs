@@ -63,7 +63,7 @@ card('enemies',Array.from({length:4},(_,i)=>enemies.slice(i*5,i*5+5)),1250,1000)
 card('bosses',[bosses.filter(b=>!b.hot),bosses.filter(b=>b.hot)],1280,660);
 const small=createCanvas(1000,330),sc=small.getContext('2d');
 sc.fillStyle='#192823';sc.fillRect(0,0,1000,330);
-mages.forEach((u,i)=>draw(sc,u,80+140*i,52,64,96));
+mages.forEach((u,i)=>draw(sc,u,(i+.5)*small.width/mages.length,52,64,96));
 const radii={chaser:20,swift:14,ranged:16,brute:36,whirlwind:22,hook:19,burrower:19,artillery:18,bomber:18,priest:15};
 enemies.forEach((u,i)=>{const w=128*radii[u.kind]/(u.kind==='brute'?58:40);draw(sc,u,53+i%10*99,157+103*Math.floor(i/10),w,w)});
 save('preview/small',small);

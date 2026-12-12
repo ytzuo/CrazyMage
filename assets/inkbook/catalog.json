@@ -35,6 +35,18 @@
       "staff": "mage-staff-ice-detail",
       "sex": "female",
       "school": "ice"
+    },
+    {
+      "id": "mage-body-water-detail",
+      "staff": "mage-staff-water-detail",
+      "sex": "male",
+      "school": "water"
+    },
+    {
+      "id": "mage-body-water-female-detail",
+      "staff": "mage-staff-water-detail",
+      "sex": "female",
+      "school": "water"
     }
   ],
   "enemies": [

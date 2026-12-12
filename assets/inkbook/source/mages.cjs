@@ -2,7 +2,8 @@ const {K,P,G,R,W,B,part,path,poly,line,oval,at,mirror,gem,star,flame,layer}=requ
 const palettes={
   fire:['#c64a2d','#f17238','#732c2a','#fa5730'],
   lightning:['#845688','#bc7792','#432849','#fcbd42'],
-  ice:['#447998','#80c1c8','#243b5a','#96ecdd']
+  ice:['#447998','#80c1c8','#243b5a','#96ecdd'],
+  water:['#13867f','#62d7bd','#103d53','#40ead0']
 };
 const skin='#ffbf81';
 const looks=[];
@@ -14,6 +15,11 @@ for(const [school,[coat,light,dark,ribbon]] of Object.entries(palettes)){
     if(school==='fire')flame(48,19,.69);
     else if(school==='ice'){
       gem(48,17,8,15,'#85dbef');gem(36,21,3,7,W);gem(59,19,3,10,light);
+    }else if(school==='water'){
+      // Three prongs sit on the common staff socket; keep the hand and shaft pivots.
+      path(G,'M48 2L54 12L50 11L50 21L56 17L56 12L53 13L60 6L62 17L59 15L59 20L49 28H45L36 20V15L33 17L35 6L42 13L39 12L40 18L46 21V11L42 12Z',K,1.3);
+      gem(48,17,4,8,ribbon);
+      line(W,1.2,47,16,48,13);
     }else{star(48,18,15,'#ffd859');star(48,18,9,W)}
     line(G,3,40,29,52,32);
     oval(skin,31,55,7,7,K,1.4);line('#ce7146',1,28,56,35,55);
@@ -77,6 +83,10 @@ for(const [school,[coat,light,dark,ribbon]] of Object.entries(palettes)){
         path(light,'M72 65L73 54L80 62Z');
       }else if(school==='ice'){
         for(let n=0;n<6;n++)at(74,47,1,1,n*Math.PI/3,()=>{line(W,2.8,0,0,0,-17);line(W,2,-4,-13,0,-9,4,-13)});
+      }else if(school==='water'){
+        path(W,'M74 25Q72 33 62 44Q50 62 72 66Q89 67 89 52Q89 45 74 25Z');
+        path(light,'M61 52Q66 48 74 53Q81 57 85 50Q86 62 74 62Q63 62 61 52Z');
+        line(coat,1.8,66,46,71,39);
       }else path('#ffda70','M73 27L89 22L74 42L89 39L58 72L68 49L56 51Z');
     });
     part(id,1,()=>{
