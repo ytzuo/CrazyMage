@@ -1,3 +1,4 @@
+import type { BossKind } from '../enemies/roster';
 import Phaser from 'phaser';
 import { audioFor } from '../audio/GameAudio';
 import { ARENA, PLAYER, type Direction } from '../config';
@@ -418,7 +419,7 @@ export class ArenaInteractables {
     enemies: EnemySystem,
     wave: number,
     sigilView: Phaser.GameObjects.Image | null,
-    bossKind: 'boss' | 'weaver' | 'astrolabe' | null,
+    bossKind: BossKind | null,
     bossEnraged: boolean,
   ): void {
     this.elapsed += delta;

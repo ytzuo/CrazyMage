@@ -40,6 +40,7 @@ export const BOSS_ENTRANCE = {
     boss: 0.25,
     weaver: 0.68,
     astrolabe: 0.74,
+    foundry: 0.74,
   } as Readonly<Record<BossKind, number>>,
 } as const;
 
@@ -53,7 +54,7 @@ interface TrackedTarget extends EntranceTarget {
   done: boolean;
 }
 
-/** Pure active-time cutscene director for single-Boss (~1.85s) and wave-20 dual-Boss (~2.66s) entrances.
+/** Pure active-time cutscene director for single-Boss (~1.85s) and dual-Boss (~2.66s) entrances.
  * Freezes combat via scene gating; carries zero Phaser dependencies for deterministic unit testing.
  */
 export class BossEntranceDirector {

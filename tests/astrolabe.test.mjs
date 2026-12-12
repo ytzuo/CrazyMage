@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARENA, PLAYER } from '../src/game/config.ts';
-import { bossKind, bossKinds, bossSlots, enemySpec, isBoss } from '../src/game/enemies/roster.ts';
+import { bossKinds, bossSlots, enemySpec, isBoss } from '../src/game/enemies/roster.ts';
 import {
   ASTROLABE,
   astrolabeAnchorHealth,
@@ -13,17 +13,8 @@ import {
   astrolabeSweepStartAngle,
 } from '../src/game/enemies/AstrolabeRules.ts';
 
-test('astrolabe joins Boss identity, three-Boss rotation, and mid-tier stats', () => {
+test('astrolabe has Boss identity and mid-tier stats', () => {
   assert.equal(isBoss('astrolabe'), true);
-  assert.deepEqual([5, 10, 15, 20, 25, 30, 35].map(bossKind), [
-    'boss',
-    'weaver',
-    'astrolabe',
-    'boss',
-    'weaver',
-    'astrolabe',
-    'boss',
-  ]);
   const g15 = enemySpec('boss', 15);
   const w15 = enemySpec('weaver', 15);
   const a15 = enemySpec('astrolabe', 15);
@@ -31,33 +22,39 @@ test('astrolabe joins Boss identity, three-Boss rotation, and mid-tier stats', (
   assert.ok(a15.damage > w15.damage && a15.damage < g15.damage);
   assert.equal(a15.radius, 48);
   assert.equal(a15.knockback, 15);
-  assert.equal(bossSlots(5), 1);
-  assert.equal(bossSlots(15), 1);
-  assert.equal(bossSlots(20), 2);
-  assert.equal(bossSlots(25), 1);
-  assert.equal(bossSlots(19), 0);
 });
 
-test('wave 20 spawns two distinct random Bosses covering all three pairings', () => {
-  assert.deepEqual(bossKinds(1), []);
-  assert.deepEqual(bossKinds(5), ['boss']);
-  assert.deepEqual(bossKinds(10), ['weaver']);
-  assert.deepEqual(bossKinds(15), ['astrolabe']);
-  assert.deepEqual(bossKinds(25), ['weaver']);
-  assert.deepEqual(bossKinds(30), ['astrolabe']);
+const bossRolls = [0.125, 0.375, 0.625, 0.875];
 
-  const pairs = new Set();
-  for (const r1 of [0, 0.34, 0.67, 0.99]) {
-    for (const r2 of [0, 0.51, 0.99]) {
-      let step = 0;
-      const picked = bossKinds(20, () => (step++ === 0 ? r1 : r2));
-      assert.equal(picked.length, 2);
-      assert.notEqual(picked[0], picked[1]);
-      assert.ok(isBoss(picked[0]) && isBoss(picked[1]));
-      pairs.add([...picked].sort().join('+'));
-    }
+test('Boss slots switch from one to two at wave 20 and skip ordinary waves', () => {
+  for (let wave = 0; wave <= 100; wave++) {
+    const expected = wave > 0 && wave % 5 === 0 ? (wave < 20 ? 1 : 2) : 0;
+    assert.equal(bossSlots(wave), expected, `wave ${wave}`);
+    if (expected === 0) assert.deepEqual(bossKinds(wave, () => assert.fail('non-Boss waves must not draw')), []);
   }
-  assert.deepEqual([...pairs].sort(), ['astrolabe+boss', 'astrolabe+weaver', 'boss+weaver']);
+});
+
+test('each Boss wave before wave 20 can draw any of the four Bosses', () => {
+  for (const wave of [5, 10, 15]) {
+    assert.deepEqual(bossRolls.map(roll => bossKinds(wave, () => roll)), [['boss'], ['weaver'], ['astrolabe'], ['foundry']]);
+  }
+});
+
+test('each Boss wave from wave 20 draws a distinct pair in any of twelve orders', () => {
+  for (const wave of [20, 25, 30, 35, 100]) {
+    const pairs = new Set();
+    for (const first of bossRolls) {
+      for (const second of [1 / 6, 0.5, 5 / 6]) {
+        const rolls = [first, second];
+        const picked = bossKinds(wave, () => rolls.shift());
+        assert.equal(picked.length, 2);
+        assert.notEqual(picked[0], picked[1]);
+        assert.ok(isBoss(picked[0]) && isBoss(picked[1]));
+        pairs.add(picked.join('+'));
+      }
+    }
+    assert.equal(pairs.size, 12, `wave ${wave}`);
+  }
 });
 
 test('astrolabe cycles moves deterministically: ring -> sweep -> prism -> cross -> ring', () => {

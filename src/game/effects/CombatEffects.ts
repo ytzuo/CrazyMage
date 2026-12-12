@@ -1,5 +1,6 @@
 import { audioFor } from '../audio/GameAudio';
 import Phaser from 'phaser';
+import { FOUNDRY_ATTACK_ART } from '../art/FoundryAttackTextures';
 import { prepareEnemyAttackTextures } from '../art/EnemyAttackTextures';
 import { fillOrganicAnnulus, paintOrganicPuffs } from '../art/OrganicVfx';
 import type { Direction } from '../config';
@@ -283,6 +284,19 @@ export class CombatEffects {
       const d=(length*i)/4.5;
       const side=i%2===0?1:-1;
       this.add(x+ca*d,y+sa*d,i%2===0?0xfff0c4:color,11.5,290,-sa*side*95+ca*45,ca*side*95+sa*45,-0.5,false,'feedback-ember');
+    }
+  }
+  foundryWaveEmbers(x: number, y: number, angle: number, width: number, volley: number): void {
+    const ux = Math.cos(angle), uy = Math.sin(angle);
+    for (let i = 0; i < 4; i++) {
+      const seed = volley * 37 + i * 29;
+      const across = width * ((i + 0.18 + (seed % 17) * 0.038) / 4 - 0.5);
+      const flung = (i + volley) % 2 === 0;
+      const forward = (flung ? 360 : 115) + (seed % 7) * 19;
+      const sideways = (seed % 9 - 4) * 20;
+      const vx = ux * forward - uy * sideways, vy = uy * forward + ux * sideways - 55;
+      this.add(x - uy * across, y + ux * across, flung ? 0xffdfa3 : 0xff9c54, flung ? 22 : 15,
+        270 + (seed % 3) * 45, vx, vy, -0.35, false, FOUNDRY_ATTACK_ART.waveSpark, Math.atan2(vy, vx) + Math.PI / 2);
     }
   }
   bossDashTrail(x:number,y:number,angle:number,enraged:boolean):void {

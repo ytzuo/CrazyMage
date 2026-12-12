@@ -1,28 +1,30 @@
 import { ASTROLABE } from './AstrolabeRules.ts';
+import { FOUNDRY } from './FoundryRules.ts';
 import { GUARDIAN } from './GuardianRules.ts';
 import { HOOK } from './HookRules.ts';
 import { WEAVER } from './WeaverRules.ts';
 import type { GameMode } from '../modes';
 import { SPECIAL_ENEMIES } from './specialConfig.ts';
 import { waveDifficulty } from './difficulty.ts';
-export type EnemyKind = 'chaser' | 'ranged' | 'brute' | 'swift' | 'whirlwind' | 'burrower' | 'hook' | 'boss' | 'weaver' | 'astrolabe' | 'artillery' | 'bomber' | 'priest';
-export const isBoss = (kind: EnemyKind): boolean => kind === 'boss' || kind === 'weaver' || kind === 'astrolabe';
-const BOSS_ROTATION: readonly EnemyKind[] = ['boss', 'weaver', 'astrolabe'];
-/** Rotate through Guardian, Weaver, and Astrolabe every five waves across both Race and Endless. */
-export const bossKind = (wave: number): EnemyKind | null =>
-  wave > 0 && wave % 5 === 0 ? BOSS_ROTATION[(wave / 5 - 1) % BOSS_ROTATION.length] : null;
-/** Number of Boss slots reserved on a given wave (wave 20 spawns two distinct random Bosses). */
-export const bossSlots = (wave: number): number => (wave === 20 ? 2 : wave > 0 && wave % 5 === 0 ? 1 : 0);
-/** Return the Boss lineup for a wave; wave 20 picks two distinct random Bosses from the three-Boss roster. */
-export function bossKinds(wave: number, random: () => number = Math.random): EnemyKind[] {
-  if (wave <= 0 || wave % 5 !== 0) return [];
-  if (wave === 20) {
-    const first = Math.min(BOSS_ROTATION.length - 1, Math.max(0, Math.floor(random() * BOSS_ROTATION.length)));
-    const offset = 1 + (Math.min(1, Math.max(0, Math.floor(random() * (BOSS_ROTATION.length - 1)))));
-    const second = (first + offset) % BOSS_ROTATION.length;
-    return [BOSS_ROTATION[first], BOSS_ROTATION[second]];
-  }
-  return [BOSS_ROTATION[(wave / 5 - 1) % BOSS_ROTATION.length]];
+export type EnemyKind = 'chaser' | 'ranged' | 'brute' | 'swift' | 'whirlwind' | 'burrower' | 'hook' | 'boss' | 'weaver' | 'astrolabe' | 'foundry' | 'artillery' | 'bomber' | 'priest';
+export type BossKind = 'boss' | 'weaver' | 'astrolabe' | 'foundry';
+export const isBoss = (kind: EnemyKind): kind is BossKind =>
+  kind === 'boss' || kind === 'weaver' || kind === 'astrolabe' || kind === 'foundry';
+const BOSS_POOL: readonly BossKind[] = ['boss', 'weaver', 'astrolabe', 'foundry'];
+/** Reserve two slots on every Boss wave starting at wave 20. */
+export function bossSlots(wave: number): number {
+  if (wave <= 0 || wave % 5 !== 0) return 0;
+  return wave >= 20 ? 2 : 1;
+}
+/** Draw independently each Boss wave, without replacement within a double encounter. */
+export function bossKinds(wave: number, random: () => number = Math.random): BossKind[] {
+  const slots = bossSlots(wave);
+  if (slots === 0) return [];
+  const draw = (size: number): number => Math.max(0, Math.min(size - 1, Math.floor(random() * size)));
+  const first = draw(BOSS_POOL.length);
+  if (slots === 1) return [BOSS_POOL[first]];
+  const second = (first + 1 + draw(BOSS_POOL.length - 1)) % BOSS_POOL.length;
+  return [BOSS_POOL[first], BOSS_POOL[second]];
 }
 export interface EnemySpec {
   readonly kind: EnemyKind;
@@ -42,6 +44,7 @@ export const ENEMY_TYPES: Readonly<Record<EnemyKind, EnemySpec>> = {
   boss: {kind:'boss',speed:64,radius:54,health:900,damage:30,range:210,windup:GUARDIAN.sweepWindup,cooldown:GUARDIAN.rest,knockback:15},
   weaver: {kind:'weaver',speed:76,radius:42,health:675,damage:26,range:720,windup:WEAVER.lineWarning,cooldown:WEAVER.rest,knockback:15},
   astrolabe: {kind:'astrolabe',speed:68,radius:48,health:780,damage:28,range:680,windup:ASTROLABE.ringOuterWarning,cooldown:ASTROLABE.rest,knockback:15},
+  foundry: {kind:'foundry',speed:70,radius:54,health:800,damage:24,range:FOUNDRY.slagRange,windup:FOUNDRY.flowWarning,cooldown:FOUNDRY.rest,knockback:15},
   chaser: {kind:'chaser',speed:88,radius:20,health:40,damage:10,range:50,windup:300,cooldown:1200,knockback:240},
   swift: {kind:'swift',speed:160,radius:14,health:18,damage:6,range:40,windup:350,cooldown:1000,knockback:280},
   ranged: {kind:'ranged',speed:72,radius:16,health:24,damage:8,range:520,windup:700,cooldown:2000,knockback:260},

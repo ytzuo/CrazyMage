@@ -161,7 +161,7 @@ export class HookCombat {
           const eased = 1 - (1 - p) ** 2;
           const px = Phaser.Math.Clamp(h.pullStartX + (h.pullTargetX - h.pullStartX) * eased, pMargin, ARENA.width - pMargin);
           const py = Phaser.Math.Clamp(h.pullStartY + (h.pullTargetY - h.pullStartY) * eased, pMargin, ARENA.height - pMargin);
-          player.view.setPosition(px, py);
+          player.moveTo(px, py);
           if (h.pullElapsed >= h.pullDuration) h.grabbed = false;
         }
         const dx = ox - h.hx, dy = oy - h.hy, dist = Math.hypot(dx, dy);

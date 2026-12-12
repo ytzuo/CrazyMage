@@ -5,6 +5,10 @@ import { enemySpec, isBoss } from '../game/enemies/roster';
 import type { EnemySpec } from '../game/enemies/roster';
 import type { EnemyVariant } from '../game/enemies/variants';
 import { ELITE_AFFIX_SPECS, ELITE_CONFIG, eliteSpec, type EliteAffix } from '../game/enemies/eliteRules';
+import { prepareFoundryAttackTextures } from '../game/art/FoundryAttackTextures';
+import type { FoundryMove } from '../game/enemies/FoundryRules';
+import { prepareFoundryTextures } from '../game/art/FoundryTextures';
+import { BOSS_PORTRAIT_KEYS } from '../game/enemies/bossHud';
 import { enemyTexture } from '../game/art/CharacterTextures';
 import type { AstrolabeMove } from '../game/enemies/AstrolabeRules';
 import type { BossCombat } from '../game/enemies/BossCombat';
@@ -109,12 +113,15 @@ export class PreviewScene extends Phaser.Scene {
     this.player.health.maximum = 1e8;
     this.player.health.current = 1e8;
     this.system = new EnemySystem(this, undefined, undefined, () => (this.roll++ % 2 === 0 ? 0.1 : 0.9));
+    prepareFoundryTextures(this);
+    prepareFoundryAttackTextures(this);
+    this.player.movementBlockers = this.system.playerMovementBlockers;
     const portraits = new Map<string, string>();
     for (const entry of CATALOG) {
       for (const form of entry.forms) {
         const hull = formHullKind(entry, form);
-        const key = form.half
-          ? (entry.kind === 'boss' ? 'enemy-boss-enraged-detail' : entry.kind === 'weaver' ? 'enemy-weaver-enraged-detail' : 'enemy-astrolabe-enraged-detail')
+        const key = form.half && isBoss(entry.kind)
+          ? BOSS_PORTRAIT_KEYS[entry.kind].enraged
           : enemyTexture(hull, form.variant);
         const source = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
         const url = form.elite ? this.compositeElitePortrait(source, form.accentHex ?? ELITE_AFFIX_SPECS[form.elite].hex) : source.toDataURL();
@@ -152,7 +159,7 @@ export class PreviewScene extends Phaser.Scene {
   private moveTarget(p: Phaser.Input.Pointer): void {
     this.target.x = Phaser.Math.Clamp(p.worldX, 500, 1900);
     this.target.y = Phaser.Math.Clamp(p.worldY, 400, 1400);
-    this.player.view.setPosition(this.target.x, this.target.y);
+    this.player.moveTo(this.target.x, this.target.y);
   }
 
   configure(selection: PreviewSelection): void {
@@ -200,6 +207,7 @@ export class PreviewScene extends Phaser.Scene {
       : entry.kind === 'boss' ? (near ? 190 : 410)
       : entry.kind === 'weaver' ? 300
       : entry.kind === 'astrolabe' ? (move === 'ring' ? 280 : 310)
+      : entry.kind === 'foundry' ? (move === 'stomp' ? 140 : 325)
       : entry.kind === 'bomber' ? 100
       : entry.kind === 'priest' ? 300
       : entry.kind === 'ranged' ? 250
@@ -274,11 +282,14 @@ export class PreviewScene extends Phaser.Scene {
     const moving = this.selection.demo === 'movement';
     const width = this.scale.width;
     const height = this.scale.height;
-    const viewW = moving ? 460 : boss ? 1100 : eliteWide ? 820 : 680;
-    const viewH = moving ? 300 : boss ? 670 : eliteWide ? 420 : 310;
+    const foundry = this.selection.entry.kind === 'foundry';
+    const stomp = this.selection.move === 'stomp';
+    const viewW = moving ? 460 : foundry ? (stomp ? 520 : 710) : boss ? 1100 : eliteWide ? 820 : 680;
+    const viewH = moving ? 300 : foundry ? (stomp ? 390 : 325) : boss ? 670 : eliteWide ? 420 : 310;
     this.cameras.main.setZoom(Math.min(width / viewW, height / viewH));
+    const focusX = foundry ? (stomp ? 1140 : 1270) : boss ? 1270 : (1100 + this.target.x) / 2;
     if (moving && this.primary) this.cameras.main.centerOn(this.primary.view.x, this.primary.view.y - 10);
-    else this.cameras.main.centerOn(boss ? 1270 : (1100 + this.target.x) / 2, 915);
+    else this.cameras.main.centerOn(focusX, 915);
   }
 
   update(_time: number, delta: number): void {
@@ -297,6 +308,7 @@ export class PreviewScene extends Phaser.Scene {
         ? this.access.bosses.weavers.inspect(e.id)?.phase
         : e.spec.kind === 'astrolabe'
           ? this.access.bosses.astrolabes.inspect(e.id)?.phase
+          : e.spec.kind === 'foundry' ? this.access.bosses.foundries.inspect(e.id)?.phase
           : this.access.bosses.inspect(e.id)?.phase;
       if (phase === 'idle' && e.cooldown <= delta) {
         this.resetEncounter();
@@ -315,7 +327,7 @@ export class PreviewScene extends Phaser.Scene {
         this.player.view.setPosition(1180 + Math.cos(a) * 230, 930 + Math.sin(a) * 120);
       } else {
         const walking = form.variant === 'triple' || form.variant === 'tether' || (entry.kind === 'weaver' && this.selection.move === 'collapse');
-        this.player.view.setPosition(this.target.x, this.target.y + (walking ? Math.sin(this.elapsed / 1100) * 100 : 0));
+        this.player.moveTo(this.target.x, this.target.y + (walking ? Math.sin(this.elapsed / 1100) * 100 : 0));
       }
     }
     this.player.update({ x: 0, y: 0 }, delta);
@@ -329,6 +341,9 @@ export class PreviewScene extends Phaser.Scene {
       } else if (e.spec.kind === 'astrolabe') {
         const boss = this.access.bosses.astrolabes as unknown as { fights: Map<number, unknown>; begin(f: unknown, p: Player, move?: AstrolabeMove): void };
         boss.begin(boss.fights.get(e.id), this.player, this.selection.move as AstrolabeMove);
+      } else if (e.spec.kind === 'foundry') {
+        this.bossStarted = this.access.bosses.foundries.beginDemo(e, this.player, this.selection.move as FoundryMove);
+        if (!this.bossStarted) e.cooldown = 1e9;
       } else {
         const boss = this.access.bosses.weavers as unknown as { fights: Map<number, unknown>; begin(f: unknown, p: Player): void };
         boss.begin(boss.fights.get(e.id), this.player);
@@ -452,6 +467,15 @@ export class PreviewScene extends Phaser.Scene {
       if (!ally) return;
       if (form.variant === 'ward') { ally.view.setPosition(e.view.x + 230, e.view.y); this.say('同伴移出结界 · 减伤立即失效'); }
       else { this.system.hit(ally, ally.health.maximum * 0.3, { x: 0, y: 0 }); this.say('同伴护盾破碎 · 超出部分扣除生命'); }
+    } else if (entry.kind === 'foundry') {
+      const anvil = this.access.bosses.foundries.blockingAnvil(e.id);
+      if (anvil) {
+        this.target = { x: anvil.x, y: anvil.y };
+        this.player.moveTo(anvil.x, anvil.y);
+        this.say('炉砧挡住前路 · 从两端绕行');
+      } else {
+        this.say('等炉砧落地后试走封锁路线');
+      }
     } else if (entry.kind === 'astrolabe') {
       const state = this.access.bosses.astrolabes.inspect(e.id);
       const anchor = state?.anchors[0];
@@ -509,6 +533,19 @@ export class PreviewScene extends Phaser.Scene {
           : s?.phase === 'cross' ? (s.stage === 2 ? '六芒星射线预警' : s.stage === 1 ? '斜交十字射线预警' : '正交十字射线预警')
           : s?.phase === 'vent' ? '散热停顿 · 安全输出'
           : e.cooldown > 0 ? '休息 / 调整距离' : '准备施法';
+      } else if (e.spec.kind === 'foundry') {
+        const s = this.access.bosses.foundries.inspect(e.id);
+        label = s?.phase === 'drop' ? '炉砧即将落地'
+          : s?.phase === 'aim' ? '炉砧封住退路 · 可以绕行'
+          : s?.phase === 'warning' ? (s.blocked ? '锁向完成 · 砧后安全' : '锁向完成 · 可横移避开')
+          : s?.phase === 'burst' ? (s.blocked ? '炉砧截住炉流' : '炉流喷发')
+          : s?.phase === 'repeat' ? '风箱再次吸气 · 准备第二口'
+          : s?.phase === 'stomp' ? '炉足重踏预警'
+          : s?.phase === 'stomp-burst' ? '炉足落地'
+          : s?.phase === 'wave-warning' ? '火浪预警 · 向两侧撤离'
+          : s?.phase === 'wave-active' ? (s.shot === 1 ? '第一道火浪 · 第二道即将发出' : '第二道火浪正在推进')
+          : s?.phase === 'slag' ? (s.slagActive ? '炉渣落地 · 绕开灼烧区' : '烟囱抛渣 · 落点预警')
+          : '休息 / 接近目标';
       } else {
         const s = this.access.bosses.inspect(e.id);
         label = s?.exposure ? '露核 · 所受伤害 ×1.3' : s?.phase === 'dash' ? '锁向冲撞' : s?.phase === 'attack' ? '预警 / 连续招式' : e.cooldown > 0 ? '休息 / 接近目标' : '准备攻击';
@@ -563,6 +600,7 @@ export class PreviewScene extends Phaser.Scene {
     const b = this.access.bosses;
     const boss = this.primary?.spec.kind === 'boss' ? b.inspect(this.primary.id) : null;
     const weaver = this.primary?.spec.kind === 'weaver' ? b.weavers.inspect(this.primary.id) : null;
+    const foundry = this.primary?.spec.kind === 'foundry' ? b.foundries.inspect(this.primary.id) : null;
     const astrolabe = this.primary?.spec.kind === 'astrolabe' ? b.astrolabes.inspect(this.primary.id) : null;
     return {
       actors: this.system.enemies.length,
@@ -581,10 +619,14 @@ export class PreviewScene extends Phaser.Scene {
       moltenTrails: this.system.elites.trailCount,
       frostFields: this.system.elites.frostFieldCount,
       bossStarted: this.bossStarted,
-      bossMove: boss?.last ?? weaver?.last ?? astrolabe?.last ?? null,
+      bossMove: boss?.last ?? weaver?.last ?? astrolabe?.last ?? foundry?.last ?? null,
       protection: this.system.special.counts,
       allies: this.allies.filter(a => !a.health.dead).map(a => ({ x: a.view.x, y: a.view.y, health: a.health.current, maximum: a.health.maximum })),
-      bossPhase: boss?.phase ?? weaver?.phase ?? astrolabe?.phase ?? null,
+      bossPhase: boss?.phase ?? weaver?.phase ?? astrolabe?.phase ?? foundry?.phase ?? null,
+      foundry,
+      targetHealth: this.player.health.current,
+      targetPosition: { x: this.player.view.x, y: this.player.view.y },
+      movementBlockers: this.system.playerMovementBlockers,
       phase: this.primary ? {
         x: this.primary.view.x,
         y: this.primary.view.y,

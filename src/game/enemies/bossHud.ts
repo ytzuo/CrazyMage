@@ -1,6 +1,6 @@
-import type { EnemyKind } from './roster.ts';
-
-export type BossKind = 'boss' | 'weaver' | 'astrolabe';
+import { FOUNDRY_ART } from '../art/FoundryTextures.ts';
+import { isBoss, type BossKind, type EnemyKind } from './roster.ts';
+export type { BossKind } from './roster.ts';
 
 export interface BossHudCandidate {
   readonly id: number;
@@ -25,12 +25,14 @@ export const BOSS_TITLES: Readonly<Record<BossKind, Readonly<{ normal: string; e
   boss: { normal: '魔核守卫', enraged: '破甲守卫' },
   weaver: { normal: '裂隙织主', enraged: '断界织主' },
   astrolabe: { normal: '星轨仪枢', enraged: '蚀轨仪枢' },
+  foundry: { normal: '鸣铸炉主', enraged: '鸣铸炉主' },
 };
 
 export const BOSS_PORTRAIT_KEYS: Readonly<Record<BossKind, Readonly<{ normal: string; enraged: string }>>> = {
   boss: { normal: 'enemy-boss-detail', enraged: 'enemy-boss-enraged-detail' },
   weaver: { normal: 'enemy-weaver-detail', enraged: 'enemy-weaver-enraged-detail' },
   astrolabe: { normal: 'enemy-astrolabe-detail', enraged: 'enemy-astrolabe-enraged-detail' },
+  foundry: FOUNDRY_ART,
 };
 
 export function createBossHudSnapshot(
@@ -62,7 +64,7 @@ export function selectBossHud(candidates: readonly BossHudCandidate[]): BossHudS
   let count = 0;
   for (let i = 0; i < candidates.length; i++) {
     const item = candidates[i];
-    if (item.dead || (item.kind !== 'boss' && item.kind !== 'weaver' && item.kind !== 'astrolabe')) continue;
+    if (item.dead || !isBoss(item.kind)) continue;
     count++;
     if (!primary || item.id < primary.id) primary = item;
   }

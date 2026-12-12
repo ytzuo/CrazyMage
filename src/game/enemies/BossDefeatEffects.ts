@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { FOUNDRY_ART } from '../art/FoundryTextures';
 import { enemyArtScale } from '../art/CharacterTextures';
 import { audioFor } from '../audio/GameAudio';
 import type { CombatEffects } from '../effects/CombatEffects';
@@ -21,6 +22,7 @@ const BOSS_DEFEAT_COLOR: Readonly<Record<BossKind, number>> = {
   boss: 0xff7043,
   weaver: 0xeb7aff,
   astrolabe: 0x53f0c0,
+  foundry: 0xffa552,
 };
 
 const isReducedMotion = (): boolean =>
@@ -108,7 +110,7 @@ export class BossDefeatEffects {
     this.effects.shake(210, 0.0055);
     const audio = audioFor(this.scene);
     if (!audio) return;
-    if (item.kind === 'boss') {
+    if (item.kind === 'boss' || item.kind === 'foundry') {
       audio.play('fire_ultimate', { volume: 0.56, gap: 0.15, priority: 3 });
     } else if (item.kind === 'weaver') {
       audio.play('lightning_discharge', { volume: 0.52, gap: 0.15, priority: 3 });
@@ -139,6 +141,8 @@ export class BossDefeatEffects {
         make('weaver-torso-enraged'),
         make('weaver-core'),
       ];
+    } else if (kind === 'foundry') {
+      parts = [make(FOUNDRY_ART.enraged)];
     } else {
       parts = [
         make('astro-outer-top-enraged').setOrigin(0.5, 1),
@@ -163,7 +167,9 @@ export class BossDefeatEffects {
     }
     if (item.kind === 'boss') this.poseGuardian(item, p, reduced);
     else if (item.kind === 'weaver') this.poseWeaver(item, p, reduced);
-    else this.poseAstrolabe(item, p, reduced);
+    else if (item.kind === 'foundry') {
+      item.parts[0].setScale(item.radius / 108 * (1 - p * 0.18)).setAlpha(1 - p);
+    } else this.poseAstrolabe(item, p, reduced);
   }
 
   private poseGuardian(item: ActiveDefeat, p: number, reduced: boolean): void {

@@ -15,6 +15,7 @@ import Phaser from 'phaser';
 import { ARENA, ENEMY, PLAYER, type Direction } from '../config';
 import { Health } from '../combat/Health';
 import type { Player } from '../entities/Player';
+import { prepareFoundryTextures } from '../art/FoundryTextures';
 import { prepareEnemyAttackTextures } from '../art/EnemyAttackTextures';
 import { AreaAttacks } from './AreaAttacks';
 import { BossCombat } from './BossCombat';
@@ -104,6 +105,7 @@ export class EnemySystem {
   readonly elites: EliteCombat;
   get combatStopped(): boolean { return this.clearedDuringUpdate; }
   get bossDefeatActive(): boolean { return this.defeats.active; }
+  get playerMovementBlockers() { return this.bosses.foundries.movementBlockers; }
   get lastBossDefeat(): { kind: BossKind; x: number; y: number } | null { return this.defeats.latest; }
   private bosses: BossCombat;
   private areaAttacks: AreaAttacks;
@@ -182,6 +184,7 @@ export class EnemySystem {
   }
 
   private createEnemy(x: number, y: number, wave: number, spec: EnemySpec, variant: EnemyVariant, warningTime: number = ENEMY.spawnWarning, elite: EliteAffix | null = null): Enemy {
+    if (spec.kind === 'foundry') prepareFoundryTextures(this.scene);
     const view = this.scene.add.container(x, y).setDepth(9);
     const shadow = this.scene.add.ellipse(0, 12, spec.radius * 2.2, spec.radius * 0.8, 0x000000, 0.3);
     const warning = this.scene.add.image(0, 0, 'enemy-range-melee').setDisplaySize((spec.radius + 8) * 2, (spec.radius + 8) * 2);
@@ -872,7 +875,7 @@ export class EnemySystem {
     if (isBoss(enemy.spec.kind)) {
       this.defeats.spawn(enemy.spec.kind as BossKind, x, y, enemy.spec.radius);
     } else {
-      const color = enemy.elite ? ELITE_AFFIX_SPECS[enemy.elite].color : enemy.variant === 'splitter' ? 0x76dac6 : enemy.variant === 'gale' ? 0x76e8ff : enemy.variant === 'spine' ? 0x68f5d4 : enemy.variant === 'tether' ? 0x6cecff : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, boss:0xff9568, weaver:0xc9a0ff, astrolabe:0x53f0c0, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79, whirlwind:0x9aa8bf, burrower:0xd99b57, hook:0x8d97b0 }[enemy.spec.kind];
+      const color = enemy.elite ? ELITE_AFFIX_SPECS[enemy.elite].color : enemy.variant === 'splitter' ? 0x76dac6 : enemy.variant === 'gale' ? 0x76e8ff : enemy.variant === 'spine' ? 0x68f5d4 : enemy.variant === 'tether' ? 0x6cecff : { bomber:0xffa56a, priest:0x87e4c5, artillery:0xac91de, chaser:0xd39b96, ranged:0xc4a0ec, brute:0xe6ba78, swift:0xc6dc79, whirlwind:0x9aa8bf, burrower:0xd99b57, hook:0x8d97b0 }[enemy.spec.kind];
       this.effects.death(x, y, color, enemy.spec.radius);
     }
     this.enemyById.delete(enemy.id);

@@ -9,6 +9,7 @@ import { segmentCircleHit } from '../combat/collision';
 import type { CombatEffects } from '../effects/CombatEffects';
 import type { Player } from '../entities/Player';
 import type { Enemy } from './EnemySystem';
+import { FoundryCombat } from './FoundryCombat';
 import { GuardianRig, type GuardianPose } from './GuardianRig';
 import { GUARDIAN, guardianContains, guardianEndpoint, guardianMove, type GuardianMove, type GuardianShape } from './GuardianRules';
 interface Zone extends GuardianShape {view:Phaser.GameObjects.Image;wait:number;total:number;resolved:boolean;stage:number;baseScaleX:number;baseScaleY:number}
@@ -22,16 +23,18 @@ interface Fight {
 export class BossCombat {
   readonly weavers:WeaverCombat;
   readonly astrolabes:AstrolabeCombat;
+  readonly foundries: FoundryCombat;
   private fights=new Map<number,Fight>();
   private reserved=0;
   static readonly maximumZones=24;
-  constructor(private scene:Phaser.Scene, private effects?:CombatEffects) {prepareEnemyAttackTextures(scene);prepareGuardianTextures(scene);prepareAstrolabeTextures(scene);this.weavers=new WeaverCombat(scene,effects);this.astrolabes=new AstrolabeCombat(scene,effects);}
+  constructor(private scene:Phaser.Scene, private effects?:CombatEffects) {prepareEnemyAttackTextures(scene);prepareGuardianTextures(scene);prepareAstrolabeTextures(scene);this.weavers=new WeaverCombat(scene,effects);this.astrolabes=new AstrolabeCombat(scene,effects);this.foundries=new FoundryCombat(scene,effects);}
   get zoneCount():number {let count=0;for(const fight of this.fights.values())count+=fight.zones.length;return count;}
-  get rigCount():number {return this.fights.size+this.weavers.rigCount+this.astrolabes.rigCount;}
+  get rigCount():number {return this.fights.size+this.weavers.rigCount+this.astrolabes.rigCount+this.foundries.rigCount;}
   get reservedCount():number {return this.reserved;}
   attach(enemy:Enemy):void {
     if(enemy.spec.kind==='weaver'){this.weavers.attach(enemy);return;}
     if(enemy.spec.kind==='astrolabe'){this.astrolabes.attach(enemy);return;}
+    if (enemy.spec.kind === 'foundry') { this.foundries.attach(enemy); return; }
     if(this.fights.has(enemy.id))return;
     const fight:Fight={enemy,rig:new GuardianRig(this.scene,enemy),zones:[],move:null,last:null,stage:0,enraged:false,phase:'idle',exposure:0,
       angle:0,originX:0,originY:0,endX:0,endY:0,dashTime:0,dashHit:false,dashTrailWait:0,reservation:0,
@@ -47,6 +50,7 @@ export class BossCombat {
   update(enemy:Enemy,delta:number,player:Player):void {
     if(enemy.spec.kind==='weaver'){this.weavers.update(enemy,delta,player);return;}
     if(enemy.spec.kind==='astrolabe'){this.astrolabes.update(enemy,delta,player);return;}
+    if (enemy.spec.kind === 'foundry') { this.foundries.update(enemy, delta, player); return; }
     const f=this.fights.get(enemy.id);if(!f||delta<=0)return;
     const oldX=enemy.view.x,oldY=enemy.view.y;
     if(f.phase==='recover') {
@@ -170,6 +174,7 @@ export class BossCombat {
   pose(enemy:Enemy):void {
     if(enemy.spec.kind==='weaver'){this.weavers.pose(enemy);return;}
     if(enemy.spec.kind==='astrolabe'){this.astrolabes.pose(enemy);return;}
+    if (enemy.spec.kind === 'foundry') { this.foundries.pose(enemy); return; }
     const f=this.fights.get(enemy.id);if(!f)return;
     const active=f.zones.find(z=>!z.resolved);const p=f.pose;
     p.move=f.move==='charge'&&f.stage===1?'stomp':f.move;p.charge=active&&f.phase==='attack'?Math.max(0,Math.min(1,1-active.wait/active.total)):0;
@@ -180,16 +185,25 @@ export class BossCombat {
   poseEntrance(enemy:Enemy,progress:number):void {
     if(enemy.spec.kind==='weaver'){this.weavers.poseEntrance(enemy,progress);return;}
     if(enemy.spec.kind==='astrolabe'){this.astrolabes.poseEntrance(enemy,progress);return;}
+    if (enemy.spec.kind === 'foundry') { this.foundries.pose(enemy); return; }
     this.fights.get(enemy.id)?.rig.entrance(progress);
   }
-  syncTint(enemy:Enemy):void {this.fights.get(enemy.id)?.rig.syncTint();this.weavers.syncTint(enemy);this.astrolabes.syncTint(enemy);}
+  syncTint(enemy:Enemy):void {this.fights.get(enemy.id)?.rig.syncTint();this.weavers.syncTint(enemy);this.astrolabes.syncTint(enemy);this.foundries.syncTint(enemy);}
   cancel(id:number):void {
-    this.weavers.cancel(id);this.astrolabes.cancel(id);
+    this.weavers.cancel(id);this.astrolabes.cancel(id);this.foundries.cancel(id);
     const f=this.fights.get(id);if(!f)return;this.clearZones(f);this.release(f);
     f.move=null;f.dashTime=0;f.phase=f.exposure>0?'recover':'idle';f.enemy.windup=0;f.enemy.cooldown=Math.max(f.enemy.cooldown,GUARDIAN.rest);
   }
   private clearZones(f:Fight):void {for(const zone of f.zones)zone.view.destroy();f.zones.length=0;}
   private release(f:Fight):void {this.reserved-=f.reservation;f.reservation=0;}
-  remove(id:number):void {this.weavers.remove(id);this.astrolabes.remove(id);const f=this.fights.get(id);if(!f)return;this.cancel(id);f.rig.destroy();this.fights.delete(id);}
-  reset():void {this.weavers.reset();this.astrolabes.reset();for(const id of this.fights.keys())this.remove(id);}
+  remove(id:number):void {
+    this.weavers.remove(id);this.astrolabes.remove(id);
+    this.foundries.remove(id);
+    const f=this.fights.get(id);if(!f)return;this.cancel(id);f.rig.destroy();this.fights.delete(id);
+  }
+  reset():void {
+    this.weavers.reset();this.astrolabes.reset();
+    this.foundries.reset();
+    for(const id of this.fights.keys())this.remove(id);
+  }
 }

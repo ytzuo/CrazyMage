@@ -1,3 +1,4 @@
+import type { BossKind } from '../enemies/roster';
 export type ArenaMapId = 'sanctum' | 'foundry' | 'observatory';
 export type CrystalKind = 'arcane' | 'magma' | 'frost';
 export type AltarBuffId = 'haste' | 'aegis' | 'overcharge';
@@ -302,7 +303,7 @@ export interface AtmosphereTarget {
 export function atmosphereTarget(
   mapId: ArenaMapId,
   wave: number,
-  bossKind: 'boss' | 'weaver' | 'astrolabe' | null,
+  bossKind: BossKind | null,
   bossEnraged: boolean,
 ): AtmosphereTarget {
   if (bossKind) {

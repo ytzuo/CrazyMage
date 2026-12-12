@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Player } from '../src/game/entities/Player';
 import { EnemySystem, type Enemy } from '../src/game/enemies/EnemySystem';
-import { bossKind, enemySpec, isBoss, type EnemyKind } from '../src/game/enemies/roster';
+import { bossKinds, enemySpec, isBoss, type EnemyKind } from '../src/game/enemies/roster';
 import type { BossCombat } from '../src/game/enemies/BossCombat';
 import { ASTROLABE, type AstrolabeMove } from '../src/game/enemies/AstrolabeRules';
 
@@ -116,7 +116,7 @@ class AstrolabeTestScene extends Phaser.Scene {
 
     try {
       // 1. Schedule & identity
-      check([5, 10, 15, 20, 25, 30].map(bossKind).join(',') === 'boss,weaver,astrolabe,boss,weaver,astrolabe', 'three-boss rotation');
+      check([5, 10, 15, 20, 25, 30].every(wave => bossKinds(wave, () => 0.625).includes('astrolabe')), 'astrolabe is available on every Boss wave');
       check(isBoss('astrolabe'), 'astrolabe isBoss');
 
       // 2. Ring Tide normal (2 stages: outer annulus -> inner core -> vent + 5000ms rest)

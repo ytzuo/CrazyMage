@@ -56,7 +56,7 @@ test('single Boss entrance runs pan -> act -> return (~1.85s) and fires one peak
   }
 });
 
-test('wave 20 dual Boss entrance uses sequential spotlight hop (~2.66s) across opposite edges', () => {
+test('dual Boss entrance uses sequential spotlight hop (~2.66s) across opposite edges', () => {
   const director = new BossEntranceDirector();
   const started = director.start(
     [

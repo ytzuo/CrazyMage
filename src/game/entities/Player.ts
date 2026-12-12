@@ -1,6 +1,7 @@
 import { audioFor } from '../audio/GameAudio';
 import Phaser from 'phaser';
 import { ARENA, PLAYER, type Direction } from '../config';
+import { slideCircle, type CircleObstacle } from '../combat/collision';
 import { Health } from '../combat/Health';
 import { SCHOOL_COLOR } from '../effects/CombatEffects';
 import type { School } from '../upgrades/definitions';
@@ -13,6 +14,8 @@ const CAST_DURATION: Record<CastKind, number> = { basic: 280, skill: 380, ultima
 const TURN_DURATION = 95;
 const HURT_DURATION = 240;
 const DUST_COUNT = 4;
+const PLAYER_MARGIN = ARENA.inset + PLAYER.radius;
+const PLAYER_BOUNDS = { minX: PLAYER_MARGIN, minY: PLAYER_MARGIN, maxX: ARENA.width - PLAYER_MARGIN, maxY: ARENA.height - PLAYER_MARGIN };
 
 interface DustPuff {
   sprite: Phaser.GameObjects.Ellipse;
@@ -24,6 +27,7 @@ interface DustPuff {
 
 export class Player {
   readonly view: Phaser.GameObjects.Container;
+  movementBlockers: readonly CircleObstacle[] = [];
   private cape: Phaser.GameObjects.Image;
   private mage: Phaser.GameObjects.Image;
   private head: Phaser.GameObjects.Image;
@@ -131,6 +135,14 @@ export class Player {
     this.pose();
   }
 
+  moveTo(x: number, y: number): void {
+    const bounds = PLAYER_BOUNDS;
+    const targetX = Phaser.Math.Clamp(x, bounds.minX, bounds.maxX);
+    const targetY = Phaser.Math.Clamp(y, bounds.minY, bounds.maxY);
+    if (this.movementBlockers.length === 0) this.view.setPosition(targetX, targetY);
+    else slideCircle(this.view, targetX, targetY, PLAYER.radius, this.movementBlockers, bounds);
+  }
+
   update(direction: Direction, delta: number, aim: Direction | null = null): void {
     // Movement never changes the stored casting direction.
     if (aim) {
@@ -154,9 +166,8 @@ export class Player {
     const previousX = this.view.x;
     const previousY = this.view.y;
     const step = this.speed * delta / 1000;
-    const minimum = ARENA.inset + PLAYER.radius;
-    this.view.x = Phaser.Math.Clamp(previousX + direction.x * step + this.knockback.x * delta / 1000, minimum, ARENA.width - minimum);
-    this.view.y = Phaser.Math.Clamp(previousY + direction.y * step + this.knockback.y * delta / 1000, minimum, ARENA.height - minimum);
+    this.moveTo(previousX + direction.x * step + this.knockback.x * delta / 1000,
+      previousY + direction.y * step + this.knockback.y * delta / 1000);
     const decay = Math.exp(-delta / 100);
     this.knockback.x *= decay;
     this.knockback.y *= decay;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CATALOG, demoModes, formHullKind, hasSpecialMechanic } from '../src/bestiary/catalog.ts';
 import { ELITE_AFFIX_SPECS, eliteSpec } from '../src/game/enemies/eliteRules.ts';
-import { enemySpec } from '../src/game/enemies/roster.ts';
+import { bossKinds, enemySpec } from '../src/game/enemies/roster.ts';
 
 test('bestiary catalog covers every regular enemy, every Boss, and all 9 map/shared elite affixes', () => {
   const normalEntries = CATALOG.filter(e => e.group === 'normal');
@@ -11,7 +11,8 @@ test('bestiary catalog covers every regular enemy, every Boss, and all 9 map/sha
 
   assert.equal(normalEntries.length, 10);
   assert.equal(eliteEntries.length, 4);
-  assert.equal(bossEntries.length, 3);
+  assert.equal(bossEntries.length, 4);
+  assert.ok(bossEntries.every(entry => entry.firstWave === 5));
 
   const coveredAffixes = new Set();
   for (const entry of eliteEntries) {
@@ -46,5 +47,13 @@ test('every bestiary entry and form has a unique display name and valid demo mod
       assert.ok(modes.includes('movement') && modes.length >= 2);
     }
   }
-  assert.equal(names.size, 35, '20 normal/variant + 9 elite + 6 boss forms = 35 total forms');
+  assert.equal(names.size, 37, '20 normal/variant + 9 elite + 8 boss forms = 37 total forms');
+});
+
+test('the Foundry Lord exposes both forms and all four attacks in the bestiary', () => {
+  const entry = CATALOG.find(e => e.kind === 'foundry');
+  assert.ok(entry);
+  assert.deepEqual(entry.moves.map(move => move.id), ['flow', 'stomp', 'wave', 'slag']);
+  assert.deepEqual(entry.forms.map(form => Boolean(form.half)), [false, true]);
+  assert.deepEqual(bossKinds(entry.firstWave, () => 0.9), [entry.kind]);
 });

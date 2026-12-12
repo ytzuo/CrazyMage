@@ -121,6 +121,7 @@ export class ArenaScene extends Phaser.Scene {
       if (!ready && this.ultimate.charge.ready) this.audio.play('skill_ready', { priority: 2, volume: 0.4 });
     }, undefined, (id, x, y, source) => this.spell.enemyDefeated(id, x, y, this.enemies, source), (amount, channel) => this.stats.recordDamage(amount, channel), bosses => this.startBossEntrance(bosses));
     this.enemies.attachInteractables(this.interactables);
+    this.player.movementBlockers = this.enemies.playerMovementBlockers;
     this.enemies.reset();
     this.aimIndicator = new AimIndicator(this);
     this.cameras.main.setBounds(0, 0, ARENA.width, ARENA.height);
@@ -580,6 +581,7 @@ export class ArenaScene extends Phaser.Scene {
     if (!this.enemies) return null;
     if (this.bossArt) return this.bossArt;
     const read = (key: string): string => (this.textures.exists(key) ? this.textures.getBase64(key) : '');
+    let foundryNormal = '', foundryEnraged = '';
     this.bossArt = {
       boss: {
         normal: read(BOSS_PORTRAIT_KEYS.boss.normal),
@@ -592,6 +594,10 @@ export class ArenaScene extends Phaser.Scene {
       astrolabe: {
         normal: read(BOSS_PORTRAIT_KEYS.astrolabe.normal),
         enraged: read(BOSS_PORTRAIT_KEYS.astrolabe.enraged),
+      },
+      foundry: {
+        get normal() { return foundryNormal ||= read(BOSS_PORTRAIT_KEYS.foundry.normal); },
+        get enraged() { return foundryEnraged ||= read(BOSS_PORTRAIT_KEYS.foundry.enraged); },
       },
     };
     return this.bossArt;

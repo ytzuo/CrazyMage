@@ -1,14 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { enemyCapacity, waveDifficulty } from '../src/game/enemies/difficulty.ts';
-import { bossKind, bossKinds, isBoss } from '../src/game/enemies/roster.ts';
 import { applyUpgrade, compileBuild, initialBuild } from '../src/game/upgrades/build.ts';
 import { BuildStore } from '../src/game/upgrades/BuildStore.ts';
 import { skillSpec } from '../src/game/spells/skillDefinitions.ts';
 import { formatTime, readRecords, saveRecord } from '../src/game/modes.ts';
 import { PLAYER } from '../src/game/config.ts';
 
-test('endless difficulty grows without count cap while capacity caps at 72 and bosses alternate', () => {
+test('endless difficulty grows without count cap while capacity caps at 72', () => {
   assert.equal(enemyCapacity(1), 48);
   assert.equal(enemyCapacity(13), 72);
   assert.equal(enemyCapacity(100), 72);
@@ -20,17 +19,6 @@ test('endless difficulty grows without count cap while capacity caps at 72 and b
   assert.ok(w50.health > waveDifficulty(49, 'endless').health);
   assert.ok(w50.damage > waveDifficulty(49, 'endless').damage);
   assert.ok(w50.speed > 1 && w50.speed < 1.7);
-
-  assert.equal(bossKind(1), null);
-  assert.equal(bossKind(5), 'boss');
-  assert.equal(bossKind(10), 'weaver');
-  assert.equal(bossKind(15), 'astrolabe');
-  assert.equal(bossKind(25), 'weaver');
-  assert.equal(bossKind(30), 'astrolabe');
-  const w20 = bossKinds(20, () => 0.1);
-  assert.equal(w20.length, 2);
-  assert.notEqual(w20[0], w20[1]);
-  assert.ok(isBoss(w20[0]) && isBoss(w20[1]));
 });
 
 test('endless builds lift caps, scale all attack damage, and keep safe speed/cooldown bounds', () => {

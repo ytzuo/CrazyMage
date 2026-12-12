@@ -4,9 +4,11 @@ import type { BossCombat } from '../src/game/enemies/BossCombat';
 import Phaser from 'phaser';
 import { Player } from '../src/game/entities/Player';
 import { EnemySystem, type Enemy } from '../src/game/enemies/EnemySystem';
-import { bossKind, isBoss, enemySpec, type EnemyKind } from '../src/game/enemies/roster';
+import { isBoss, enemySpec, type EnemyKind } from '../src/game/enemies/roster';
 import { FireballSpell } from '../src/game/spells/FireballSpell';
 import { applyUpgrade, compileBuild, initialBuild } from '../src/game/upgrades/build';
+import { ARENA, PLAYER } from '../src/game/config';
+import { FOUNDRY } from '../src/game/enemies/FoundryRules';
 const result=document.querySelector<HTMLPreElement>('#result')!;
 let game:Phaser.Game|undefined, previewBoss:Enemy|undefined, paused=false;
 type Fixture={createEnemy(x:number,y:number,wave:number,spec:ReturnType<typeof enemySpec>,variant:'normal',warning:number):void};
@@ -88,7 +90,11 @@ function checks():void {
     create():void {
       const reports:string[]=[],check=(ok:boolean,label:string)=>{if(!ok)throw Error(label);};
       const player=new Player(this),kills:boolean[]=[],clears:{wave:number;boss:boolean}[]=[];
-      const system=new EnemySystem(this,(wave,boss)=>clears.push({wave,boss}),(_source,boss)=>kills.push(boss),()=>.9);
+      const rolls:number[]=[],entrances:Enemy[][]=[];
+      const system=new EnemySystem(
+        this,(wave,boss)=>clears.push({wave,boss}),(_source,boss)=>kills.push(boss),()=>rolls.shift()??.9,
+        undefined,undefined,bosses=>{entrances.push(bosses);return true;},
+      );
       const combat=combatOf(system),weaver=combat.weavers;
       const fresh=(half=false)=>{system.reset();player.reset();system.waveClock.wave=15;system.waveClock.scheduleNext(1e9);kills.length=clears.length=0;
         const e=spawn(system,'weaver',1000,900);player.view.setPosition(1300,900);if(half)e.health.current=e.health.maximum*.4;return e;};
@@ -98,7 +104,6 @@ function checks():void {
       const startLines=()=>{const e=begin();tick(800);tick(800);tick(5000);return e;};
       const startOrbs=()=>{const e=startLines();tick(1000);tick(1400);tick(5000);return e;};
       try {
-        check([5,10,15,20,25,30].map(bossKind).join(',')==='boss,weaver,astrolabe,boss,weaver,astrolabe'&&bossKind(11)===null,'boss schedule');
         check(isBoss('weaver')&&isBoss('boss')&&!isBoss('priest'),'shared boss identity');
         check(enemySpec('weaver',10).health/ enemySpec('boss',10).health>.749&&enemySpec('weaver',10).health/ enemySpec('boss',10).health<.751,'75% guardian health');
         let e=fresh();tick(1799);check(state(e).phase==='idle','initial rest shortened');e.cooldown=0;tick(1);
@@ -110,7 +115,7 @@ function checks():void {
         const landed=[e.view.x,e.view.y];tick(799);check(e.view.x===landed[0]&&e.cooldown===0,'landing pause shortened');tick(1);
         check(e.cooldown===5000&&weaver.activeCount===0,'teleport recovery missing');player.view.setPosition(e.view.x+300,e.view.y);
         tick(4999);check(state(e).last==='teleport','teleport rest below five seconds');tick(1);check(state(e).last==='lines','moves failed to rotate');
-        reports.push('alternating wave schedule, shared boss identity, 75% health; locked 800ms teleport, always damageable, landing pause and full five-second rest');
+        reports.push('shared boss identity, 75% health; locked 800ms teleport, always damageable, landing pause and full five-second rest');
 
         e=startLines();check(state(e).lines.length===2&&state(e).phase==='lines','two lines missing');
         const castingHP=e.health.current;system.hit(e,10,{x:0,y:0});
@@ -153,17 +158,80 @@ function checks():void {
         check(!system.hit(e,1e9,{x:0,y:0})&&kills.length===1,'duplicate boss reward');
         reports.push('half-health six-arm rig and one ghost cut, full new warning; freeze clears owned objects and freezes pose/rest; death rewarded once');
 
-        for(const wave of [5,10,15,20]) {
-          system.reset();player.reset();system.waveClock.wave=wave;system.waveClock.scheduleNext(1e9);clears.length=kills.length=0;
-          (system as unknown as {spawnWave(p:Player,wave:number):void}).spawnWave(player,wave);
+        const encounters = [
+          { mode:'race', wave:5, rolls:[.875], kinds:['foundry'] },
+          { mode:'race', wave:5, rolls:[.375], kinds:['weaver'] },
+          { mode:'race', wave:10, rolls:[.625], kinds:['astrolabe'] },
+          { mode:'race', wave:15, rolls:[.125], kinds:['boss'] },
+          { mode:'race', wave:20, rolls:[.875,.1], kinds:['foundry','boss'] },
+          { mode:'endless', wave:25, rolls:[.875,.5], kinds:['foundry','weaver'] },
+          { mode:'endless', wave:30, rolls:[.625,.5], kinds:['astrolabe','boss'] },
+        ] as const;
+        for(const encounter of encounters) {
+          const { mode, wave, kinds } = encounter;
+          system.reset();player.reset();system.mode=mode;clears.length=kills.length=entrances.length=0;
+          system.waveClock.wave=wave-1;system.waveClock.scheduleNext(0);rolls.push(...encounter.rolls);
+          tick(1);
           const bosses=system.enemies.filter(e=>isBoss(e.spec.kind));
-          const expectedBosses=wave===20?2:1;
-          check(bosses.length===expectedBosses&&(wave===20?bosses[0].spec.kind!==bosses[1].spec.kind:bosses[0].spec.kind===bossKind(wave)),'actual spawn wave differs');
-          // Kill the registered wave, including deferred normal batches.
-          for(let batch=0;batch<20&&clears.length===0;batch++){for(const enemy of [...system.enemies]){enemy.spawning=0;system.hit(enemy,1e9,{x:0,y:0});}tick(1);}
-          check(clears.length===1&&clears[0].wave===wave&&clears[0].boss&&kills.filter(Boolean).length===expectedBosses,'actual boss wave reward');
+          check(system.waveClock.wave===wave&&bosses.map(e=>e.spec.kind).join(',')===kinds.join(','),`random draw on ${mode} wave ${wave}`);
+          check(entrances.length===1&&entrances[0].length===bosses.length,'Bosses did not enter together');
+          for(const boss of bosses) {
+            system.poseBossEntrance(boss.id,0,false);system.finishBossEntrance(boss.id);
+            check(boss.spawning===0&&!!boss.bossMark?.visible,'Boss entrance did not finish');
+          }
+          // Clear all deferred batches while leaving the last Boss alive.
+          const lastBoss=bosses.at(-1)!;
+          const kill=(enemy:Enemy)=>{enemy.spawning=0;system.hit(enemy,1e9,{x:0,y:0});};
+          for(let batch=0;batch<20&&system.waves.remaining(wave)>1;batch++){
+            for(const enemy of [...system.enemies]) if(enemy!==lastBoss) kill(enemy);
+            tick(1);
+          }
+          check(clears.length===0&&system.waves.remaining(wave)===1,'wave did not wait for the last Boss');
+          kill(lastBoss);
+          check(clears.length===1&&clears[0].wave===wave&&clears[0].boss&&kills.filter(Boolean).length===kinds.length,'actual boss wave reward');
         }
-        reports.push('real wave 5/10/15/20 spawn and deferred wave clear produce one boss kill and boss upgrade flag');
+        reports.push('real wave advancement draws one Boss in waves 5, 10 and 15 and distinct pairs in waves 20, 25 and 30; rewards wait for the last Boss');
+
+        system.reset();player.reset();entrances.length=0;
+        system.waveClock.wave=24;system.waveClock.scheduleNext(0);
+        const capacity=system.capacity, chaser=enemySpec('chaser',24,'endless');
+        for(let i=0;i<capacity-1;i++) (system as unknown as Fixture).createEnemy(2000,1500,24,chaser,'normal',1000);
+        tick(1);
+        check(system.waveClock.wave===24&&entrances.length===0,'wave 25 advanced with only one Boss slot');
+        const blocker=system.enemies[0];blocker.spawning=0;system.hit(blocker,1e9,{x:0,y:0});
+        tick(1);
+        check(system.waveClock.wave===25&&entrances[0]?.length===2&&system.enemies.length===capacity,'wave 25 did not use both reserved Boss slots');
+        reports.push('wave 25 waits for two free enemy slots and spawns both Bosses within capacity');
+        system.mode='race';
+        system.reset();player.reset();system.waveClock.scheduleNext(1e9);
+        const foundry=spawn(system,'foundry',350,900);
+        const farWall=ARENA.width-ARENA.inset-PLAYER.radius;
+        player.view.setPosition(farWall,900);
+        const foundryState=()=>combat.foundries.inspect(foundry.id)!;
+        const beforeFlow=player.health.current;
+        foundry.cooldown=0;tick(1);
+        const flowWarning=foundryState();
+        check(flowWarning.phase==='warning'&&flowWarning.anvils===0,`distant furnace stream did not lock directly (${flowWarning.phase}, ${flowWarning.anvils} anvils)`);
+        tick(FOUNDRY.flowWarning-1);
+        check(player.health.current===beforeFlow,'furnace stream hit during warning');
+        tick(1);
+        check(player.health.current===beforeFlow-foundry.spec.damage,'furnace stream missed the opposite wall');
+        tick(FOUNDRY.feedback);
+
+        player.health.reset();player.view.x=1400;
+        const beforeWaves=player.health.current;
+        foundry.cooldown=0;tick(1);
+        check(foundryState().phase==='wave-warning','distant second cast did not start a fire wave');
+        tick(FOUNDRY.waveWarning);tick(FOUNDRY.waveFollowDelay);
+        check(foundryState().shot===2&&foundryState().groundZones===2,'long-range double wave did not launch both fronts');
+        for(let i=0;i<200&&player.health.current===beforeWaves;i++) tick(50);
+        const waveDamage=Math.round(foundry.spec.damage*.85);
+        check(player.health.current===beforeWaves-waveDamage,'first fire wave missed the distant player');
+        player.view.x=farWall;
+        for(let i=0;i<200&&foundryState().phase==='wave-active';i++){player.health.update(50);tick(50);}
+        check(player.health.current===beforeWaves-2*waveDamage&&foundryState().groundZones===0,'second wave missed the far wall or did not clear');
+        reports.push('Foundry starts long-range casts, hits across the arena with its stream and both waves, and releases the wave objects at the wall');
+
         system.reset();player.reset();const baseline=this.children.list.length,textureCount=Object.keys(this.textures.list).length;
         for(let pass=0;pass<10;pass++) {
           system.waveClock.wave=15;system.waveClock.scheduleNext(1e9);

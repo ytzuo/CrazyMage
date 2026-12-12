@@ -93,7 +93,7 @@ function renderList(): void {
 function renderEntry(): void {
   const { entry, form } = selection();
   const modes = demoModes(entry, form), special = hasSpecialMechanic(entry, form), combined = !modes.includes('attack');
-  if (!modes.includes(demo)) demo = modes[1];
+  if (!modes.includes(demo)) demo = modes[1] ?? modes[0];
   const chosenMove = entry.moves?.find(m => m.id === move) ?? entry.moves?.[0];
   if (chosenMove) move = chosenMove.id;
 
@@ -129,7 +129,7 @@ function renderEntry(): void {
   $('stat-health').textContent = `${spec.health}${shieldSuffix}`;
   $('stat-damage').textContent = spec.damage ? String(spec.damage) : '支援';
   $('stat-speed').textContent = String(Math.round(spec.speed));
-  $('stat-wave').textContent = `第 ${entry.firstWave} 波`;
+  $('stat-wave').textContent = entry.group === 'boss' ? `第 ${entry.firstWave} 波起随机` : `第 ${entry.firstWave} 波`;
   $('wave-value').textContent = String(wave);
   $<HTMLInputElement>('wave').value = String(wave);
 
@@ -143,7 +143,9 @@ function renderEntry(): void {
     return button;
   }));
 
-  $('mechanic-action').hidden = !form.action || (demo !== 'mechanic' && !(entry.kind === 'astrolabe' && demo === 'attack' && move === 'prism'));
+  const canInteractWithBoss = demo === 'attack'
+    && ((entry.kind === 'astrolabe' && move === 'prism') || (entry.kind === 'foundry' && move === 'flow'));
+  $('mechanic-action').hidden = !form.action || (demo !== 'mechanic' && !canInteractWithBoss);
   $('mechanic-action').textContent = form.action ?? '';
   $('hit').hidden = $('freeze').hidden = demo === 'movement';
   document.querySelectorAll<HTMLButtonElement>('[data-demo]').forEach(button => {
