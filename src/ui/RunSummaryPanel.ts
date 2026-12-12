@@ -1,3 +1,4 @@
+import { isRelic, relicIcon, summaryCollections } from './RelicArt';
 import { formatNumber, type RunSummaryData } from '../game/progression/RunStats';
 import { exportBuildCardPng } from './RunSummaryCardCanvas';
 import './summary.css';
@@ -71,18 +72,20 @@ export class RunSummaryPanel {
     const tagsHtml = data.archetype.tags.map(tag => `<span>${tag}</span>`).join('');
     const playerStatsHtml = data.playerMetrics.map(m => `<span>${m.label} <b>${m.value}</b></span>`).join('');
 
-    const chipsHtml = data.upgrades.length > 0
-      ? `<div class="showcase-chips">${data.upgrades.map(item => `
+    const collections = summaryCollections(data).map(({ title, count, items }) => `
+      <section class="showcase-upgrades">
+        <div class="showcase-upgrades-title"><span>${title}</span><span>${count}</span></div>
+        ${items.length ? `<div class="showcase-chips">${items.map(item => `
           <div class="showcase-chip cat-${item.category}">
-            <span class="chip-sym" aria-hidden="true">${item.symbol}</span>
+            ${isRelic(item.id) ? relicIcon(item.id) : `<span class="chip-sym" aria-hidden="true">${item.symbol}</span>`}
             <span class="chip-text">
               <span class="chip-name">${item.name}</span>
               <span class="chip-cat">${item.categoryLabel}</span>
             </span>
-            <span class="chip-stacks">×${item.stacks}</span>
+            ${item.category === 'trial' ? '' : `<span class="chip-stacks">×${item.stacks}</span>`}
           </div>
-        `).join('')}</div>`
-      : '<p class="showcase-empty">本局尚未获取额外强化</p>';
+        `).join('')}</div>` : `<p class="showcase-empty">尚未获得${title}</p>`}
+      </section>`).join('');
 
     this.host.innerHTML = `
       <section class="summary-shell outcome-${data.outcome}">
@@ -161,13 +164,7 @@ export class RunSummaryPanel {
               <div class="showcase-player-stats">${playerStatsHtml}</div>
             </div>
 
-            <div class="showcase-upgrades">
-              <div class="showcase-upgrades-title">
-                <span>构筑强化</span>
-                <span>共 ${data.totalUpgradeStacks} 层</span>
-              </div>
-              ${chipsHtml}
-            </div>
+            ${collections}
           </aside>
         </div>
 

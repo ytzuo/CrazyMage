@@ -62,3 +62,40 @@
   .trial-effect, .trial-note { font-size: 12px; margin: 4px 0; }
   .trial-note { padding-top: 5px; }
 }
+
+/* Relics use the same silhouettes on the reward, inventory and summary screens. */
+.relic-icon { display: block; object-fit: contain; width: 100%; height: auto; aspect-ratio: 1; }
+.relic-seal { padding: 8px; background: radial-gradient(circle, #f1c0751a, transparent 70%); }
+.relic-seal .relic-icon { filter: drop-shadow(0 4px 3px #0006); }
+.trial-inventory { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; margin-top: 24px; }
+.trial-inventory .collection-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid #a9c4a43d;
+}
+.trial-inventory .collection-heading small { font-weight: 400; font-variant-numeric: tabular-nums; }
+.relic-column .collection-heading, .relic-column .collection-heading small { color: #eed295; border-color: #e7bc7152; }
+.trial-inventory .owned-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.trial-inventory .owned-card { padding: 14px; }
+.trial-inventory .owned-card p { margin-bottom: 0; }
+.trial-inventory .owned-symbol { margin-block: 8px; width: 44px; height: 44px; font-size: 24px; }
+.trial-inventory .collection-empty { padding: 16px; text-align: center; font-size: 13px; color: #9db49b; }
+.relic-row {
+  display: grid; align-items: center; grid-template-columns: 64px 1fr; gap: 12px;
+  margin-bottom: 10px; padding: 12px; background: linear-gradient(110deg, #333527, #16221c 86%);
+  border: 1px solid #d6b77556; border-radius: 10px;
+}
+.relic-row h4 { margin: 0; font: 600 16px "Songti SC", serif; letter-spacing: .05em; color: #f5db9e; }
+.relic-row p { margin: 5px 0 0; font-size: 12px; line-height: 1.6; }
+.pact-list > h4 { color: #f4aa92; margin: 20px 0 10px; font-size: 13px; }
+.pact-row { grid-template-columns: 36px 1fr; border-color: #d28d7859; background: linear-gradient(110deg, #362722, #1b221d); }
+.pact-row > span { text-align: center; color: #ffab92; font-size: 24px; }
+.pact-row h4 { color: #fac8b6; }
+@media (max-width: 760px) {
+  .trial-inventory { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .relic-row:not(.pact-row) { grid-template-columns: 52px 1fr; }
+  .trial-inventory .owned-card { padding: 10px; }
+  .trial-inventory .owned-card h4 { font-size: 15px; }
+}
+@media (max-width: 360px) {
+  .trial-inventory .owned-cards { grid-template-columns: 1fr; }
+}

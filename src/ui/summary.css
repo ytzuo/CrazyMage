@@ -348,6 +348,8 @@
   background: #14231dcc;
   min-width: 0;
 }
+.showcase-chip.cat-trial { background: #28271bc2; border-color: #d2ad6266; }
+.showcase-chip .relic-icon { width: 34px; flex-shrink: 0; }
 .showcase-chip.cat-ultimate {
   border-color: #e6bf748c;
   background: #2f2617b3;

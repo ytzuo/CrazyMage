@@ -271,7 +271,7 @@ export function buildArchetype(build: BuildState, outcome: 'victory' | 'defeat')
   }
 
   const tags: string[] = [];
-  if (outcome === 'victory') tags.push('20波通关');
+  if (outcome === 'victory') tags.push(`${waveLimit(build.mode)}波通关`);
   else if (build.mode === 'endless') tags.push('无尽深潜');
 
   const topSpellModules = UPGRADES
@@ -378,7 +378,6 @@ export function summarizeRun(input: RunSummaryInput): RunSummaryData {
     const power = POWERS[id];
     upgrades.push(Object.freeze({ id, name: power.name, symbol: power.symbol, stacks: 1,
       category: 'trial', categoryLabel: 'cost' in power ? '禁忌契约' : '试炼遗物' }));
-    totalUpgradeStacks++;
   }
   upgrades.sort((a, b) => categoryOrder[a.category] - categoryOrder[b.category] || b.stacks - a.stacks);
 

@@ -1,3 +1,4 @@
+import { isRelic, relicUrl, summaryCollections } from './RelicArt';
 import { waveLimit } from '../game/modes';
 import { formatNumber, type DamageChannel, type RunSummaryData } from '../game/progression/RunStats';
 import type { School } from '../game/upgrades/definitions';
@@ -51,9 +52,15 @@ export async function renderBuildCardCanvas(
 ): Promise<HTMLCanvasElement> {
   const width = 1080;
   const cols = 3;
-  const chipRows = Math.max(1, Math.ceil(data.upgrades.length / cols));
-  const upgradesHeight = data.upgrades.length > 0 ? chipRows * 58 + (chipRows - 1) * 12 : 64;
-  const height = 640 + upgradesHeight;
+  const collections = summaryCollections(data);
+  const rows = (n: number) => Math.max(1, Math.ceil(n / cols));
+  const height = 640 + collections.reduce((h, group) => h + 36 + rows(group.items.length) * 70, 0);
+  const icons = new Map<string, HTMLImageElement>();
+  await Promise.all(data.upgrades.map(async ({ id }) => {
+    if (!isRelic(id)) return;
+    const image = await loadImage(relicUrl(id));
+    if (image) icons.set(id, image);
+  }));
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -277,23 +284,19 @@ export async function renderBuildCardCanvas(
   const metricsInline = data.playerMetrics.map(m => `${m.label} ${m.value}`).join(' · ');
   ctx.fillText(truncateText(ctx, `${data.attackSummary}  |  ${metricsInline}`, trackW - 110), 146, specY + 28);
 
-  // Upgrades section
-  const upgTitleY = 588;
-  ctx.fillStyle = '#d4dfc8';
-  ctx.font = `600 15px ${sans}`;
-  ctx.fillText(`已获取强化（共 ${data.totalUpgradeStacks} 层）`, 56, upgTitleY);
-
-  const upgStartY = upgTitleY + 14;
   const chipW = (trackW - (cols - 1) * 12) / cols;
-  if (data.upgrades.length === 0) {
-    drawRoundedRect(ctx, 56, upgStartY, trackW, 56, 10);
-    ctx.fillStyle = 'rgba(20, 34, 28, 0.65)';
-    ctx.fill();
-    ctx.fillStyle = '#8fa390';
-    ctx.font = `14px ${sans}`;
-    ctx.fillText('本局尚未获取额外强化', 76, upgStartY + 34);
-  } else {
-    data.upgrades.forEach((item, idx) => {
+  let titleY = 588;
+  for (const { title, count, items } of collections) {
+    ctx.fillStyle = '#d4dfc8';
+    ctx.font = `600 15px ${sans}`;
+    ctx.fillText(`${title}（${count}）`, 56, titleY);
+    const upgStartY = titleY + 14;
+    if (!items.length) {
+      ctx.fillStyle = '#8fa390';
+      ctx.font = `14px ${sans}`;
+      ctx.fillText(`尚未获得${title}`, 76, upgStartY + 34);
+    }
+    items.forEach((item, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const ux = 56 + col * (chipW + 12);
@@ -315,7 +318,9 @@ export async function renderBuildCardCanvas(
 
       ctx.fillStyle = item.category === 'ultimate' ? '#f5d996' : item.category === 'passive' ? '#c5dda8' : palette.accent;
       ctx.font = `24px Georgia, serif`;
-      ctx.fillText(item.symbol, ux + 16, uy + 37);
+      const icon = icons.get(item.id);
+      if (icon) ctx.drawImage(icon, ux + 7, uy + 10, 38, 38);
+      else ctx.fillText(item.symbol, ux + 16, uy + 37);
 
       ctx.fillStyle = '#eef2e6';
       ctx.font = `600 15px ${sans}`;
@@ -325,12 +330,14 @@ export async function renderBuildCardCanvas(
       ctx.font = `11px ${sans}`;
       ctx.fillText(item.categoryLabel, ux + 50, uy + 46);
 
+      if (item.category === 'trial') return;
       ctx.fillStyle = '#e7d5a2';
       ctx.font = `700 14px ${mono}`;
       ctx.textAlign = 'right';
       ctx.fillText(`×${item.stacks}`, ux + chipW - 14, uy + 35);
       ctx.textAlign = 'left';
     });
+    titleY += 36 + rows(items.length) * 70;
   }
 
   // Footer

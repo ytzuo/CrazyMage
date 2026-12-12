@@ -1,3 +1,4 @@
+import { isRelic, relicIcon } from './RelicArt.ts';
 import { actOf, DECLINE, POWERS, trialCard, TRIAL_WAVES, type PowerId } from '../game/trial/rules.ts';
 import type { ChoiceBatch } from '../game/upgrades/BuildStore.ts';
 
@@ -25,7 +26,7 @@ export function trialPanel(choice: ChoiceBatch): string {
     const note = path ? card.prize : danger ? card.cost : id === DECLINE ? '不受副作用' : '本局持续生效';
     const tone = danger || id === 'vault' ? 'danger' : id === DECLINE || id === 'spring' ? 'safe' : path ? 'path' : 'gold';
     return `<button data-upgrade="${id}" data-batch="${choice.id}" class="trial-option ${tone}">
-      <span class="trial-category">${label}</span>${seal(card.symbol)}
+      <span class="trial-category">${label}</span>${isRelic(id) ? `<span class="trial-seal relic-seal">${relicIcon(id)}</span>` : seal(card.symbol)}
       <strong>${card.name}</strong><span class="trial-effect">${card.effect}</span>
       <span class="trial-note">${path ? '✦ ' : danger ? '代价 · ' : ''}${note}</span>
     </button>`;
@@ -38,11 +39,22 @@ export function trialPanel(choice: ChoiceBatch): string {
 }
 
 export function ownedPowers(powers: readonly PowerId[] = []): string {
-  return powers.map(id => {
+  const relics = powers.filter(isRelic);
+  const contracts = powers.filter(id => !isRelic(id));
+  const items = relics.map(id => {
     const card = POWERS[id];
-    const pact = 'cost' in card;
-    return `<article class="owned-card owned-ultimate"><span class="owned-kind">${pact ? '禁忌契约' : '试炼遗物'}</span>
-      <span class="owned-symbol" aria-hidden="true">${card.symbol}</span><h4>${card.name}</h4>
-      <p>${card.effect}${pact ? `<br><span class="trial-cost">代价 · ${card.cost}</span>` : ''}</p></article>`;
+    return `<article class="relic-row">${relicIcon(id)}
+      <div><h4>${card.name}</h4><p>${card.effect}</p></div></article>`;
   }).join('');
+  const pacts = contracts.map(id => {
+    const card = POWERS[id];
+    return `<article class="relic-row pact-row">
+      <span aria-hidden="true">${card.symbol}</span>
+      <div><h4>${card.name}</h4><p>${card.effect}</p><p class="trial-cost">代价 · ${card.cost}</p></div></article>`;
+  }).join('');
+  return `<section class="relic-column" aria-label="遗物">
+    <h3 class="collection-heading">遗物<small>${relics.length} 件</small></h3>
+    ${items || '<p class="collection-empty">尚未获得遗物</p>'}
+    ${pacts ? `<div class="pact-list"><h4>禁忌契约 · ${contracts.length} 份</h4>${pacts}</div>` : ''}
+  </section>`;
 }
