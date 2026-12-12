@@ -43,3 +43,30 @@
   3%, 8% { opacity: 1; }
   13%, 100% { opacity: 0; transform: translateX(480px); }
 }
+
+.sea-whale { transform:translateX(705px);opacity:.65; }
+.sea-bubble { opacity:.4; }
+@media (prefers-reduced-motion:no-preference) {
+  .sea-whale { animation:whale-cross 32s linear infinite -12s; }
+  .sea-bubble { animation:bubble-rise 9s ease-in infinite; }
+}
+@keyframes whale-cross {
+  from {transform:translate(1500px,0)}
+  50% {transform:translate(420px,62px)}
+  to {transform:translate(-660px,-40px)}
+}
+@keyframes bubble-rise {
+  0%,100% {opacity:0}
+  30%,70% {opacity:.56}
+  to {transform:translate(45px,-530px)}
+}
+.sea-shoal { transform:translate(640px,360px); }
+@media (prefers-reduced-motion:no-preference) {
+  .sea-ring { animation:sky-turn 82s linear infinite reverse; }
+  .sea-shoal { animation:shoal-cross 21s linear infinite -4s; }
+}
+@keyframes shoal-cross {
+  from {transform:translate(1480px,340px)}
+  50% {transform:translate(540px,406px)}
+  to {transform:translate(-400px,272px)}
+}

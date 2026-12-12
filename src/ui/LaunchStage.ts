@@ -13,6 +13,10 @@ const furnace = `<path fill="#442627" d="M-34 0V-87L-23 -98H23L34 -87V0Z"/>
   <path fill="#764331" d="M-39 -102H39V-94H-39ZM-40 -13H40V0H-40Z"/>`;
 
 const scenery: Record<ArenaMapId, string> = {
+  temple: `<g fill="#174859" stroke="#7fcbb8" stroke-width="2">
+    <path d="M35 370L80 340L165 357L130 390ZM440 354L520 334L570 369L477 389Z"/>
+    <path stroke="#ff987f" stroke-width="8" fill="none" d="M100 361L93 304L78 266M93 319L120 300L132 265M90 309L58 298L51 279M509 358L518 311L500 284M518 311L543 298L549 269"/>
+    <path d="M115 345Q80 290 122 241Q108 316 115 345M480 354Q439 288 473 251Q457 298 480 354"/></g>`,
   sanctum: `<g opacity=".68">
     <path fill="#302850" d="M40 357L98 340L157 357V379H40ZM440 348L500 328L553 347V370H440Z"/>
     <path stroke="#988cdd" stroke-width="2" d="M40 357L98 370L157 357M440 348L500 360L553 347"/>

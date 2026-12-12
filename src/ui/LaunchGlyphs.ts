@@ -8,6 +8,7 @@ export const crest = `<svg class="launch-crest" viewBox="0 0 240 36" fill="none"
 
 // Small silhouettes in the palette of each arena. They never instantiate a map or renderer.
 const landmarks: Record<ArenaMapId, string> = {
+  temple: `<path fill="#285d70" d="M0 26L32 14L63 24L102 9L120 17V44H0Z"/><path fill="#102b40" d="M8 40V12H25V34H92V19H110V44H8Z"/><path fill="#72e6da" d="M18 9H28V13H6V9ZM60 2L65 13H62V22Q74 20 74 10L79 6Q80 24 62 26V37H58V26Q40 24 41 6L46 10Q46 20 58 22V13H55Z"/>`,
   sanctum: `<path fill="#514580" d="M0 28L18 18L34 27L54 14L80 27L99 13L120 23V44H0Z"/>
     <path fill="#17142e" d="M0 27L19 32L16 14L23 18L26 4L29 18L36 14L32 33H88L84 14L91 18L94 4L97 18L104 14L101 32L120 27V44H0Z"/>
     <path fill="#b5a0ff" d="M18 22H34V25H18ZM86 22H102V25H86ZM42 34H78V37H42Z"/>

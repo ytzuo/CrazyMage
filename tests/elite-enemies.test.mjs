@@ -46,10 +46,10 @@ test('elite wave density delivers high-frequency elites across Race and scales c
 });
 
 test('map-themed elite affixes heavily favor each map signature pool while respecting exclusions', () => {
-  assert.equal(Object.keys(ELITE_AFFIX_SPECS).length, 9);
+  assert.equal(Object.keys(ELITE_AFFIX_SPECS).length, 11);
   assert.equal(SHARED_ELITE_AFFIXES.length, 3);
 
-  for (const mapId of ['sanctum', 'foundry', 'observatory']) {
+  for (const mapId of ['sanctum', 'foundry', 'observatory', 'temple']) {
     const mapPool = new Set(MAP_ELITE_AFFIXES[mapId]);
     assert.equal(mapPool.size, 2);
 

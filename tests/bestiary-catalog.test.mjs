@@ -4,13 +4,13 @@ import { CATALOG, demoModes, formHullKind, hasSpecialMechanic } from '../src/bes
 import { ELITE_AFFIX_SPECS, eliteSpec } from '../src/game/enemies/eliteRules.ts';
 import { bossKinds, enemySpec } from '../src/game/enemies/roster.ts';
 
-test('bestiary catalog covers every regular enemy, every Boss, and all 9 map/shared elite affixes', () => {
+test('bestiary catalog covers every regular enemy, every Boss, and all 11 map/shared elite affixes', () => {
   const normalEntries = CATALOG.filter(e => e.group === 'normal');
   const eliteEntries = CATALOG.filter(e => e.group === 'elite');
   const bossEntries = CATALOG.filter(e => e.group === 'boss');
 
   assert.equal(normalEntries.length, 10);
-  assert.equal(eliteEntries.length, 4);
+  assert.equal(eliteEntries.length, 5);
   assert.equal(bossEntries.length, 4);
   assert.ok(bossEntries.every(entry => entry.firstWave === 5));
 
@@ -30,7 +30,7 @@ test('bestiary catalog covers every regular enemy, every Boss, and all 9 map/sha
   }
 
   const expectedAffixes = Object.keys(ELITE_AFFIX_SPECS);
-  assert.equal(coveredAffixes.size, expectedAffixes.length, 'all 9 elite affixes must appear in bestiary');
+  assert.equal(coveredAffixes.size, expectedAffixes.length, 'all 11 elite affixes must appear in bestiary');
   for (const affix of expectedAffixes) {
     assert.ok(coveredAffixes.has(affix), `missing elite affix ${affix} in bestiary`);
   }
@@ -47,7 +47,7 @@ test('every bestiary entry and form has a unique display name and valid demo mod
       assert.ok(modes.includes('movement') && modes.length >= 2);
     }
   }
-  assert.equal(names.size, 37, '20 normal/variant + 9 elite + 8 boss forms = 37 total forms');
+  assert.equal(names.size, 39, '20 normal/variant + 11 elite + 8 boss forms = 39 total forms');
 });
 
 test('the Foundry Lord exposes both forms and all four attacks in the bestiary', () => {

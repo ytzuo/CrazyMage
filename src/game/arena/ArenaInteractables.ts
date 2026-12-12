@@ -1,3 +1,5 @@
+import { TempleWater } from './Temple';
+import { MapEvents, STRIKE } from './MapEvents';
 import type { BossKind } from '../enemies/roster';
 import Phaser from 'phaser';
 import { audioFor } from '../audio/GameAudio';
@@ -104,6 +106,12 @@ export interface InteractableCallbacks {
 export class ArenaInteractables {
   private mapId: ArenaMapId = DEFAULT_MAP;
   private spec: ArenaMapSpec = ARENA_MAP_SPECS[DEFAULT_MAP];
+  private readonly temple=new TempleWater();
+  healing=1;
+  flowAt(p:Direction,dir:Direction){
+    return this.mapId==='temple'&&!this.events.active?this.temple.speed(p,dir):1;
+  }
+  readonly events: MapEvents;
   private crystals: CrystalNode[] = [];
   private crystalById = new Map<number, CrystalNode>();
   private pendingDetonations: { x: number; y: number; color: number }[] = [];
@@ -142,6 +150,7 @@ export class ArenaInteractables {
     random: () => number = Math.random,
   ) {
     this.random = random;
+    this.events = new MapEvents(scene, random);
     this.atmosphereOverlay = scene.add
       .rectangle(ARENA.width / 2, ARENA.height / 2, ARENA.width, ARENA.height, this.atmosphereColor, 0)
       .setDepth(2);
@@ -233,6 +242,8 @@ export class ArenaInteractables {
   }
 
   reset(): void {
+    this.events.reset();
+    this.temple.reset();
     this.pendingDetonations.length = 0;
     for (const p of this.magmaPools) p.view.destroy();
     this.magmaPools.length = 0;
@@ -370,6 +381,16 @@ export class ArenaInteractables {
     return earliest;
   }
 
+  private readonly strikeCrystals = (points: readonly { x: number; y: number }[]) => {
+    for (const c of this.crystals) {
+      if (c.respawnMs > 0 || c.hp <= 0) continue;
+      if (points.some(p => Math.hypot(c.x-p.x,c.y-p.y) <= STRIKE + INTERACTABLES.crystalRadius)) {
+        c.hp = 0;
+        this.shatterCrystal(c);
+      }
+    }
+  };
+
   private shatterCrystal(c: CrystalNode, effects?: CombatEffects): void {
     c.respawnMs = INTERACTABLES.crystalRespawnMs;
     c.flashMs = 0;
@@ -425,6 +446,9 @@ export class ArenaInteractables {
     this.elapsed += delta;
     this.currentWave = wave;
 
+    this.events.update(delta, this.mapId, wave, player, enemies, this.strikeCrystals);
+    if (player.health.dead) return;
+
     // 1. Update visual crystal novae
     for (let i = this.novas.length - 1; i >= 0; i--) {
       const n = this.novas[i];
@@ -445,7 +469,8 @@ export class ArenaInteractables {
       const blastDmg = crystalDamage(wave);
       const kind = this.spec.crystalKind;
       for (const det of dets) {
-        if (kind === 'arcane') {
+        if(kind==='tide')this.temple.spring(det.x,det.y);
+        if (kind === 'arcane' || kind === 'tide') {
           enemies.shots.clearWithin(det.x, det.y, INTERACTABLES.crystalDetonateRadius);
         } else if (kind === 'magma') {
           this.spawnMagmaPool(det.x, det.y);
@@ -476,6 +501,7 @@ export class ArenaInteractables {
       }
     }
 
+    if(this.mapId==='temple')this.temple.update(this.scene,delta,player,this.events.active,this.healing);
     // 3. Update crystal hover, hit flash, and respawn timers
     const waveHp = crystalHealth(wave);
     for (let i = 0; i < this.crystals.length; i++) {
@@ -494,7 +520,7 @@ export class ArenaInteractables {
           c.spire.setVisible(true).setScale(1).setAlpha(1).setY(c.y).clearTint();
           c.barBg.setVisible(false);
           c.barFill.setVisible(false);
-          enemies.effects.empower(c.x, c.y, this.spec.crystalKind === 'magma' ? 'fire' : this.spec.crystalKind === 'frost' ? 'ice' : 'lightning');
+          enemies.effects.empower(c.x, c.y, this.spec.crystalKind === 'tide' ? 'water' : this.spec.crystalKind === 'magma' ? 'fire' : this.spec.crystalKind === 'frost' ? 'ice' : 'lightning');
         }
       } else {
         if (c.flashMs > 0) {
@@ -534,7 +560,12 @@ export class ArenaInteractables {
     }
 
     // 5. Update Foundry Thermal Vents
-    if (this.vents.length > 0) {
+    if (this.events.tide && this.ventPhase !== 'idle') {
+      this.ventPhase = 'idle';
+      this.ventPhaseMs = INTERACTABLES.ventIntervalMs;
+      for (const vent of this.vents) vent.fxView.setVisible(false);
+    }
+    if (this.vents.length > 0 && !this.events.tide) {
       this.updateVents(delta, player, enemies, wave);
       if (enemies.combatStopped || player.health.dead) return;
     }
@@ -820,6 +851,7 @@ export class ArenaInteractables {
 
   destroy(): void {
     this.clearObjects();
+    this.events.destroy();
     this.atmosphereOverlay?.destroy();
     this.atmosphereOverlay = null;
   }

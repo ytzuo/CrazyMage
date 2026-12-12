@@ -3,7 +3,7 @@ import type { GameMode } from '../modes.ts';
 import { WHIRLWIND, type EnemyKind, type EnemySpec } from './roster.ts';
 
 export type SharedEliteAffix = 'haste' | 'aegis' | 'fission';
-export type MapEliteAffix = 'vital' | 'resonant' | 'molten' | 'furnace' | 'frostbound' | 'astral';
+export type MapEliteAffix = 'vital' | 'resonant' | 'molten' | 'furnace' | 'frostbound' | 'astral' | 'veil' | 'drown';
 export type EliteAffix = SharedEliteAffix | MapEliteAffix;
 
 export interface EliteAffixSpec {
@@ -20,6 +20,7 @@ export interface EliteAffixSpec {
 export const SHARED_ELITE_AFFIXES: readonly SharedEliteAffix[] = ['haste', 'aegis', 'fission'];
 
 export const MAP_ELITE_AFFIXES: Readonly<Record<ArenaMapId, readonly [MapEliteAffix, MapEliteAffix]>> = {
+  temple: ['veil','drown'],
   sanctum: ['vital', 'resonant'],
   foundry: ['molten', 'furnace'],
   observatory: ['frostbound', 'astral'],
@@ -56,6 +57,8 @@ export const ELITE_AFFIX_SPECS: Readonly<Record<EliteAffix, EliteAffixSpec>> = {
     symbol: '❖',
     description: '死亡时分裂出两只子体并引发延迟冲击波。',
   },
+  veil: {id:'veil', name:'深海庇护',shortLabel:'水幕',map:'temple',color:0x54ecd5,hex:'#54ecd5',symbol:'◉',description:'周期展开水幕，来自圈外的伤害减半。'},
+  drown: {id:'drown',name:'溺水诅咒',shortLabel:'溺水',map:'temple',color:0x599fff,hex:'#599fff',symbol:'≋',description:'在玩家脚下召唤减速深水区，久留会受伤。'},
   vital: {
     id: 'vital',
     name: '电脉回生',

@@ -1,9 +1,9 @@
 import type { BossKind } from '../enemies/roster';
-export type ArenaMapId = 'sanctum' | 'foundry' | 'observatory';
-export type CrystalKind = 'arcane' | 'magma' | 'frost';
+export type ArenaMapId = 'sanctum' | 'foundry' | 'observatory' | 'temple';
+export type CrystalKind = 'arcane' | 'magma' | 'frost' | 'tide';
 export type AltarBuffId = 'haste' | 'aegis' | 'overcharge';
 
-export const ARENA_MAPS: readonly ArenaMapId[] = ['sanctum', 'foundry', 'observatory'];
+export const ARENA_MAPS: readonly ArenaMapId[] = ['sanctum', 'foundry', 'observatory', 'temple'];
 export const DEFAULT_MAP: ArenaMapId = 'sanctum';
 export const isArenaMap = (value: string): value is ArenaMapId => ARENA_MAPS.includes(value as ArenaMapId);
 
@@ -117,6 +117,15 @@ const CX = 1200;
 const CY = 900;
 
 export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
+  temple: {
+    id:'temple', name:'沉没神殿', shortName:'神殿', symbol:'≋', crystalKind:'tide',
+    bgHex:'#092430', accentHex:'#70f4df', borderColor:0x48b4ba, innerBorderColor:0x87e4d2,
+    parapetColor:0x256276, outerShadeColor:0x051724, minimapFill:'#15495865', minimapStroke:'#74f1df99',
+    crystals:[{x:520,y:580,color:0x48efda},{x:1200,y:300,color:0x50b9fa},{x:1880,y:580,color:0x48efda},
+      {x:520,y:1220,color:0x50b9fa},{x:1200,y:1500,color:0x48efda},{x:1880,y:1220,color:0x50b9fa}],
+    altars:[{x:790,y:900},{x:1610,y:900},{x:1200,y:530},{x:1200,y:1270}],
+    altarPool:['haste','aegis','overcharge'],vents:[],starflow:null,
+  },
   sanctum: {
     id: 'sanctum',
     name: '雷霆祭坛',
@@ -317,7 +326,7 @@ export function atmosphereTarget(
     };
   }
   const tier = Math.min(3, Math.floor(Math.max(0, wave - 1) / 5));
-  const baseOverlay = mapId === 'foundry' ? 0x963218 : mapId === 'observatory' ? 0x1d477a : 0x49398c;
+  const baseOverlay = mapId === 'temple' ? 0x096679 : mapId === 'foundry' ? 0x963218 : mapId === 'observatory' ? 0x1d477a : 0x49398c;
   return {
     overlayColor: baseOverlay,
     overlayAlpha: tier * 0.025,

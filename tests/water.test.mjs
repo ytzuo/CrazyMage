@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { WaterSpell, deposit } from '../src/game/spells/WaterSpell.ts';
+import { TempleWater, WhalePass } from '../src/game/arena/Temple.ts';
 import { initialBuild, compileBuild, applyUpgrade } from '../src/game/upgrades/build.ts';
 import { BuildStore } from '../src/game/upgrades/BuildStore.ts';
 
@@ -212,4 +213,37 @@ test('all 12 water upgrades compose cleanly and stay bounded in a sustained endl
     store.completeWave(1);
     assert.ok(store.pendingChoice.options.every(id => id.includes(school) || id.startsWith('passive.')));
   }
+});
+
+test('current reverses, pauses during the whale and a spring heals only five ticks', () => {
+  const sea = new TempleWater();
+  const pos = { x: 1200, y: 1250 + 115 * Math.sin(1200 / 310) };
+  let hp = 0;
+  const player = { view: pos, health: { heal(n) { hp += n; } } };
+  sea.spring(pos.x, pos.y);
+  assert.equal(sea.speed(pos, aim), 1.35);
+  for (let i = 0; i < 6; i++) sea.update(scene, 1000, player, true, 1);
+  assert.equal(hp, 15);
+  assert.equal(sea.time, 0);
+  sea.update(scene, 15000, player, false, 1);
+  assert.equal(sea.speed(pos, aim), 0.8);
+  sea.reset();
+  assert.equal(sea.time, 0);
+});
+
+test('whale gaps protect the player and each wave hits each eligible enemy once', () => {
+  const event = new WhalePass();
+  event.start(true, () => 0.25);
+  assert.equal(event.fronts.length, 4);
+  assert.equal(event.fronts[3].dir, -1);
+  assert.ok(Math.abs(event.fronts[3].gap - event.fronts[2].gap) < event.half * 2 - 36);
+  const e = enemy(1, 1200, 1200);
+  e.health.maximum = 100;
+  const boss = enemy(2, 1200, 1200, 'boss');
+  let damage = 0;
+  const sys = { enemies: [e, boss], hit(target, n) { assert.equal(target, e); damage += n; } };
+  const player = { view: { x: 1200, y: event.fronts[0].gap }, health: { dead: false }, hurt() { assert.fail('safe gap'); } };
+  const g = graphics();
+  for (let t = 0; t <= 12000; t += 25) event.step(t, player, sys, g.clear());
+  assert.equal(damage, 25);
 });

@@ -449,6 +449,8 @@ export class PreviewScene extends Phaser.Scene {
       } else if (form.elite === 'frostbound') {
         this.freeze();
         this.say('冻结打断寒霜律场蓄力 · 阻止展开减速场');
+      } else if(form.elite==='veil'||form.elite==='drown'){
+        this.system.hit(e,form.elite==='veil'?e.health.maximum*.15:e.health.maximum*2,{x:0,y:0});
       } else if (form.elite === 'astral') {
         this.system.hit(e, Math.max(1, Math.round(e.health.maximum * 0.12)), { x: 0, y: 0 });
         this.say('受击触发星穹折跃 · 观察星芒落点与反击星弹');
@@ -522,6 +524,8 @@ export class PreviewScene extends Phaser.Scene {
       else if (affix === 'molten') label = this.system.elites.trailCount > 0 ? `熔痕行者 · 场上 ${this.system.elites.trailCount} 处灼热熔痕` : '熔痕行者 · 移动铺设熔痕';
       else if (affix === 'furnace') label = e.health.current <= e.health.maximum * ELITE_CONFIG.furnaceThreshold ? '锻火狂涌 · 半血过热（移速 +35% · 易伤 +25%）' : '锻火狂涌 · 待压至半血触发过热';
       else if (affix === 'frostbound') label = this.system.elites.frostFieldCount > 0 ? '寒霜律场生效 · 玩家移速 -28%（星流带抵消）' : '寒霜律场 · 准备展开减速霜环';
+      else if(affix==='veil')label='深海庇护 · 水幕外伤害减半';
+      else if(affix==='drown')label='溺水诅咒 · 深水减速与持续伤害';
       else if (affix === 'astral') label = '星穹折跃 · 受击触发安全侧向瞬移';
     } else if (e && isBoss(e.spec.kind)) {
       if (e.spec.kind === 'weaver') {

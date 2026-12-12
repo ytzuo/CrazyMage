@@ -409,8 +409,9 @@ export class ArenaScene extends Phaser.Scene {
     const attack = this.movement.readAttack() ?? this.touchAim();
     const frostSlow = this.enemies.elites.playerSlowFactor(this.player.view.x, this.player.view.y, this.interactables.isOnStarflow);
     const movement=this.movement.read();
+    this.interactables.healing=this.builds.effectiveBuild.trial?.healing??1;
     const surfing = !!this.spell.water?.surfing;
-    this.player.speed = this.builds.effectiveBuild.player.speed * this.interactables.speedMultiplier * frostSlow * (this.spell.water?.speed(this.player.view) ?? 1);
+    this.player.speed = this.builds.effectiveBuild.player.speed * this.interactables.flowAt(this.player.view,movement) * this.interactables.speedMultiplier * frostSlow * (this.spell.water?.speed(this.player.view) ?? 1);
     this.player.update(surfing ? { x: 0, y: 0 } : movement, step, attack);
     this.enemies.playerDamageScale = this.interactables.damageMultiplier;
     let cooldownRate = this.interactables.cooldownRate;

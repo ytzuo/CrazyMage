@@ -175,10 +175,12 @@ export class EnemySystem {
     // Rotate through the arena's four edges, retaining a safe distance near walls.
     const firstEdge = this.spawnIndex++ % 4;
     for (let attempt = 0; attempt < 8; attempt++) {
-      const margin = ARENA.inset + spec.radius;
+      const event = this.interactables?.events;
+      const mx = (event?.spawnMargin(ARENA.width, ENEMY.spawnWarning) ?? ARENA.inset) + spec.radius;
+      const my = (event?.spawnMargin(ARENA.height, ENEMY.spawnWarning) ?? ARENA.inset) + spec.radius;
       const edge = (firstEdge + attempt) % 4;
-      const x = edge === 0 ? ARENA.width - margin : edge === 2 ? margin : margin + this.random() * (ARENA.width - margin * 2);
-      const y = edge === 1 ? ARENA.height - margin : edge === 3 ? margin : margin + this.random() * (ARENA.height - margin * 2);
+      const x = edge === 0 ? ARENA.width - mx : edge === 2 ? mx : mx + this.random() * (ARENA.width - mx * 2);
+      const y = edge === 1 ? ARENA.height - my : edge === 3 ? my : my + this.random() * (ARENA.height - my * 2);
       if (Phaser.Math.Distance.Squared(x, y, player.view.x, player.view.y) < 280 * 280) continue;
       return this.createEnemy(x, y, wave, spec, variant, ENEMY.spawnWarning, eliteAffix);
     }
@@ -626,6 +628,11 @@ export class EnemySystem {
         enemy.view.y += dy / distance * step;
       }
       const margin = ARENA.inset + spec.radius;
+      if(this.mapId==='temple' && this.interactables && !dashing && !enemy.burrowed){
+        const flow=this.interactables.flowAt(enemy.view,{x:enemy.view.x-oldX,y:enemy.view.y-oldY});
+        enemy.view.x=oldX+(enemy.view.x-oldX)*flow;
+        enemy.view.y=oldY+(enemy.view.y-oldY)*flow;
+      }
       // Actual voluntary travel drives the feet; wall clamping and knockback never do.
       const travelX = Phaser.Math.Clamp(enemy.view.x, margin, ARENA.width - margin) - oldX;
       const travelY = Phaser.Math.Clamp(enemy.view.y, margin, ARENA.height - margin) - oldY;
@@ -809,7 +816,7 @@ export class EnemySystem {
   }
 
   /** True means contact settled, including a block. Disable deriveEffects for plain return hits. */
-  hit(enemy: Enemy, damage: number, direction: Direction, source: DamageSource = 'spell', burn?: BurnSpec | null, periodic = false, ice?:IceEffectsSpec|null, shard=false, deriveEffects=true, channel?: DamageChannel): boolean {
+  hit(enemy: Enemy, damage: number, direction: Direction, source: DamageSource = 'spell', burn?: BurnSpec | null, periodic = false, ice?:IceEffectsSpec|null, shard=false, deriveEffects=true, channel?: DamageChannel, environmental=false): boolean {
     if (enemy.spawning > 0 || (!periodic && enemy.burrowed) || enemy.health.dead || !this.has(enemy) || damage <= 0) return false;
     if (!periodic && enemy.variant === 'guardian' && enemy.frozen === 0 && enemy.blockCooldown === 0 && this.random() < VARIANTS.blockChance) {
       enemy.blockCooldown = VARIANTS.blockCooldown;
@@ -818,9 +825,9 @@ export class EnemySystem {
       // Contact is settled even without damage: consume pierce/splash once, allow ice control.
       return true;
     }
-    if (this.playerDamageScale !== 1) damage *= this.playerDamageScale;
+    if (!environmental && this.playerDamageScale !== 1) damage *= this.playerDamageScale;
     if (isBoss(enemy.spec.kind)) damage *= this.bosses.damageMultiplier(enemy.id);
-    else if (enemy.elite) damage *= this.elites.damageTakenMultiplier(enemy);
+    else if (enemy.elite) damage *= this.elites.damageTakenMultiplier(enemy, environmental ? null : this.lastPlayer);
     if(deriveEffects && ice)this.applyIce(enemy,ice);
     if(deriveEffects && burn) this.ignite(enemy,burn,true);
     const shatter=deriveEffects && enemy.frozen>0 && enemy.frozenExecution;
@@ -898,6 +905,7 @@ export class EnemySystem {
     if (this.waves.defeat(enemy.wave)) {
       const bossDefeated = this.bossWaves.delete(enemy.wave);
       this.clearedDuringUpdate=true;
+      this.interactables?.events.finish(enemy.wave);
       this.onWaveClear(enemy.wave, bossDefeated);
     }
   }

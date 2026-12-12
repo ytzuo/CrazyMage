@@ -12,6 +12,10 @@ function conductor(x: number, y: number, scale: number) {
 }
 
 const skylines: Record<ArenaMapId, string> = {
+  temple: `<g fill="#0a2536" stroke="#396770" stroke-width="3">
+    <path d="M490 730L530 310L586 294L548 730ZM642 692V432L688 407V691ZM1360 699L1287 265L1363 289L1440 706ZM1194 694L1213 490L1260 480L1240 700Z"/>
+    <path d="M475 760L558 588L746 634L1034 711L1167 618L1270 644L1440 543V835Z"/></g>
+    ${Array.from({length:14},(_,i)=>`<circle class="sea-bubble" cx="${520+i*67}" cy="${600-i%4*83}" r="${3+i%6}" fill="none" stroke="#98fff3" stroke-width="2" style="animation-delay:-${i*1.39}s"/>`).join('')}`,
   sanctum: `${conductor(710,323,.74)}${conductor(1310,239,1.1)}${conductor(1168,432,.52)}
     <path fill="#121128" d="M0 485L185 536L346 705H0ZM408 702L583 561L685 598L811 574L921 723ZM1090 700L1166 599L1218 620L1440 487V725Z"/>
     <path fill="#625695" d="M583 561L685 598L811 574L718 609L627 589L641 608ZM1218 620L1440 487L1365 559L1377 540Z"/>`,
@@ -71,6 +75,18 @@ function strike(x: number, y: number, side: number, delay: number) {
 }
 
 const atmosphere: Record<ArenaMapId, string> = {
+  temple: `<path fill="#93fbea" opacity=".09" d="M700 0H800L600 730H300ZM870 0H910L834 694H633ZM1120 0H1320L1440 690H1000Z"/>
+    <g transform="translate(1090 360) rotate(-18) scale(1 .76)" fill="none">
+      <g class="sea-ring">
+        <circle r="285" stroke="#082737" stroke-width="42" stroke-dasharray="242 22 320 74 468 45 341 90"/>
+        <circle r="299" stroke="#77c6b7" stroke-width="3" stroke-dasharray="200 84 338 130" opacity=".48"/>
+        <circle r="281" stroke="#9ce8ce" stroke-width="12" stroke-dasharray="3 57" opacity=".27"/>
+      </g>
+    </g>
+    <g class="sea-shoal" fill="#83dbce" opacity=".5">
+      ${Array.from({length:12},(_,i)=>`<path transform="translate(${i*29} ${i*41%89}) scale(${.6+i%3*.22})" d="M-13 0Q-2 -10 9 -1L16 -6V6L9 1Q-2 10 -13 0Z"/>`).join('')}
+    </g>
+    <g class="sea-whale"><path fill="#071e30" d="M0 234Q35 158 194 193Q390 250 480 202Q516 157 584 170L538 211Q575 218 606 266Q531 263 484 231Q357 294 236 297L320 369Q240 360 175 301Q27 296 0 234Z"/><path fill="#377083" d="M17 246Q108 297 200 276Q94 314 17 246Z"/><circle cx="60" cy="240" r="3" fill="#a0ebdf"/></g>`,
   sanctum: `<g class="sky-mist" fill="#8375ca">
       <path d="M-150 0H1600V75L1350 107L1409 82L1165 115L1004 60L845 95L666 75L453 162L508 129L-150 190Z"/>
       <path d="M396 196L637 108L713 112L902 63L736 137L581 154ZM1014 131L1120 101L1213 140L1542 78L1242 169Z"/>

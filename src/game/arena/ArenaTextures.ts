@@ -34,6 +34,7 @@ function makeCanvas(
 // The atlas characters and the arena share a dry, offset print on dark stock.
 // Keep the floor low-contrast so even the smallest projectile reads above it.
 const stock = {
+  temple: {paper:'#174052',shadow:'#103346',ink:'#092332',foil:'#72e2d1',line:'#f7d9a0'},
   sanctum: { paper: '#302c50', shadow: '#24213e', ink: '#151329', foil: '#b5a2ff', line: '#9ee6ff' },
   foundry: { paper: '#402b2b', shadow: '#352427', ink: '#251c24', foil: '#ee8751', line: '#ffce76' },
   observatory: { paper: '#23324a', shadow: '#202941', ink: '#161e32', foil: '#8bc7e6', line: '#f8d3a1' },
@@ -45,7 +46,7 @@ function cut(c: CanvasRenderingContext2D, color: string, d: string): void {
 }
 
 function paintPaperFloor(c: CanvasRenderingContext2D, size: number, id: ArenaMapId): void {
-  const { ink, paper, shadow, foil } = stock[id];
+  const { ink, paper, shadow, foil, line } = stock[id];
   const tile = ARENA.tile;
   let seed = 712;
   const rand = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
@@ -64,7 +65,11 @@ function paintPaperFloor(c: CanvasRenderingContext2D, size: number, id: ArenaMap
       cut(c, foil, `M0 ${chip}L${chip} 0H76L${chip} 2L2 ${chip}L0 60Z`);
       c.translate(40, 40);
       c.rotate(Math.floor(rand() * 4) * Math.PI / 2);
-      if (id === 'foundry') {
+      if (id === 'temple') {
+        c.globalAlpha=.13;
+        cut(c,foil,'M-40 12Q-20 -6 0 10T40 6Q20 32 0 14T-40 12Z');
+        if(rand()>.72)cut(c,line,'M-18 -6L-33 -24L-24 -29L-17 -12L-19 -32L-8 -29Z');
+      } else if (id === 'foundry') {
         c.globalAlpha = .42;
         cut(c, ink, 'M-34 -32L-31 -35L-27 -32L-30 -28ZM28 31L31 28L34 31L31 34Z');
         c.globalAlpha = .12;
@@ -124,7 +129,10 @@ function paintBookplate(c: CanvasRenderingContext2D, id: ArenaMapId): void {
     }
   }
   c.globalAlpha = .2;
-  if (id === 'sanctum') {
+  if (id === 'temple') {
+    cut(c,line,'M0 -116L19 -66H7V0Q55 -3 60 -47L46 -46L76 -90L89 -38L75 -44Q73 12 7 21V98L0 117L-7 98V21Q-73 12 -75 -44L-89 -38L-76 -90L-46 -46L-60 -47Q-55 -3 -7 0V-66H-19Z');
+    cut(c,foil,'M-110 24Q-73 -2 -36 31T46 34T110 26Q92 18 51 46T-36 42T-110 24Z');
+  } else if (id === 'sanctum') {
     for (const side of [-1, 1]) {
       c.save();
       c.scale(side, 1);

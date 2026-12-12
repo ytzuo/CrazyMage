@@ -19,6 +19,7 @@ interface EliteState {
   aegisShell: Phaser.GameObjects.Image | null;
   shieldBar: Phaser.GameObjects.Rectangle | null;
   orbs: [Phaser.GameObjects.Image, Phaser.GameObjects.Image] | null;
+  submergedMs:number;
   timerMs: number;
   windupMs: number;
   windupView: Phaser.GameObjects.Image | null;
@@ -139,7 +140,8 @@ export class EliteCombat {
       aegisShell,
       shieldBar,
       orbs,
-      timerMs: initialTimer,
+      submergedMs:0,
+      timerMs: affix==='veil'?6000:affix==='drown'?2300:initialTimer,
       windupMs: 0,
       windupView: null,
       shieldRechargeMs: 0,
@@ -189,13 +191,18 @@ export class EliteCombat {
     return mult;
   }
 
-  damageTakenMultiplier(target: Enemy): number {
+  damageTakenMultiplier(target: Enemy, player?: Player | null): number {
     const s = this.states.get(target.id);
+    if(s?.affix==='veil' && s.windupMs>0 && player &&
+      Math.hypot(player.view.x-target.view.x,player.view.y-target.view.y)>150)return .5;
     return s?.overheated ? ELITE_CONFIG.furnaceVulnerability : 1;
   }
 
   /** Observatory Frostbound slowing fields; cleanly negated while riding Starflow lanes. */
   playerSlowFactor(px: number, py: number, onStarflow: boolean): number {
+    for(const s of this.states.values()){
+      if(s.affix==='drown'&&s.windupView&&s.windupMs<=5000&&Math.hypot(px-s.windupView.x,py-s.windupView.y)<=140)return .7;
+    }
     if (onStarflow || this.frostFields.length === 0) return 1;
     const r2 = (ELITE_CONFIG.frostRadius + PLAYER.radius * 0.4) ** 2;
     for (let i = 0; i < this.frostFields.length; i++) {
@@ -299,6 +306,39 @@ export class EliteCombat {
         s.orbs[1].setPosition(-Math.cos(a) * orbitR, -Math.sin(a) * orbitR * 0.75 - 4);
       }
 
+      if(s.affix==='veil'||s.affix==='drown'){
+        const veil=s.affix==='veil';
+        if(e.frozen<=0)s.timerMs-=delta;
+        if(s.timerMs<=0&&!s.windupView){
+          s.timerMs=veil?6000:8500;
+          s.windupMs=veil?3000:6000;
+          const p=veil?e.view:player.view;
+          s.windupView=this.scene.add.image(p.x,p.y,'elite-pulse-ring')
+            .setDisplaySize(veil?300:280,veil?300:280).setDepth(6).setTint(veil?0x63ffe5:0x60adff);
+        }
+        const field=s.windupView;
+        if(field){
+          s.windupMs-=delta;
+          if(veil)field.setPosition(e.view.x,e.view.y);
+          field.setAlpha(!veil&&s.windupMs>5000?.3+.2*Math.sin(this.elapsed*.02):.85);
+          const dx=player.view.x-field.x,dy=player.view.y-field.y,d=Math.hypot(dx,dy);
+          if(!veil){
+            if(d>140||s.windupMs>5000)s.submergedMs=0;
+            else if((s.submergedMs+=delta)>=2000){
+              player.hurt(8,field.x,field.y,150);
+              s.submergedMs-=1000;
+            }
+          }
+          if(s.windupMs<=0){
+            if(veil){
+              this.spawnPulse(e.view.x,e.view.y,150,0x56eadd,350);
+              if(d<=150)player.moveTo(player.view.x+80*(d?dx/d:1),player.view.y+80*(d?dy/d:0));
+            }
+            field.destroy();s.windupView=null;s.submergedMs=0;
+          }
+        }
+        continue;
+      }
       if (e.frozen > 0) continue;
 
       if (s.affix === 'aegis') {
