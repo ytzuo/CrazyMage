@@ -30,6 +30,13 @@ Thumbs.db
 /artifacts/*.jpeg
 /artifacts/*.webp
 
+# Local art drafts, individual sprite exports and previews
+/generated_images/
+/assets/inkbook/png/
+/assets/inkbook/preview/
+/artifacts/skill-preview/
+/artifacts/audio-drafts/water-preview.wav
+
 # Tauri desktop & Android build outputs and signing keys
 src-tauri/target/
 src-tauri/gen/
