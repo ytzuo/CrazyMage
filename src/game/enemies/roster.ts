@@ -94,6 +94,13 @@ export function enemyKind(wave: number, index: number): EnemyKind {
 }
 export function enemySpec(kind: EnemyKind, wave: number, mode: GameMode = 'race'): EnemySpec {
   const base=ENEMY_TYPES[kind], growth=waveDifficulty(wave,mode);
-  return Object.freeze({...base, health:Math.round(base.health*growth.health),damage:Math.round(base.damage*growth.damage),speed:base.speed*growth.speed});
+  const veteran = isBoss(kind) && wave >= 10;
+  return Object.freeze({
+    ...base,
+    health: Math.round(base.health * growth.health),
+    damage: Math.round(base.damage * growth.damage * (veteran ? 1.08 : 1)),
+    speed: base.speed * growth.speed,
+    cooldown: veteran ? Math.round(base.cooldown * (wave >= 15 ? 0.85 : 0.9)) : base.cooldown,
+  });
 }
 export const ENEMY_SHOTS = {maximum:32, speed:210, radius:7, lifetime:3200} as const;

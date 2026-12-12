@@ -1,3 +1,4 @@
+import { bossRestMs } from './difficulty';
 import Phaser from 'phaser';
 import { audioFor } from '../audio/GameAudio';
 import { ARENA, PLAYER, type Direction } from '../config';
@@ -661,7 +662,7 @@ export class AstrolabeCombat {
     f.move = null;
     f.enemy.windup = 0;
     f.timer = f.enraged ? ASTROLABE.enragedVent : ASTROLABE.vent;
-    f.enemy.cooldown = ASTROLABE.rest;
+    f.enemy.cooldown = bossRestMs(f.enemy);
     this.releaseIfClear(f);
   }
 
@@ -758,7 +759,7 @@ export class AstrolabeCombat {
     f.phase = 'idle';
     f.move = null;
     f.enemy.windup = 0;
-    f.enemy.cooldown = Math.max(f.enemy.cooldown, ASTROLABE.rest);
+    f.enemy.cooldown = Math.max(f.enemy.cooldown, bossRestMs(f.enemy));
   }
 
   remove(id: number): void {

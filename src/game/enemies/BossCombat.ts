@@ -1,3 +1,4 @@
+import { bossRestMs } from './difficulty';
 import Phaser from 'phaser';
 import { AstrolabeCombat } from './AstrolabeCombat';
 import { WeaverCombat } from './WeaverCombat';
@@ -166,7 +167,7 @@ export class BossCombat {
   }
   private recover(f:Fight):void {
     f.phase='recover';f.move=null;f.enemy.windup=0;f.exposure=f.enraged?GUARDIAN.enragedExposure:GUARDIAN.exposure;
-    f.enemy.cooldown=GUARDIAN.rest;if(!f.zones.length)this.release(f);
+    f.enemy.cooldown=bossRestMs(f.enemy);if(!f.zones.length)this.release(f);
   }
   private recycleFeedback(f:Fight,delta:number):void {
     for(let i=f.zones.length-1;i>=0;i--){const z=f.zones[i];if(!z.resolved)continue;z.wait-=delta;const fade=Math.max(0,1+z.wait/GUARDIAN.feedback);const expand=1+(1-fade)*0.14;z.view.setAlpha(fade).setScale(z.baseScaleX*expand,z.baseScaleY*expand);if(z.wait<=-GUARDIAN.feedback){z.view.destroy();f.zones.splice(i,1);}}
@@ -192,7 +193,7 @@ export class BossCombat {
   cancel(id:number):void {
     this.weavers.cancel(id);this.astrolabes.cancel(id);this.foundries.cancel(id);
     const f=this.fights.get(id);if(!f)return;this.clearZones(f);this.release(f);
-    f.move=null;f.dashTime=0;f.phase=f.exposure>0?'recover':'idle';f.enemy.windup=0;f.enemy.cooldown=Math.max(f.enemy.cooldown,GUARDIAN.rest);
+    f.move=null;f.dashTime=0;f.phase=f.exposure>0?'recover':'idle';f.enemy.windup=0;f.enemy.cooldown=Math.max(f.enemy.cooldown,bossRestMs(f.enemy));
   }
   private clearZones(f:Fight):void {for(const zone of f.zones)zone.view.destroy();f.zones.length=0;}
   private release(f:Fight):void {this.reserved-=f.reservation;f.reservation=0;}

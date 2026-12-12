@@ -1,3 +1,4 @@
+import { bossRestMs } from '../src/game/enemies/difficulty';
 import { UltimateSpell } from '../src/game/ultimates/UltimateSpell';
 import { WEAVER, weaverDestination, weaverRay } from '../src/game/enemies/WeaverRules';
 import type { BossCombat } from '../src/game/enemies/BossCombat';
@@ -71,7 +72,7 @@ function preview():void {
       this.system.waveClock.wave=15;this.system.waveClock.scheduleNext(1e9);
       previewBoss=spawn(this.system,'weaver',1450,900);this.cameras.main.centerOn(1250,900);
       this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{if(p.isDown)this.player.view.setPosition(p.worldX,p.worldY);});
-      result.textContent='拖动玩家观察：换位 → 双裂隙切线 → 三枚往返魔核。每套攻击后休息五秒。';
+      result.textContent='拖动玩家观察：换位 → 双裂隙切线 → 魔核回收 → 虚空坍缩。第 15 波每套攻击后休息 4.25 秒，半血后为 3.75 秒。';
     }
     update(_time:number,delta:number):void {
       this.player.health.reset();this.system.update(Math.min(delta,50),this.player);
@@ -101,8 +102,8 @@ function checks():void {
       const state=(e:Enemy)=>weaver.inspect(e.id)!;
       const tick=(ms:number)=>system.update(ms,player);
       const begin=(half=false)=>{const e=fresh(half);e.cooldown=0;tick(1);return e;};
-      const startLines=()=>{const e=begin();tick(800);tick(800);tick(5000);return e;};
-      const startOrbs=()=>{const e=startLines();tick(1000);tick(1400);tick(5000);return e;};
+      const startLines=()=>{const e=begin();tick(800);tick(800);tick(e.cooldown);return e;};
+      const startOrbs=()=>{const e=startLines();tick(1000);tick(1400);tick(e.cooldown);return e;};
       try {
         check(isBoss('weaver')&&isBoss('boss')&&!isBoss('priest'),'shared boss identity');
         check(enemySpec('weaver',10).health/ enemySpec('boss',10).health>.749&&enemySpec('weaver',10).health/ enemySpec('boss',10).health<.751,'75% guardian health');
@@ -113,9 +114,9 @@ function checks():void {
         check(player.health.current===hp&&state(e).lines.length===0,'normal teleport caused damage or ghost');
         const before=e.health.current;system.hit(e,10,{x:0,y:0});check(e.health.current===before-10&&state(e).phase==='landing','teleport immunity or ordinary-hit interruption');
         const landed=[e.view.x,e.view.y];tick(799);check(e.view.x===landed[0]&&e.cooldown===0,'landing pause shortened');tick(1);
-        check(e.cooldown===5000&&weaver.activeCount===0,'teleport recovery missing');player.view.setPosition(e.view.x+300,e.view.y);
-        tick(4999);check(state(e).last==='teleport','teleport rest below five seconds');tick(1);check(state(e).last==='lines','moves failed to rotate');
-        reports.push('shared boss identity, 75% health; locked 800ms teleport, always damageable, landing pause and full five-second rest');
+        check(e.cooldown===bossRestMs(e)&&weaver.activeCount===0,'teleport recovery missing');player.view.setPosition(e.view.x+300,e.view.y);
+        tick(e.cooldown-1);check(state(e).last==='teleport','teleport rest ended early');tick(1);check(state(e).last==='lines','moves failed to rotate');
+        reports.push('shared boss identity, 75% health; locked 800ms teleport, always damageable, landing pause and wave-scaled rest');
 
         e=startLines();check(state(e).lines.length===2&&state(e).phase==='lines','two lines missing');
         const castingHP=e.health.current;system.hit(e,10,{x:0,y:0});
@@ -126,7 +127,7 @@ function checks():void {
         check(JSON.stringify(state(e).lines.map(l=>[l.x,l.y,l.endX,l.endY]))===locked,'line followed player');
         tick(1);check(player.health.current<warnHP&&state(e).lines.every(l=>l.active&&l.life===1400),'active line geometry / lifetime failed');
         tick(1399);check(state(e).phase==='lines','line lifetime too short');tick(1);
-        check(weaver.lineCount===0&&e.cooldown===5000,'lines leaked or rest started early');
+        check(weaver.lineCount===0&&e.cooldown===bossRestMs(e),'lines leaked or rest started early');
         reports.push('two fixed parallel lines, endpoint sigils; warning safe for 1000ms, active strip for 1400ms, then full rest');
 
         e=startOrbs();check(state(e).phase==='orb-warning'&&state(e).orbs.length===WEAVER.orbsNormal,'five orbs missing');
@@ -139,7 +140,7 @@ function checks():void {
         tick(1);check(state(e).orbs.every(o=>o.stage==='return'&&o.time===0),'return began incorrectly');
         player.reset();player.view.setPosition(origin.x,origin.y);const returnHP=player.health.current;
         tick(WEAVER.orbReturnTravel-1);check(state(e).phase==='orbs'&&player.health.current<returnHP,'return leg missed swept collision');
-        tick(1+WEAVER.collapseFeedback);check(weaver.orbCount===0&&e.cooldown===5000,'return cleanup / rest failed');
+        tick(1+WEAVER.collapseFeedback);check(weaver.orbCount===0&&e.cooldown===bossRestMs(e),'return cleanup / rest failed');
         e=startOrbs();tick(WEAVER.orbWarning);tick(900);system.freeze(e,1000,false);
         check(weaver.orbCount===0&&weaver.activeCount===0,'freeze leaked travelling orbs / paths');
         reports.push('five locked rays (7 enraged): 950ms warning, 1350ms out, 600ms pause+apex burst, 950ms curved return + recall nova; swept collision on both legs and cleanup');
@@ -147,7 +148,7 @@ function checks():void {
         e=begin(true);check(state(e).visibleArms===6,'half health did not reveal six arms');tick(800);
         check(state(e).ghost&&state(e).lines.length===1&&state(e).lines[0].wait===1000&&state(e).timer===1200,'ghost supplemental line lost full warning');
         const supplemental=JSON.stringify(state(e).lines[0]);tick(999);check(state(e).ghost&&!state(e).lines[0].active,'ghost damaged early');tick(1);tick(1400);
-        check(!state(e).ghost&&weaver.lineCount===0&&e.cooldown===5000,'ghost duplicated / did not expire');
+        check(!state(e).ghost&&weaver.lineCount===0&&e.cooldown===bossRestMs(e),'ghost duplicated / did not expire');
         check(!!supplemental,'ghost line snapshot');
         e=begin(true);tick(800);system.freeze(e,1000,false);
         check(weaver.lineCount===0&&weaver.ghostCount===0&&weaver.markerCount===0&&weaver.activeCount===0,'freeze failed to cancel full cast');

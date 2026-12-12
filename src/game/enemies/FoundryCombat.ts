@@ -1,3 +1,4 @@
+import { bossRestMs } from './difficulty';
 import Phaser from 'phaser';
 import { FOUNDRY_ATTACK_ART, foundryWarningAlpha, prepareFoundryAttackTextures } from '../art/FoundryAttackTextures';
 import { audioFor } from '../audio/GameAudio';
@@ -303,7 +304,7 @@ export class FoundryCombat {
     }
     fight.attack = null;
     fight.enemy.windup = 0;
-    fight.enemy.cooldown = FOUNDRY.rest;
+    fight.enemy.cooldown = bossRestMs(fight.enemy);
     this.activeAttacks--;
     if (fight.enemy.view.scene) fight.rig.pose();
   }

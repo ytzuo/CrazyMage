@@ -1,3 +1,4 @@
+import { bossRestMs } from '../src/game/enemies/difficulty';
 import { GUARDIAN, guardianContains, guardianEndpoint } from '../src/game/enemies/GuardianRules';
 import { UltimateSpell } from '../src/game/ultimates/UltimateSpell';
 import Phaser from 'phaser';
@@ -99,25 +100,25 @@ function checks():void {
         check(JSON.stringify(state(e).zones.map(z=>[z.x,z.y,z.angle]))===JSON.stringify(JSON.parse(zone).map((z:{x:number;y:number;angle:number})=>[z.x,z.y,z.angle])),'sweep tracked player');
         tick(1);check(player.health.current===hp&&state(e).exposure===1800,'rear escape or exposure failed');
         const before=e.health.current;system.hit(e,10,{x:0,y:0});check(Math.abs(e.health.current-before+13)<1e-6,'exposure did not amplify damage');
-        player.view.setPosition(e.view.x+190,e.view.y);tick(1800);check(state(e).exposure===0&&e.cooldown===3200&&combat.zoneCount===0,'exposure / impact did not expire');
+        player.view.setPosition(e.view.x+190,e.view.y);tick(1800);check(state(e).exposure===0&&e.cooldown===bossRestMs(e)-1800&&combat.zoneCount===0,'exposure / impact did not expire');
         const normal=e.health.current;system.hit(e,10,{x:0,y:0},'spell',null,true);check(e.health.current===normal-10,'armour added unintended immunity or damage');
-        tick(3199);check(state(e).move===null,'next attack began before five seconds');tick(1);check(state(e).move==='stomp','near attacks did not alternate');
+        tick(e.cooldown-1);check(state(e).move===null,'next attack began before recovery ended');tick(1);check(state(e).move==='stomp','near attacks did not alternate');
         player.view.setPosition(600,600);tick(1300);check(state(e).zones.filter(z=>!z.resolved).length===3&&state(e).zones.every(z=>z.resolved||z.wait===1000),'stomp omitted crack warnings');
         tick(999);check(state(e).phase==='attack','cracks resolved early');tick(1);check(state(e).phase==='recover','cracks did not finish');
-        reports.push('locked sweep / rear escape; near attacks alternate; stomp has three fully warned cracks; 1.3x exposure then normal damage; full five-second rest');
+        reports.push('locked sweep / rear escape; near attacks alternate; stomp has three fully warned cracks; 1.3x exposure then normal damage; wave-scaled rest');
 
         e=fresh(460);e.cooldown=0;tick(1);check(state(e).move==='rupture'&&state(e).zones.length===3,'normal rupture lost zones');
         check(state(e).zones[0].x<state(e).zones[1].x&&state(e).zones[1].x<state(e).zones[2].x,'rupture is not near-to-far');
         const locked=state(e).zones.map(z=>[z.x,z.y]);player.view.setPosition(1600,600);tick(1400);
         check(JSON.stringify(state(e).zones.map(z=>[z.x,z.y]))===JSON.stringify(locked),'rupture followed player');
-        tick(450);check(state(e).phase==='attack','rest began before last blast');tick(450);check(state(e).phase==='recover'&&e.cooldown===5000,'last blast did not start full rest');
-        tick(5000);tick(1);check(state(e).move==='charge','far pattern did not alternate to charge');
+        tick(450);check(state(e).phase==='attack','rest began before last blast');tick(450);check(state(e).phase==='recover'&&e.cooldown===bossRestMs(e),'last blast did not start full rest');
+        tick(e.cooldown);tick(1);check(state(e).move==='charge','far pattern did not alternate to charge');
         const warning=state(e).zones[0];player.view.setPosition(e.view.x-200,e.view.y-180);tick(1300);check(state(e).phase==='dash','charge started before / after warning');
         const chargeHp=player.health.current;tick(1100);check(player.health.current===chargeHp&&state(e).phase==='recover','lateral charge escape failed');
         check(e.view.x>=150&&e.view.x<=2250&&e.view.y>=150&&e.view.y<=1650,'charge escaped arena');
-        check(warning.shape==='lane'&&e.cooldown===5000,'charge missing lane or recovery');
+        check(warning.shape==='lane'&&e.cooldown===bossRestMs(e),'charge missing lane or recovery');
         reports.push('three locked near-to-far blasts; rest after final blast; locked charge can be dodged sideways and respects walls');
-        e=fresh(500);e.cooldown=0;tick(1);player.view.setPosition(700,500);tick(2300);player.view.setPosition(1500,900);tick(5000);tick(1);tick(1300);
+        e=fresh(500);e.cooldown=0;tick(1);player.view.setPosition(700,500);tick(2300);player.view.setPosition(1500,900);tick(e.cooldown);tick(1);tick(1300);
         const impactHp=player.health.current;tick(1100);check(player.health.current===impactHp-e.spec.damage,'charge tunneled through player');
         tick(100);check(player.health.current===impactHp-e.spec.damage,'charge hit more than once');
         const sector={shape:'sector' as const,x:0,y:0,radius:180,angle:Math.PI*2-.1,length:0};
@@ -130,14 +131,14 @@ function checks():void {
 
 
         e=fresh(500,true);e.cooldown=0;tick(1);check(state(e).zones.length===4,'enraged rupture requires four zones');
-        player.view.setPosition(700,500);tick(2750);check(state(e).phase==='recover'&&state(e).exposure===2200&&e.cooldown===5000,'enraged rest / exposure was shortened');
+        player.view.setPosition(700,500);tick(2750);check(state(e).phase==='recover'&&state(e).exposure===2200&&e.cooldown===bossRestMs(e),'enraged rest / exposure was shortened');
         e=fresh(190,true);e.cooldown=0;tick(1);player.view.setPosition(700,500);tick(5000);
         check(state(e).phase==='attack'&&state(e).stage===1&&state(e).zones.some(z=>!z.resolved&&z.wait===1100),'long delta consumed second sweep telegraph');
         tick(1100);check(state(e).phase==='recover','double sweep never finished');
-        e=fresh(500,true);e.cooldown=0;tick(1);player.view.setPosition(700,500);tick(2750);player.view.setPosition(1650,900);tick(5000);tick(1);tick(1300);tick(1100);
+        e=fresh(500,true);e.cooldown=0;tick(1);player.view.setPosition(700,500);tick(2750);player.view.setPosition(1650,900);tick(e.cooldown);tick(1);tick(1300);tick(1100);
         check(state(e).phase==='attack'&&state(e).stage===1&&state(e).zones.some(z=>z.wait===1300),'enraged charge stomp has no complete warning');
         player.view.setPosition(700,500);tick(1300);check(state(e).phase==='recover','charge stomp never recovered');
-        reports.push('half-health four blasts, double sweep and charge stomp; follow-ups keep full warnings after long frames; 2.2s exposure and 5s rest');
+        reports.push('half-health four blasts, double sweep and charge stomp; follow-ups keep full warnings after long frames; 2.2s exposure and 3.75s rest');
 
         e=fresh(500);e.cooldown=0;tick(1);system.hit(e,1,{x:0,y:0});check(combat.zoneCount===3,'normal hit interrupted guardian attack');
         system.freeze(e,1000,false);check(combat.zoneCount===0&&combat.reservedCount===0,'freeze retained warnings / reservations');

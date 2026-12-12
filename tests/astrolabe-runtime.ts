@@ -1,3 +1,4 @@
+import { bossRestMs } from '../src/game/enemies/difficulty';
 import Phaser from 'phaser';
 import { Player } from '../src/game/entities/Player';
 import { EnemySystem, type Enemy } from '../src/game/enemies/EnemySystem';
@@ -119,7 +120,7 @@ class AstrolabeTestScene extends Phaser.Scene {
       check([5, 10, 15, 20, 25, 30].every(wave => bossKinds(wave, () => 0.625).includes('astrolabe')), 'astrolabe is available on every Boss wave');
       check(isBoss('astrolabe'), 'astrolabe isBoss');
 
-      // 2. Ring Tide normal (2 stages: outer annulus -> inner core -> vent + 5000ms rest)
+      // 2. Ring Tide normal (2 stages: outer annulus -> inner core -> vent + wave-scaled rest)
       let e = reset(false);
       e.cooldown = 0;
       tick(50);
@@ -134,7 +135,7 @@ class AstrolabeTestScene extends Phaser.Scene {
       player.view.setPosition(e.view.x + 260, e.view.y);
       tick(ASTROLABE.ringInnerWarning);
       check(player.health.current === hpSafe, 'ring inner core dodge failed');
-      check(astro.inspect(e.id)?.phase === 'vent' && e.cooldown === ASTROLABE.rest, 'ring enters vent with 5s rest');
+      check(astro.inspect(e.id)?.phase === 'vent' && e.cooldown === bossRestMs(e), 'ring enters vent with wave-scaled rest');
 
       // 3. Ring Tide enraged adds 3rd outer annulus stage
       e = reset(true);
@@ -144,7 +145,7 @@ class AstrolabeTestScene extends Phaser.Scene {
       tick(ASTROLABE.ringInnerWarning);
       check(astro.inspect(e.id)?.phase === 'ring' && astro.inspect(e.id)?.stage === 2, 'enraged ring stage 2 missing');
       tick(ASTROLABE.ringThirdWarning);
-      check(astro.inspect(e.id)?.phase === 'vent' && e.cooldown === ASTROLABE.rest, 'enraged ring vent/rest failed');
+      check(astro.inspect(e.id)?.phase === 'vent' && e.cooldown === bossRestMs(e), 'enraged ring vent/rest failed');
 
       // 4. Orbital Sweep warning -> active rotation -> slow reduces angular speed
       e = reset(true);
@@ -184,7 +185,7 @@ class AstrolabeTestScene extends Phaser.Scene {
         check(!!res?.shattered, 'anchor failed to shatter');
       }
       check(system.anchorCount === 0, 'shattered anchors not removed');
-      check(astro.inspect(e.id)?.phase === 'vent' && e.cooldown === ASTROLABE.rest, 'shattering all anchors should end move early into vent');
+      check(astro.inspect(e.id)?.phase === 'vent' && e.cooldown === bossRestMs(e), 'shattering all anchors should end move early into vent');
       check(system.kills === killsBefore && system.waves.remaining(15) === waveRemBefore, 'anchor break must not inflate kills or wave ledger');
 
       // 6. Freeze cancels active Prism Matrix & anchors cleanly

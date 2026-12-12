@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enemyKind, enemySpec, ENEMY_TYPES, WHIRLWIND, BURROWER } from '../src/game/enemies/roster.ts';
+import { isBoss, enemyKind, enemySpec, ENEMY_TYPES, WHIRLWIND, BURROWER } from '../src/game/enemies/roster.ts';
 import { HOOK, hookEndpoint, hookPullTarget } from '../src/game/enemies/HookRules.ts';
 import { ARENA, PLAYER } from '../src/game/config.ts';
 import { rollVariant } from '../src/game/enemies/variants.ts';
@@ -53,7 +53,7 @@ test('fragile enemies trade health for range or speed; brutes retain size and po
   for(const kind of Object.keys(ENEMY_TYPES)) {
     const spec=enemySpec(kind,1000),base=ENEMY_TYPES[kind];
     assert.equal(spec.health,Math.round(base.health*growth.health));
-    assert.equal(spec.damage,Math.round(base.damage*growth.damage));
+    assert.equal(spec.damage,Math.round(base.damage*growth.damage*(isBoss(kind)?1.08:1)));
     assert.equal(spec.speed,base.speed*growth.speed);assert.equal(spec.radius,base.radius);
     assert.ok(Object.isFrozen(spec));
   }

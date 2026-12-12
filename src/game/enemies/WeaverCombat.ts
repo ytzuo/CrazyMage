@@ -1,3 +1,4 @@
+import { bossRestMs } from './difficulty';
 import Phaser from 'phaser';
 import { ARENA, PLAYER } from '../config';
 import { segmentCircleHit } from '../combat/collision';
@@ -316,7 +317,7 @@ export class WeaverCombat {
     }
   }
   private recover(f:Fight):void {
-    this.clear(f);f.phase='idle';f.enemy.windup=0;f.enemy.cooldown=WEAVER.rest;
+    this.clear(f);f.phase='idle';f.enemy.windup=0;f.enemy.cooldown=bossRestMs(f.enemy);
   }
   pose(enemy:Enemy):void {
     const f=this.fights.get(enemy.id);if(!f)return;
@@ -363,7 +364,7 @@ export class WeaverCombat {
     if(f.reserved){this.reserved--;f.reserved=false;}
   }
   cancel(id:number):void {
-    const f=this.fights.get(id);if(!f)return;this.clear(f);f.phase='idle';f.enemy.windup=0;f.enemy.cooldown=Math.max(f.enemy.cooldown,WEAVER.rest);
+    const f=this.fights.get(id);if(!f)return;this.clear(f);f.phase='idle';f.enemy.windup=0;f.enemy.cooldown=Math.max(f.enemy.cooldown,bossRestMs(f.enemy));
   }
   remove(id:number):void {const f=this.fights.get(id);if(!f)return;this.cancel(id);f.rig.destroy();this.fights.delete(id);}
   reset():void {for(const id of this.fights.keys())this.remove(id);}
