@@ -8,10 +8,10 @@ export const crest = `<svg class="launch-crest" viewBox="0 0 240 36" fill="none"
 
 // Small silhouettes in the palette of each arena. They never instantiate a map or renderer.
 const landmarks: Record<ArenaMapId, string> = {
-  sanctum: `<path fill="#385c4e" d="M0 24L17 15L35 23L54 12L73 19L97 9L120 21V42H0Z"/>
-    <path fill="#162e29" d="M0 15L22 26V11H28V29L48 33H72L92 29V11H98V26L120 15V44H0Z"/>
-    <path fill="#769c77" d="M20 10H30V13H20ZM90 10H100V13H90ZM42 32H78V35H42ZM36 36H84V39H36Z"/>
-    <path fill="#76dcac" d="M60 3L69 15L60 29L51 15Z"/><path fill="#ccffe0" d="M60 3V16L51 15Z"/><path fill="#34987e" d="M60 16L69 15L60 29Z"/>`,
+  sanctum: `<path fill="#514580" d="M0 28L18 18L34 27L54 14L80 27L99 13L120 23V44H0Z"/>
+    <path fill="#17142e" d="M0 27L19 32L16 14L23 18L26 4L29 18L36 14L32 33H88L84 14L91 18L94 4L97 18L104 14L101 32L120 27V44H0Z"/>
+    <path fill="#b5a0ff" d="M18 22H34V25H18ZM86 22H102V25H86ZM42 34H78V37H42Z"/>
+    <path fill="#bbebff" d="M60 2H71L61 14H72L49 34L56 19H47Z"/>`,
   foundry: `<path fill="#8b4933" d="M0 22L25 10L40 22L62 15L80 22L105 9L120 17V41H0Z"/>
     <path fill="#38201f" d="M0 16L15 25V5H24V28L41 34V18L49 10H71L79 18V34L96 28V7H105V25L120 16V44H0Z"/>
     <path fill="#ee7542" d="M48 34V21L54 15H66L72 21V34H67L82 42H68L61 34H57L48 42H34L52 34Z"/>

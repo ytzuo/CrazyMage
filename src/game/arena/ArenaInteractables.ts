@@ -129,7 +129,7 @@ export class ArenaInteractables {
 
   private atmosphereOverlay: Phaser.GameObjects.Rectangle | null = null;
   private atmosphereAlpha = 0;
-  private atmosphereColor = 0x2d6644;
+  private atmosphereColor = 0x49398c;
   private elapsed = 0;
   private currentWave = 1;
 

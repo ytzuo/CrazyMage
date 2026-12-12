@@ -6,9 +6,9 @@
   --launch-glow: #e48d3e;
   position: absolute; inset: 0; z-index: 7; overflow: hidden auto; overscroll-behavior: contain;
   padding: max(32px, env(safe-area-inset-top)) max(40px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(40px, env(safe-area-inset-left));
-  --night: #091414;
-  --horizon: #397361;
-  --sky: #193b34;
+  --night: #0e0c21;
+  --horizon: #6557ad;
+  --sky: #302952;
   background: var(--night);
   isolation: isolate;
 }
@@ -78,7 +78,7 @@
 .launch-mode-options button:hover { color: #f5e4bd; background-color: #f5e4bd09; }
 .launch-maps { margin: 22px 0 18px; }
 .launch-map {
-  --map-tone: #91d4ac; --map-bg: #223c32;
+  --map-tone: #c6b7ff; --map-bg: #302952;
   display: grid; justify-items: center; padding: 0; overflow: hidden;
   border: 1px solid #9aab9260; border-radius: 3px; background: var(--map-bg);
   color: #b9c2b8; font-size: 13px; letter-spacing: 2px;

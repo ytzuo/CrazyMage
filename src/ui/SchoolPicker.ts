@@ -6,6 +6,7 @@ import { ARENA_MAPS, ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId }
 import { MODE_NAMES, isGameMode, readRecords, formatTime, type GameMode } from '../game/modes';
 import type { SchoolArtwork, CharacterGender } from '../game/art/CharacterTextures';
 import { SCHOOLS, SCHOOL_INFO, isSchool, type School } from '../game/upgrades/definitions';
+import './landscape.css';
 import './launcher.css';
 
 export type LaunchReaction = 'cast' | 'float' | 'twirl' | 'salute' | 'startle' | 'overcharge';

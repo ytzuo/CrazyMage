@@ -31,521 +31,154 @@ function makeCanvas(
   tex.refresh();
 }
 
-function paintSanctumFloor(c: CanvasRenderingContext2D, size: number): void {
-  const t = ARENA.tile;
-  c.fillStyle = '#121e19';
-  c.fillRect(0, 0, size, size);
-  const fills = ['#1b2b23', '#1e2e26', '#22332a', '#192821', '#1f3027'];
-  for (let row = 0; row < 5; row++) {
-    for (let col = 0; col < 5; col++) {
-      const x = col * t;
-      const y = row * t;
-      const variant = (col * 13 + row * 7) % 5;
-      const grad = c.createLinearGradient(x, y, x + t, y + t);
-      grad.addColorStop(0, variant === 2 ? '#26382f' : '#213229');
-      grad.addColorStop(0.5, fills[variant]);
-      grad.addColorStop(1, '#14211b');
-      c.fillStyle = grad;
-      c.beginPath();
-      c.roundRect(x + 2, y + 2, t - 4, t - 4, 4);
-      c.fill();
+// The atlas characters and the arena share a dry, offset print on dark stock.
+// Keep the floor low-contrast so even the smallest projectile reads above it.
+const stock = {
+  sanctum: { paper: '#302c50', shadow: '#24213e', ink: '#151329', foil: '#b5a2ff', line: '#9ee6ff' },
+  foundry: { paper: '#402b2b', shadow: '#352427', ink: '#251c24', foil: '#ee8751', line: '#ffce76' },
+  observatory: { paper: '#23324a', shadow: '#202941', ink: '#161e32', foil: '#8bc7e6', line: '#f8d3a1' },
+};
 
-      c.strokeStyle = 'rgba(160, 194, 166, 0.08)';
-      c.lineWidth = 1;
-      c.beginPath();
-      c.moveTo(x + 5, y + t - 6);
-      c.lineTo(x + 5, y + 5);
-      c.lineTo(x + t - 6, y + 5);
-      c.stroke();
-
-      c.strokeStyle = 'rgba(7, 14, 11, 0.42)';
-      c.beginPath();
-      c.moveTo(x + t - 5, y + 6);
-      c.lineTo(x + t - 5, y + t - 5);
-      c.lineTo(x + 6, y + t - 5);
-      c.stroke();
-
-      if (variant === 2) {
-        c.strokeStyle = 'rgba(10, 20, 15, 0.45)';
-        c.lineWidth = 1.2;
-        c.beginPath();
-        c.moveTo(x + 49, y + 4);
-        c.lineTo(x + 42, y + 19);
-        c.lineTo(x + 48, y + 31);
-        c.lineTo(x + 41, y + 43);
-        c.stroke();
-        c.strokeStyle = 'rgba(146, 178, 152, 0.07)';
-        c.beginPath();
-        c.moveTo(x + 50, y + 4);
-        c.lineTo(x + 43, y + 19);
-        c.stroke();
-      } else if (variant === 0) {
-        c.fillStyle = 'rgba(116, 152, 124, 0.05)';
-        c.beginPath();
-        c.ellipse(x + 24, y + 56, 13, 8, 0.3, 0, Math.PI * 2);
-        c.fill();
-      } else if (variant === 4) {
-        c.fillStyle = 'rgba(176, 198, 164, 0.06)';
-        c.fillRect(x + 12, y + 12, 2, 2);
-        c.fillRect(x + t - 14, y + t - 14, 2, 2);
-      }
-    }
-  }
+function cut(c: CanvasRenderingContext2D, color: string, d: string): void {
+  c.fillStyle = color;
+  c.fill(new Path2D(d));
 }
 
-function paintFoundryFloor(c: CanvasRenderingContext2D, size: number): void {
-  const t = ARENA.tile;
-  // Dark molten mortar under volcanic basalt slabs
-  c.fillStyle = '#140c0b';
+function paintPaperFloor(c: CanvasRenderingContext2D, size: number, id: ArenaMapId): void {
+  const { ink, paper, shadow, foil } = stock[id];
+  const tile = ARENA.tile;
+  let seed = 712;
+  const rand = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+  c.fillStyle = shadow;
   c.fillRect(0, 0, size, size);
-  const fills = ['#261b1a', '#2b1e1c', '#221817', '#2e211e', '#241a19'];
   for (let row = 0; row < 5; row++) {
     for (let col = 0; col < 5; col++) {
-      const x = col * t;
-      const y = row * t;
-      const variant = (col * 11 + row * 17) % 5;
-
-      // Subtle glowing ember seam on select joints
-      if (variant === 1 || variant === 3) {
-        const seam = c.createLinearGradient(x, y, x + t, y + t);
-        seam.addColorStop(0, 'rgba(232, 92, 38, 0.24)');
-        seam.addColorStop(0.5, 'rgba(255, 148, 66, 0.12)');
-        seam.addColorStop(1, 'rgba(180, 56, 24, 0.06)');
-        c.strokeStyle = seam;
-        c.lineWidth = 2.4;
-        c.strokeRect(x + 1, y + 1, t - 2, t - 2);
-      }
-
-      const grad = c.createLinearGradient(x, y, x + t, y + t);
-      grad.addColorStop(0, variant === 3 ? '#352623' : '#2f2220');
-      grad.addColorStop(0.55, fills[variant]);
-      grad.addColorStop(1, '#191110');
-      c.fillStyle = grad;
-      c.beginPath();
-      c.roundRect(x + 2.5, y + 2.5, t - 5, t - 5, 3);
-      c.fill();
-
-      // Chiseled basalt highlight & deep groove
-      c.strokeStyle = 'rgba(226, 168, 134, 0.08)';
-      c.lineWidth = 1;
-      c.beginPath();
-      c.moveTo(x + 6, y + t - 6);
-      c.lineTo(x + 6, y + 6);
-      c.lineTo(x + t - 6, y + 6);
-      c.stroke();
-
-      c.strokeStyle = 'rgba(9, 4, 4, 0.55)';
-      c.beginPath();
-      c.moveTo(x + t - 5, y + 6);
-      c.lineTo(x + t - 5, y + t - 5);
-      c.lineTo(x + 6, y + t - 5);
-      c.stroke();
-
-      if (variant === 1) {
-        // Faint magma vein fracture
-        c.strokeStyle = 'rgba(244, 112, 48, 0.26)';
-        c.lineWidth = 1.4;
-        c.beginPath();
-        c.moveTo(x + 14, y + 6);
-        c.lineTo(x + 27, y + 24);
-        c.lineTo(x + 21, y + 40);
-        c.lineTo(x + 34, y + 54);
-        c.stroke();
-        c.strokeStyle = 'rgba(255, 204, 128, 0.22)';
-        c.lineWidth = 0.7;
-        c.beginPath();
-        c.moveTo(x + 14, y + 6);
-        c.lineTo(x + 27, y + 24);
-        c.stroke();
-      } else if (variant === 4) {
-        // Cast-iron corner rivets
-        c.fillStyle = 'rgba(176, 126, 102, 0.16)';
-        for (const [rx, ry] of [[11, 11], [t - 13, 11], [11, t - 13], [t - 13, t - 13]]) {
+      c.save();
+      c.translate(col * tile, row * tile);
+      const chip = 3 + Math.floor(rand() * 10);
+      c.globalAlpha = .48 + rand() * .5;
+      cut(c, paper, `M0 ${chip}L${chip} 0H80V72L72 80H0Z`);
+      c.globalAlpha = .36;
+      cut(c, ink, 'M0 78L71 77L79 70V0H80V72L72 80H0Z');
+      c.globalAlpha = .052;
+      cut(c, foil, `M0 ${chip}L${chip} 0H76L${chip} 2L2 ${chip}L0 60Z`);
+      c.translate(40, 40);
+      c.rotate(Math.floor(rand() * 4) * Math.PI / 2);
+      if (id === 'foundry') {
+        c.globalAlpha = .42;
+        cut(c, ink, 'M-34 -32L-31 -35L-27 -32L-30 -28ZM28 31L31 28L34 31L31 34Z');
+        c.globalAlpha = .12;
+        cut(c, foil, 'M-34 -32L-31 -35L-27 -32ZM28 31L31 28L34 31Z');
+        if ((row + col * 2) % 5 === 1) cut(c, foil, 'M-17 8L-6 -9H-1L-12 8ZM-8 8L3 -9H8L-3 8ZM1 8L12 -9H17L6 8Z');
+      } else if (id === 'sanctum' && rand() > .55) {
+        c.globalAlpha = .105;
+        cut(c, foil, 'M-40 19L-20 10L-22 17L-2 4L-17 22L-16 15L-40 21ZM-21 12L-19 2L-10 -3L-17 4Z');
+      } else if (id === 'observatory') {
+        c.globalAlpha = .14;
+        cut(c, foil, 'M-30 -37L-29 -31L-24 -30L-29 -29L-30 -23L-31 -29L-35 -30L-31 -31Z');
+        if (rand() > .72) {
+          c.strokeStyle = foil;
+          c.lineWidth = .85;
           c.beginPath();
-          c.arc(x + rx, y + ry, 1.8, 0, Math.PI * 2);
-          c.fill();
+          c.arc(-38, -38, 62, .13, 1.45);
+          c.stroke();
         }
-      } else if (variant === 2) {
-        // Scorched ash patch
-        c.fillStyle = 'rgba(10, 6, 6, 0.22)';
-        c.beginPath();
-        c.ellipse(x + 48, y + 46, 15, 9, -0.35, 0, Math.PI * 2);
-        c.fill();
       }
+      c.restore();
     }
   }
+  // Baked once per map, no pixel readback or compositing in the game loop.
+  for (let i = 0; i < size * size / 6; i++) {
+    c.fillStyle = rand() < .72 ? ink : foil;
+    c.globalAlpha = rand() * .095;
+    c.fillRect(rand() * size, rand() * size, rand() ** 5 * 3 + .6, .8);
+  }
+  c.globalAlpha = 1;
 }
 
-function paintObservatoryFloor(c: CanvasRenderingContext2D, size: number): void {
-  const t = ARENA.tile;
-  c.fillStyle = '#0c1220';
-  c.fillRect(0, 0, size, size);
-  const fills = ['#151e33', '#18223a', '#131b2e', '#1b2640', '#162036'];
-  for (let row = 0; row < 5; row++) {
-    for (let col = 0; col < 5; col++) {
-      const x = col * t;
-      const y = row * t;
-      const variant = (col * 9 + row * 13) % 5;
-      const grad = c.createLinearGradient(x, y, x + t, y + t);
-      grad.addColorStop(0, variant === 3 ? '#223152' : '#1d2945');
-      grad.addColorStop(0.55, fills[variant]);
-      grad.addColorStop(1, '#101728');
-      c.fillStyle = grad;
-      c.beginPath();
-      c.roundRect(x + 2, y + 2, t - 4, t - 4, 4);
-      c.fill();
-
-      // Frosted slate bevel
-      c.strokeStyle = 'rgba(164, 212, 255, 0.09)';
-      c.lineWidth = 1;
-      c.beginPath();
-      c.moveTo(x + 5, y + t - 6);
-      c.lineTo(x + 5, y + 5);
-      c.lineTo(x + t - 6, y + 5);
-      c.stroke();
-
-      c.strokeStyle = 'rgba(6, 10, 20, 0.48)';
-      c.beginPath();
-      c.moveTo(x + t - 5, y + 6);
-      c.lineTo(x + t - 5, y + t - 5);
-      c.lineTo(x + 6, y + t - 5);
-      c.stroke();
-
-      if (variant === 0) {
-        // Subtle brass constellation inlay
-        c.strokeStyle = 'rgba(196, 214, 242, 0.11)';
-        c.lineWidth = 0.9;
-        c.beginPath();
-        c.moveTo(x + 18, y + 22);
-        c.lineTo(x + 42, y + 34);
-        c.lineTo(x + 58, y + 18);
-        c.stroke();
-        c.fillStyle = 'rgba(218, 232, 255, 0.22)';
-        for (const [sx, sy] of [[18, 22], [42, 34], [58, 18]]) {
-          c.beginPath();
-          c.arc(x + sx, y + sy, 1.5, 0, Math.PI * 2);
-          c.fill();
-        }
-      } else if (variant === 3) {
-        // Frost sheen diagonal streak
-        c.fillStyle = 'rgba(156, 224, 255, 0.045)';
-        c.beginPath();
-        c.ellipse(x + 40, y + 40, 22, 7, -0.55, 0, Math.PI * 2);
-        c.fill();
-      } else if (variant === 2) {
-        // Tiny compass brass studs
-        c.fillStyle = 'rgba(220, 206, 160, 0.16)';
-        c.fillRect(x + 39, y + 10, 2, 2);
-        c.fillRect(x + 39, y + t - 12, 2, 2);
-      }
-    }
-  }
-}
-
-function paintSanctumSigil(c: CanvasRenderingContext2D): void {
-  const cx = 192, cy = 192;
-  const aura = c.createRadialGradient(cx, cy, 18, cx, cy, 184);
-  aura.addColorStop(0, 'rgba(148, 196, 154, 0.09)');
-  aura.addColorStop(0.65, 'rgba(126, 168, 132, 0.04)');
-  aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  c.fillStyle = aura;
-  c.fillRect(0, 0, 384, 384);
-
-  c.strokeStyle = 'rgba(172, 198, 148, 0.24)';
-  c.lineWidth = 2;
-  c.beginPath();
-  c.arc(cx, cy, 166, 0, Math.PI * 2);
-  c.stroke();
-  c.strokeStyle = 'rgba(140, 174, 132, 0.15)';
-  c.lineWidth = 1.5;
-  c.beginPath();
-  c.arc(cx, cy, 146, 0, Math.PI * 2);
-  c.stroke();
-  c.setLineDash([7, 9]);
-  c.beginPath();
-  c.arc(cx, cy, 114, 0, Math.PI * 2);
-  c.stroke();
-  c.setLineDash([]);
-  c.strokeStyle = 'rgba(196, 206, 154, 0.18)';
-  c.beginPath();
-  c.arc(cx, cy, 56, 0, Math.PI * 2);
-  c.stroke();
-
-  for (const rot of [0, Math.PI / 4]) {
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(rot);
-    c.strokeStyle = 'rgba(164, 194, 144, 0.14)';
-    c.lineWidth = 1.2;
-    c.strokeRect(-78, -78, 156, 156);
-    c.restore();
-  }
-
+function paintBookplate(c: CanvasRenderingContext2D, id: ArenaMapId): void {
+  const { ink, foil, line } = stock[id];
+  c.save();
+  c.translate(192, 192);
+  const ring = (radius: number, width: number, color: string) => {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    c.arc(0, 0, radius, 0, Math.PI * 2);
+    c.stroke();
+  };
+  c.globalAlpha = .35;
+  ring(154, 36, ink);
+  c.globalAlpha = .21;
+  ring(173, 2, line);
+  ring(135, 3, foil);
+  ring(127, 1, foil);
   for (let i = 0; i < 32; i++) {
-    const a = (i * Math.PI) / 16;
-    const r1 = i % 4 === 0 ? 148 : 158;
-    c.strokeStyle = i % 4 === 0 ? 'rgba(202, 214, 158, 0.26)' : 'rgba(154, 182, 142, 0.13)';
-    c.lineWidth = i % 4 === 0 ? 1.6 : 1;
-    c.beginPath();
-    c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-    c.lineTo(cx + Math.cos(a) * 165, cy + Math.sin(a) * 165);
-    c.stroke();
+    c.rotate(Math.PI / 16);
+    if (i % 4 === 0) {
+      cut(c, line, 'M0 -187L7 -154L0 -121L-7 -154Z');
+      cut(c, ink, 'M0 -187L7 -154L0 -121Z');
+    } else {
+      cut(c, foil, id === 'sanctum' ? 'M6 -167L-1 -155H6L-7 -142L-2 -152H-9Z'
+        : id === 'foundry' ? 'M-6 -163H7V-145H-6Z' : 'M0 -164L3 -154L0 -144L-3 -154Z');
+    }
   }
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    c.save();
-    c.translate(cx + Math.cos(a) * 156, cy + Math.sin(a) * 156);
-    c.rotate(a);
-    c.fillStyle = 'rgba(198, 214, 162, 0.26)';
-    c.strokeStyle = 'rgba(222, 232, 184, 0.36)';
-    c.lineWidth = 1;
-    c.beginPath();
-    c.moveTo(6, 0);
-    c.lineTo(0, 4);
-    c.lineTo(-6, 0);
-    c.lineTo(0, -4);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.restore();
-  }
-}
-
-function paintFoundrySigil(c: CanvasRenderingContext2D): void {
-  const cx = 192, cy = 192;
-  const glow = c.createRadialGradient(cx, cy, 12, cx, cy, 182);
-  glow.addColorStop(0, 'rgba(255, 134, 64, 0.18)');
-  glow.addColorStop(0.55, 'rgba(218, 76, 36, 0.08)');
-  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  c.fillStyle = glow;
-  c.fillRect(0, 0, 384, 384);
-
-  // Outer forged gear teeth ring
-  c.strokeStyle = 'rgba(235, 138, 86, 0.28)';
-  c.lineWidth = 2.4;
-  c.beginPath();
-  c.arc(cx, cy, 164, 0, Math.PI * 2);
-  c.stroke();
-  c.strokeStyle = 'rgba(255, 174, 108, 0.2)';
-  c.lineWidth = 1.4;
-  c.beginPath();
-  c.arc(cx, cy, 138, 0, Math.PI * 2);
-  c.stroke();
-
-  // 16 forge cogs
-  for (let i = 0; i < 16; i++) {
-    const a = (i * Math.PI) / 8;
-    c.save();
-    c.translate(cx + Math.cos(a) * 151, cy + Math.sin(a) * 151);
-    c.rotate(a);
-    c.fillStyle = i % 2 === 0 ? 'rgba(240, 122, 66, 0.26)' : 'rgba(186, 94, 62, 0.18)';
-    c.fillRect(-10, -5, 20, 10);
-    c.restore();
-  }
-
-  // 8 radial molten conduits
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    c.strokeStyle = i % 2 === 0 ? 'rgba(255, 152, 82, 0.3)' : 'rgba(220, 96, 54, 0.16)';
-    c.lineWidth = i % 2 === 0 ? 2.2 : 1.2;
-    c.beginPath();
-    c.moveTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
-    c.lineTo(cx + Math.cos(a) * 136, cy + Math.sin(a) * 136);
-    c.stroke();
-  }
-
-  // Hexagonal forge crucible core
-  c.strokeStyle = 'rgba(255, 198, 132, 0.34)';
-  c.lineWidth = 1.8;
-  c.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3 - Math.PI / 6;
-    const px = cx + Math.cos(a) * 74;
-    const py = cy + Math.sin(a) * 74;
-    if (i === 0) c.moveTo(px, py);
-    else c.lineTo(px, py);
-  }
-  c.closePath();
-  c.stroke();
-
-  c.strokeStyle = 'rgba(255, 214, 156, 0.36)';
-  c.beginPath();
-  c.arc(cx, cy, 40, 0, Math.PI * 2);
-  c.stroke();
-}
-
-function paintObservatorySigil(c: CanvasRenderingContext2D): void {
-  const cx = 192, cy = 192;
-  const glow = c.createRadialGradient(cx, cy, 14, cx, cy, 184);
-  glow.addColorStop(0, 'rgba(130, 214, 255, 0.15)');
-  glow.addColorStop(0.6, 'rgba(92, 148, 224, 0.06)');
-  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  c.fillStyle = glow;
-  c.fillRect(0, 0, 384, 384);
-
-  // Concentric zodiacal dial rings
-  c.strokeStyle = 'rgba(154, 216, 255, 0.3)';
-  c.lineWidth = 2;
-  c.beginPath();
-  c.arc(cx, cy, 168, 0, Math.PI * 2);
-  c.stroke();
-  c.strokeStyle = 'rgba(214, 200, 154, 0.24)';
-  c.lineWidth = 1.3;
-  c.beginPath();
-  c.arc(cx, cy, 148, 0, Math.PI * 2);
-  c.stroke();
-  c.setLineDash([4, 8]);
-  c.strokeStyle = 'rgba(146, 206, 255, 0.22)';
-  c.beginPath();
-  c.arc(cx, cy, 108, 0, Math.PI * 2);
-  c.stroke();
-  c.setLineDash([]);
-
-  // Intersecting celestial meridian ellipses
-  for (const rot of [Math.PI / 6, -Math.PI / 6]) {
-    c.save();
-    c.translate(cx, cy);
-    c.rotate(rot);
-    c.strokeStyle = 'rgba(164, 220, 255, 0.18)';
-    c.lineWidth = 1.2;
-    c.beginPath();
-    c.ellipse(0, 0, 144, 58, 0, 0, Math.PI * 2);
-    c.stroke();
-    c.restore();
-  }
-
-  // 24 astronomical degree ticks & 12 star points
-  for (let i = 0; i < 24; i++) {
-    const a = (i * Math.PI) / 12;
-    const inner = i % 2 === 0 ? 148 : 158;
-    c.strokeStyle = i % 6 === 0 ? 'rgba(232, 218, 170, 0.42)' : 'rgba(154, 214, 255, 0.2)';
-    c.lineWidth = i % 6 === 0 ? 1.8 : 1;
-    c.beginPath();
-    c.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
-    c.lineTo(cx + Math.cos(a) * 168, cy + Math.sin(a) * 168);
-    c.stroke();
-  }
-
-  // 8-point central compass star
-  c.fillStyle = 'rgba(188, 232, 255, 0.24)';
-  c.strokeStyle = 'rgba(228, 244, 255, 0.36)';
-  c.lineWidth = 1.1;
-  c.beginPath();
-  for (let i = 0; i < 16; i++) {
-    const a = (i * Math.PI) / 8;
-    const r = i % 2 === 0 ? 52 : 18;
-    const px = cx + Math.cos(a) * r;
-    const py = cy + Math.sin(a) * r;
-    if (i === 0) c.moveTo(px, py);
-    else c.lineTo(px, py);
-  }
-  c.closePath();
-  c.fill();
-  c.stroke();
-}
-
-function paintCrystalBase(c: CanvasRenderingContext2D, mapId: ArenaMapId): void {
-  c.lineJoin = 'round';
-  // Ground shadow
-  c.fillStyle = 'rgba(0, 0, 0, 0.36)';
-  c.beginPath();
-  c.ellipse(40, 74, 28, 11, 0, 0, Math.PI * 2);
-  c.fill();
-
-  const palette = mapId === 'foundry'
-    ? { top: '#6d4b42', mid: '#48302c', bot: '#261816', cap: '#7d5649', rim: '#ea9452', dot: '#ff9e57' }
-    : mapId === 'observatory'
-      ? { top: '#536788', mid: '#334361', bot: '#1b2438', cap: '#677fa3', rim: '#bcd8f7', dot: '#98e2ff' }
-      : { top: '#5a6856', mid: '#3b483f', bot: '#222c27', cap: '#6f7c66', rim: '#c4ab7b', dot: '#9ad6b8' };
-
-  const baseG = c.createLinearGradient(16, 48, 64, 76);
-  baseG.addColorStop(0, palette.top);
-  baseG.addColorStop(0.5, palette.mid);
-  baseG.addColorStop(1, palette.bot);
-  c.fillStyle = baseG;
-  c.strokeStyle = '#12151a';
-  c.lineWidth = 2;
-  c.beginPath();
-  c.roundRect(18, 52, 44, 22, 4);
-  c.fill();
-  c.stroke();
-
-  c.fillStyle = palette.cap;
-  c.beginPath();
-  c.roundRect(22, 46, 36, 13, 3);
-  c.fill();
-  c.stroke();
-
-  c.strokeStyle = palette.rim;
-  c.lineWidth = 1.6;
-  c.beginPath();
-  c.moveTo(24, 52);
-  c.lineTo(56, 52);
-  c.stroke();
-
-  c.fillStyle = palette.dot;
-  c.beginPath();
-  c.arc(40, 63, 3.2, 0, Math.PI * 2);
-  c.fill();
-}
-
-function paintCrystalSpire(c: CanvasRenderingContext2D, mapId: ArenaMapId, color: number): void {
-  const hexCol = `#${color.toString(16).padStart(6, '0')}`;
-  c.lineJoin = 'round';
-  const aura = c.createRadialGradient(40, 30, 3, 40, 30, 36);
-  aura.addColorStop(0, `${hexCol}68`);
-  aura.addColorStop(0.55, `${hexCol}20`);
-  aura.addColorStop(1, `${hexCol}00`);
-  c.fillStyle = aura;
-  c.fillRect(0, 0, 80, 96);
-
-  c.fillStyle = hexCol;
-  c.strokeStyle = '#151a20';
-  c.lineWidth = 1.8;
-  c.beginPath();
-  if (mapId === 'foundry') {
-    // Jagged volcanic magma cluster
-    c.moveTo(40, 6);
-    c.lineTo(52, 26);
-    c.lineTo(48, 44);
-    c.lineTo(32, 44);
-    c.lineTo(27, 27);
-  } else if (mapId === 'observatory') {
-    // Tall slender glacial prism
-    c.moveTo(40, 4);
-    c.lineTo(49, 28);
-    c.lineTo(44, 45);
-    c.lineTo(36, 45);
-    c.lineTo(31, 28);
+  c.globalAlpha = .2;
+  if (id === 'sanctum') {
+    for (const side of [-1, 1]) {
+      c.save();
+      c.scale(side, 1);
+      cut(c, foil, 'M56 -98L105 -48L89 -52L116 -4L80 40L94 36L41 95L78 42L66 46L99 -6L74 -63L84 -59Z');
+      cut(c, line, 'M94 -17L116 -33L112 -17L125 -20L98 8L105 -11Z');
+      c.restore();
+    }
+    cut(c, foil, 'M12 -110L-63 18H-9L-41 111L70 -20H14L53 -110Z');
+    cut(c, line, 'M12 -110L-63 18L-30 2L53 -110ZM-41 111L70 -20L20 -3Z');
+  } else if (id === 'foundry') {
+    for (let i = 0; i < 12; i++) {
+      c.rotate(Math.PI / 6);
+      cut(c, foil, 'M-12 -110H12L18 -84H-18Z');
+    }
+    ring(81, 9, foil);
+    cut(c, line, 'M-55 -15H57L40 12L14 18L11 33L34 47H-36L-14 32L-18 14L-43 9Z');
+    cut(c, foil, 'M-26 -23L-34 -54L-13 -41L3 -75L15 -45L32 -57L23 -23Z');
   } else {
-    // Classic arcane obelisk crystal
-    c.moveTo(40, 9);
-    c.lineTo(51, 31);
-    c.lineTo(46, 45);
-    c.lineTo(34, 45);
-    c.lineTo(29, 31);
+    for (let i = 0; i < 3; i++) {
+      c.rotate(Math.PI / 3);
+      c.beginPath();
+      c.ellipse(0, 0, 108, 41, 0, 0, Math.PI * 2);
+      c.strokeStyle = foil;
+      c.lineWidth = 2;
+      c.stroke();
+      cut(c, line, 'M-7 -99L0 -111L7 -99L0 -87Z');
+    }
+    cut(c, line, 'M0 -66L10 -10L53 0L10 10L0 66L-10 10L-53 0L-10 -10Z');
   }
-  c.closePath();
-  c.fill();
-  c.stroke();
+  c.restore();
+}
 
-  // Left sunlit facet
-  c.fillStyle = 'rgba(255, 255, 255, 0.48)';
-  c.beginPath();
-  c.moveTo(40, mapId === 'observatory' ? 5 : 9);
-  c.lineTo(40, 44);
-  c.lineTo(34, 44);
-  c.lineTo(30, 30);
-  c.closePath();
-  c.fill();
+function paintCrystalBase(c: CanvasRenderingContext2D, id: ArenaMapId): void {
+  const { ink, shadow, foil, line } = stock[id];
+  cut(c, '#080e1880', 'M6 59L30 44L75 55L68 71L33 81L7 70Z');
+  cut(c, ink, 'M11 47L40 36L69 47V65L40 76L11 65Z');
+  cut(c, shadow, 'M14 51L39 60V72L14 63Z');
+  cut(c, foil, 'M14 48L40 39L66 48L40 58Z');
+  cut(c, ink, 'M22 48L40 42L58 48L40 54Z');
+  cut(c, line, 'M40 58L44 64L40 71L36 64ZM14 53L31 60L31 62L14 56ZM66 53L49 60L49 62L66 56Z');
+}
 
-  // Specular ridge
-  c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-  c.lineWidth = 1.3;
-  c.beginPath();
-  c.moveTo(39, 13);
-  c.lineTo(34, 29);
-  c.stroke();
+function paintCrystalSpire(c: CanvasRenderingContext2D, id: ArenaMapId, color: number): void {
+  const hue = '#' + color.toString(16).padStart(6, '0');
+  const spread = id === 'foundry' ? 15 : id === 'observatory' ? 10 : 12;
+  c.translate(40, 0);
+  c.scale(spread / 12, 1);
+  cut(c, '#151922', 'M0 1L15 25L9 45L0 51L-10 45L-15 25Z');
+  cut(c, hue, 'M0 5L12 25L7 43L0 48L-8 43L-12 25Z');
+  cut(c, '#fff0c9', 'M0 5L-3 24L-12 25Z');
+  cut(c, '#16152673', 'M-3 24L12 25L7 43L0 48Z');
+  cut(c, '#fff9d596', 'M0 5L12 25L-3 24Z');
+  if (id === 'sanctum') cut(c, '#eefbff', 'M5 13L-6 30H0L-5 42L8 25H2Z');
+  else cut(c, '#fff2c6', 'M-9 28L-5 27L-4 40Z');
 }
 
 function paintSharedInteractiveTextures(scene: Phaser.Scene): void {
@@ -825,17 +458,8 @@ function paintObservatoryMechanicTextures(scene: Phaser.Scene): void {
 /** Lazily bake and cache static & interactive textures for a given arena map once. */
 export function prepareArenaMapTextures(scene: Phaser.Scene, mapId: ArenaMapId): void {
   const size = ARENA.tile * 5;
-  makeCanvas(scene, arenaFloorKey(mapId), size, size, c => {
-    if (mapId === 'foundry') paintFoundryFloor(c, size);
-    else if (mapId === 'observatory') paintObservatoryFloor(c, size);
-    else paintSanctumFloor(c, size);
-  });
-
-  makeCanvas(scene, arenaSigilKey(mapId), 384, 384, c => {
-    if (mapId === 'foundry') paintFoundrySigil(c);
-    else if (mapId === 'observatory') paintObservatorySigil(c);
-    else paintSanctumSigil(c);
-  });
+  makeCanvas(scene, arenaFloorKey(mapId), size, size, c => paintPaperFloor(c, size, mapId));
+  makeCanvas(scene, arenaSigilKey(mapId), 384, 384, c => paintBookplate(c, mapId));
 
   makeCanvas(scene, crystalBaseKey(mapId), 80, 96, c => paintCrystalBase(c, mapId));
 

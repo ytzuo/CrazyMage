@@ -427,7 +427,7 @@ export class PreviewScene extends Phaser.Scene {
           ally.health.current = Math.max(1, Math.round(ally.health.maximum * 0.32));
           ally.bar.scaleX = ally.health.current / ally.health.maximum;
         }
-        this.say('同伴血量压低 · 等待翠绿炼金脉冲回血');
+        this.say('同伴血量压低 · 等待蓝紫电脉冲回血');
       } else if (form.elite === 'resonant') {
         for (const angle of [0.3, -0.3, Math.PI * 0.85]) {
           this.system.shots.fire(e.view.x + Math.cos(angle) * 60, e.view.y + Math.sin(angle) * 60, { x: Math.cos(angle), y: Math.sin(angle) }, 8);
@@ -517,8 +517,8 @@ export class PreviewScene extends Phaser.Scene {
       if (affix === 'haste') label = '疾行光环生效 · 范围内友军移速 +30%';
       else if (affix === 'aegis') label = e.health.shield > 0 ? `晶盾护壁 · 剩余护盾 ${Math.ceil(e.health.shield)} / ${Math.ceil(e.health.shieldMaximum)}` : '护盾已破 · 6 秒未受击后重构';
       else if (affix === 'fission') label = '裂变核心 · 孢核环绕（击杀分裂并爆波）';
-      else if (affix === 'vital') label = '活脉回生 · 每 3.5 秒脉冲治疗友军';
-      else if (affix === 'resonant') label = '炼金共鸣 · 蓄力外环震荡 / 击杀清弹';
+      else if (affix === 'vital') label = '电脉回生 · 每 3.5 秒脉冲治疗友军';
+      else if (affix === 'resonant') label = '雷霆共鸣 · 蓄力外环震荡 / 击杀清弹';
       else if (affix === 'molten') label = this.system.elites.trailCount > 0 ? `熔痕行者 · 场上 ${this.system.elites.trailCount} 处灼热熔痕` : '熔痕行者 · 移动铺设熔痕';
       else if (affix === 'furnace') label = e.health.current <= e.health.maximum * ELITE_CONFIG.furnaceThreshold ? '锻火狂涌 · 半血过热（移速 +35% · 易伤 +25%）' : '锻火狂涌 · 待压至半血触发过热';
       else if (affix === 'frostbound') label = this.system.elites.frostFieldCount > 0 ? '寒霜律场生效 · 玩家移速 -28%（星流带抵消）' : '寒霜律场 · 准备展开减速霜环';

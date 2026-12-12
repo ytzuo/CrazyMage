@@ -1,26 +1,20 @@
 import { ARENA_MAP_SPECS, type ArenaMapId } from '../game/arena/maps.ts';
 
-// All scenery is drawn once per map selection. The middle stays open for the mage.
-const pine = 'M0 0L-15 35L-8 32L-23 59L-14 56L-31 87L-5 80V96H5V80L31 87L14 56L23 59L8 32L15 35Z';
-
-function grove(x: number, y: number, sizes: number[]): string {
-  return sizes.map((size, i) =>
-    `<path transform="translate(${x + i * 36} ${y - 93 * size}) scale(${size})" d="${pine}"/>`
-  ).join('');
+// Coordinates are shared between the lightning endpoints and the conductor tips.
+function conductor(x: number, y: number, scale: number) {
+  return `<g transform="translate(${x} ${y}) scale(${scale})">
+    <path fill="#18152e" d="M0 0L14 66L45 49L25 104L38 246L72 271V470H-72V271L-38 246L-25 104L-45 49L-14 66Z"/>
+    <path fill="#494473" d="M0 0L-14 66L-45 49L-25 104L-38 246L-16 226L-11 96L-28 67L-5 81Z"/>
+    <path fill="#a997fc" d="M-31 111H31V118H-31ZM-32 128H32V131H-32ZM0 149L9 180L0 211L-9 180Z"/>
+    <path fill="#c3f4ff" d="M0 -6L7 27L0 46L-7 27ZM0 149L-9 180H0Z"/>
+    <circle cy="14" r="47" fill="url(#sky-halo)" opacity=".48"/>
+  </g>`;
 }
 
 const skylines: Record<ArenaMapId, string> = {
-  sanctum: `<g fill="#102b27">
-    <path d="M0 270H58V290H49V557H94V380H150V405H141V680H0ZM1242 695V473H1228V456H1295V473H1283V555H1358V313H1348V292H1428V315H1416V600H1440V695Z"/>
-    <path d="M1252 473Q1250 306 1382 302V338Q1294 339 1273 473Z"/>
-    <path fill="#598771" opacity=".55" d="M0 270H58V275H0ZM94 380H150V385H94ZM1228 456H1295V460H1228ZM1348 292H1428V297H1348Z"/>
-    <path fill="#66bf9c" d="M1262 372L1274 397L1262 429L1250 397Z"/>
-    <path fill="#bce8be" d="M1262 372V398L1250 397Z"/>
-    <path d="M511 676L610 625L730 647L874 616L896 707H511ZM1067 717L1083 636L1130 617L1220 632L1290 597L1440 630V718Z"/>
-    ${grove(550,659,[.7,1,1.45,1.1,.6,1.2,1.8,1.24,1,.55])}
-    ${grove(1100,663,[.8,1.2,1.65,1.22,1,1.94,1.3,2.32,1.76,2.7,2.4])}
-  </g>
-  <g fill="#0a1d1b">${grove(0,734,[3.8,2.5,3.1,1.75,2,1.25,1.4])}${grove(1300,760,[1.5,2.3,1.8,3.27,4.16])}</g>`,
+  sanctum: `${conductor(710,323,.74)}${conductor(1310,239,1.1)}${conductor(1168,432,.52)}
+    <path fill="#121128" d="M0 485L185 536L346 705H0ZM408 702L583 561L685 598L811 574L921 723ZM1090 700L1166 599L1218 620L1440 487V725Z"/>
+    <path fill="#625695" d="M583 561L685 598L811 574L718 609L627 589L641 608ZM1218 620L1440 487L1365 559L1377 540Z"/>`,
   foundry: `<path fill="#441e19" d="M0 501L160 404L295 562L459 489L554 600L740 438L849 574L1003 520L1140 588L1294 451L1440 449V723H0Z"/>
     <path fill="#b54828" d="M683 500L735 436L750 442L801 510L748 463L767 510L728 469L710 500L723 465Z"/>
     <g fill="#251616">
@@ -53,13 +47,73 @@ const flecks = Array.from({length: 76}, (_, i) => {
     : `<circle cx="${x}" cy="${y}" r="${i % 3 * .5 + .6}"/>`;
 }).join('');
 
+// Keep each particle in its own local coordinates so CSS never replaces its placement.
+function embers(): string {
+  return Array.from({ length: 16 }, (_, i) => {
+    const x = [1338, 1228, 739, 1320][i % 4] + (i * 17 % 41) - 20;
+    const y = [250, 394, 450, 615][i % 4];
+    return `<g transform="translate(${x} ${y})"><g class="sky-light" style="animation-duration:${2.6 + i % 5 * .63}s;animation-delay:-${i * 1.37}s">
+      <circle r="${6 + i % 5}" fill="url(#sky-halo)"/>
+      <ellipse rx="${1 + i % 3 * .55}" ry="4" fill="#ffda80"/>
+    </g></g>`;
+  }).join('');
+}
+
+function strike(x: number, y: number, side: number, delay: number) {
+  const bolt = 'M0 0L54 -76L30 -69L85 -147L56 -139L124 -236M68 -142L115 -159L135 -198M43 -62L27 -95L-5 -108';
+  return `<g transform="translate(${x} ${y}) scale(${side} 1)">
+    <g class="sky-strike" style="animation-delay:-${delay}s">
+      <ellipse cy="-131" rx="158" ry="180" fill="url(#sky-halo)" opacity=".42"/>
+      <path d="${bolt}" stroke="#8763ff" opacity=".46" stroke-width="10" fill="none"/>
+      <path d="${bolt}" stroke="#ddf4ff" stroke-width="2.6" fill="none"/>
+    </g>
+  </g>`;
+}
+
+const atmosphere: Record<ArenaMapId, string> = {
+  sanctum: `<g class="sky-mist" fill="#8375ca">
+      <path d="M-150 0H1600V75L1350 107L1409 82L1165 115L1004 60L845 95L666 75L453 162L508 129L-150 190Z"/>
+      <path d="M396 196L637 108L713 112L902 63L736 137L581 154ZM1014 131L1120 101L1213 140L1542 78L1242 169Z"/>
+    </g>
+    ${strike(710,323,1,0)}${strike(1310,239,-1,4.1)}`,
+  foundry: [[1338,248,1],[1229,392,.7],[738,444,.52]].map(([x,y,size], i) =>
+    `<g transform="translate(${x} ${y}) scale(${size})">
+      <g class="sky-flame" style="animation-delay:-${i * .49}s">
+        <ellipse cy="-36" rx="100" ry="134" fill="url(#sky-halo)"/>
+        <path fill="#f76e29" d="M-28 0Q-44-33-16-78Q-15-49-7-48Q17-84 4-146Q44-100 20-57L34-68Q20-34 32 0Z"/>
+        <path fill="#ffcd62" d="M-16 0Q-24-26-6-47L-6-28Q14-48 9-84Q27-59 14 0Z"/>
+      </g>
+    </g>`).join(''),
+  observatory: `<g transform="translate(1030 320)" fill="none" stroke="#a2d8ff">
+      <g class="sky-orbit">
+        <circle r="250" opacity=".22" stroke-dasharray="94 12 2 12"/>
+        <circle r="237" opacity=".32" stroke-dasharray="1 14" stroke-width="5"/>
+        <circle cx="250" r="19" fill="url(#sky-halo)" stroke="none"/>
+        <circle cx="250" r="4" fill="#efffff"/>
+        <path d="M-250-10L-245 0L-250 10L-255 0Z" fill="#9fdfff"/>
+      </g>
+    </g>
+    ${[1340,945].map((x,i) => `<g transform="translate(${x} ${65 + i * 72}) rotate(149)">
+      <g class="sky-meteor" style="animation-delay:-${i * 4.3}s">
+        <path fill="url(#sky-tail)" d="M-180 0L0-1.8V1.8Z"/>
+        <circle r="13" fill="url(#sky-halo)"/><circle r="2.4" fill="#fff"/>
+      </g>
+    </g>`).join('')}`,
+};
+
 export function launchLandscape(map: ArenaMapId): string {
   const { accentHex, bgHex } = ARENA_MAP_SPECS[map];
   return `<svg viewBox="0 0 1440 900" preserveAspectRatio="none" data-landscape="${map}" aria-hidden="true">
-    <g fill="${accentHex}" opacity=".48">${flecks}</g>
+    <defs>
+      <radialGradient id="sky-halo"><stop stop-color="${accentHex}" stop-opacity=".85"/><stop offset="1" stop-color="${accentHex}" stop-opacity="0"/></radialGradient>
+      <linearGradient id="sky-tail"><stop stop-color="#87cfff" stop-opacity="0"/><stop offset="1" stop-color="#edffff"/></linearGradient>
+    </defs>
+    <g class="sky-stars" fill="${accentHex}" opacity=".48">${flecks}</g>
+    ${atmosphere[map]}
     <path fill="${bgHex}" opacity=".48" d="M0 345L97 425L252 329L482 498L594 411L625 460L710 380L835 514L928 443L1086 552L1179 469L1286 347L1440 469V900H0Z"/>
     <path fill="${bgHex}" opacity=".65" d="M0 536L173 427L293 570L528 468L683 556L799 508L940 627L1128 524L1224 565L1440 462V900H0Z"/>
     ${skylines[map]}
+    ${map === 'foundry' ? embers() : ''}
     <path fill="${bgHex}" d="M0 609L116 674L185 654L301 716L430 693L635 630L778 671L989 696L1190 659L1314 683L1440 596V900H0Z"/>
     <path fill="#030909" opacity=".48" d="M0 626L76 685L102 684L135 726L234 742L314 811L560 897L755 871L886 894L1070 836L1230 798L1281 731L1342 716L1376 662L1440 615V900H0Z"/>
     <path fill="none" stroke="${accentHex}" stroke-width="1.4" opacity=".13"

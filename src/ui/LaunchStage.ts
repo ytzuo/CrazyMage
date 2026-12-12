@@ -1,9 +1,9 @@
 import { ARENA_MAP_SPECS, type ArenaMapId } from '../game/arena/maps.ts';
 
-const crystal = `<path fill="#459780" d="M0 0L-18 -41L0 -91L17 -41Z"/>
-  <path fill="#95dfaf" d="M0 0L-18 -41L0 -91L-5 -40Z"/>
-  <path fill="#c7ffda" d="M0 -91L-5 -40L17 -41Z" opacity=".58"/>
-  <path fill="#245e55" d="M0 0L-5 -40L17 -41Z"/>`;
+const crystal = `<path fill="#7965cf" d="M0 0L-18 -41L0 -91L17 -41Z"/>
+  <path fill="#95d4ff" d="M0 0L-18 -41L0 -91L-5 -40Z"/>
+  <path fill="#e2ecff" d="M0 -91L-5 -40L17 -41Z" opacity=".58"/>
+  <path fill="#493794" d="M0 0L-5 -40L17 -41Z"/>`;
 
 const furnace = `<path fill="#442627" d="M-34 0V-87L-23 -98H23L34 -87V0Z"/>
   <path fill="#2c1e21" stroke="#885035" stroke-width="3" d="M-24 -5V-73L-14 -83H14L24 -73V-5Z"/>
@@ -14,13 +14,13 @@ const furnace = `<path fill="#442627" d="M-34 0V-87L-23 -98H23L34 -87V0Z"/>
 
 const scenery: Record<ArenaMapId, string> = {
   sanctum: `<g opacity=".68">
-    <path fill="#263e35" d="M40 357L98 340L157 357V379H40ZM440 348L500 328L553 347V370H440Z"/>
-    <path stroke="#ab9767" stroke-width="2" d="M40 357L98 370L157 357M440 348L500 360L553 347"/>
+    <path fill="#302850" d="M40 357L98 340L157 357V379H40ZM440 348L500 328L553 347V370H440Z"/>
+    <path stroke="#988cdd" stroke-width="2" d="M40 357L98 370L157 357M440 348L500 360L553 347"/>
     <g transform="translate(94 351) rotate(-8) scale(1.2)">${crystal}</g>
     <g transform="translate(122 355) rotate(20) scale(.67)">${crystal}</g>
     <g transform="translate(487 343) rotate(-17) scale(.55)">${crystal}</g>
     <g transform="translate(509 345) rotate(9)">${crystal}</g>
-    <path stroke="#8ed3aa" d="M75 229L84 213L93 229L84 245ZM504 230L511 218L518 230L511 242Z"/>
+    <path stroke="#a7eaff" d="M79 248L62 224L76 228L60 196L107 236L91 231L127 282M524 258L547 224L530 232L546 192L496 246L514 239L472 295"/>
   </g>`,
   foundry: `<g opacity=".76">
     <g transform="translate(91 359)">${furnace}</g>

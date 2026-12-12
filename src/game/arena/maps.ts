@@ -119,25 +119,25 @@ const CY = 900;
 export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
   sanctum: {
     id: 'sanctum',
-    name: '翡翠炼金坛',
-    shortName: '炼金坛',
-    symbol: '◇',
+    name: '雷霆祭坛',
+    shortName: '雷霆坛',
+    symbol: 'ϟ',
     crystalKind: 'arcane',
-    bgHex: '#17251f',
-    accentHex: '#a7cfa0',
-    borderColor: 0x8ea87c,
-    innerBorderColor: 0xc9d6a0,
-    parapetColor: 0x4b6150,
-    outerShadeColor: 0x0b1511,
-    minimapFill: '#2c3e304d',
-    minimapStroke: '#8b9f7166',
+    bgHex: '#17152e',
+    accentHex: '#bfadff',
+    borderColor: 0x9886ce,
+    innerBorderColor: 0xbce4ff,
+    parapetColor: 0x4f4878,
+    outerShadeColor: 0x0d0b20,
+    minimapFill: '#39335c55',
+    minimapStroke: '#b9a2ff88',
     crystals: [
-      { x: CX - 350, y: CY - 250, color: 0x8ab5a1 },
-      { x: CX + 350, y: CY - 250, color: 0xcab184 },
-      { x: CX - 350, y: CY + 250, color: 0x9a9dc0 },
-      { x: CX + 350, y: CY + 250, color: 0x8ab5a1 },
-      { x: 260, y: 260, color: 0xcab184 },
-      { x: 2400 - 260, y: 1800 - 260, color: 0x9a9dc0 },
+      { x: CX - 350, y: CY - 250, color: 0x94cfff },
+      { x: CX + 350, y: CY - 250, color: 0xb899ff },
+      { x: CX - 350, y: CY + 250, color: 0x898efa },
+      { x: CX + 350, y: CY + 250, color: 0x94cfff },
+      { x: 260, y: 260, color: 0xb899ff },
+      { x: 2400 - 260, y: 1800 - 260, color: 0x898efa },
     ],
     altars: [
       { x: CX, y: CY - 370 },
@@ -317,7 +317,7 @@ export function atmosphereTarget(
     };
   }
   const tier = Math.min(3, Math.floor(Math.max(0, wave - 1) / 5));
-  const baseOverlay = mapId === 'foundry' ? 0x963218 : mapId === 'observatory' ? 0x1d477a : 0x2d6644;
+  const baseOverlay = mapId === 'foundry' ? 0x963218 : mapId === 'observatory' ? 0x1d477a : 0x49398c;
   return {
     overlayColor: baseOverlay,
     overlayAlpha: tier * 0.025,
