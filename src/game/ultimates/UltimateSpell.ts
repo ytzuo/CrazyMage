@@ -1,3 +1,4 @@
+import { FireWall, fireFront, FIRE_HALF_ANGLE } from '../effects/FireWall.ts';
 import { audioFor } from '../audio/GameAudio';
 import { IceZone } from '../spells/IceZone';
 import type { LightningChargeHit } from '../combat/LightningChargeHit';
@@ -9,17 +10,19 @@ import type { School } from '../upgrades/definitions';
 import { UltimateCharge } from './UltimateCharge';
 import { ultimateSpec, type UltimateSpec } from './definitions';
 interface Sequence { spec:UltimateSpec; x:number; y:number; enemies:EnemySystem; elapsed:number; next:number; aim:Direction; fireHits:number[][]; fireBlastHits:Set<number>[] }
-interface Motion { x:number; y:number; dx:number; dy:number; reach:number }
-interface Visual { motion?:Motion; view:Phaser.GameObjects.Image; age:number; life:number; size:number; ring:boolean }
+interface WallView { view: Phaser.GameObjects.Graphics; age: number; life: number; range: number; round: number }
+interface Visual { view:Phaser.GameObjects.Image; age:number; life:number; size:number; ring:boolean }
 /** One bounded sequence at a time; snapshots and timers advance only with active game time. */
 export class UltimateSpell {
   readonly charge = new UltimateCharge();
+  private readonly flames = new FireWall();
+  private wall?: WallView;
   private visuals:Visual[]=[];
   private sequence:Sequence|null=null;
   private iceZone:IceZone|null=null;
   spec:UltimateSpec=ultimateSpec('fire',1);
   casts=0;
-  get effectCount():number{return this.visuals.length+Number(!!this.iceZone)+Number(!!this.runner?.water?.surging);}
+  get effectCount():number{return this.visuals.length+Number(!!this.wall)+Number(!!this.iceZone)+Number(!!this.runner?.water?.surging);}
   constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit,private runner?:import('../spells/SpellRunner').SpellRunner){
     prepareFireTextures(scene);prepareLightningTextures(scene);prepareIceTextures(scene);
     if(scene.textures.exists('ultimate-ring'))return;
@@ -42,8 +45,8 @@ export class UltimateSpell {
     this.spec=typeof school==='string'?ultimateSpec(school,level):school;
     this.charge.configure(this.spec.killsRequired);
   }
-  private visual(x:number,y:number,size:number,ring:boolean,life=800,texture?:string,motion?:Motion):void {
-    if(this.visuals.length>=40)this.visuals.shift()!.view.destroy();
+  private visual(x:number,y:number,size:number,ring:boolean,life=800,texture?:string):void {
+    if(this.visuals.length>=(this.wall ? 39 : 40))this.visuals.shift()!.view.destroy();
     const key=texture ?? (ring?(this.spec.school==='fire'?randomSpellVariant('fire-nova-detail',SPELL_VARIANTS.fireNova):this.spec.school==='ice'?'ice-frost-detail':'ultimate-ring'):randomSpellVariant('lightning-bolt-detail',SPELL_VARIANTS.lightningBolt));
     const view=this.scene.add.image(x,y,key).setTint(ring && (!texture || texture==='ultimate-ring')?0xb8caff:0xffffff).setDepth(ring?8:14);
     if(ring){
@@ -52,7 +55,7 @@ export class UltimateSpell {
     }else{
       view.setOrigin(0.5,1).setDisplaySize(64,size).setFlipX(Math.random()<0.5).setBlendMode(Phaser.BlendModes.ADD);
     }
-    this.visuals.push({view,age:0,life,size,ring,motion});
+    this.visuals.push({view,age:0,life,size,ring});
   }
   private targets(seq:Sequence) {
     const checkRadius=seq.spec.school==='water'?seq.spec.radius+320:seq.spec.radius;
@@ -105,18 +108,19 @@ export class UltimateSpell {
     }
     if(spec.school==='lightning'&&enemies.anchorCount)enemies.damageAnchorsCircle(x,y,spec.radius,spec.damage);
     if(spec.school==='fire'){
-      const heading=Math.atan2(seq.aim.y,seq.aim.x);
-      for(let i=0;i<11;i++){
-        const angle=heading+(i-5)*Math.PI/18,dx=Math.cos(angle),dy=Math.sin(angle);
-        this.visual(x+dx*60,y+dy*60,104,true,spec.interval,randomSpellVariant('fire-impact-detail',SPELL_VARIANTS.fireImpact),{x,y,dx,dy,reach:spec.radius});
-      }
+      const round = seq.next - 1;
+      const view = this.wall?.view ?? this.scene.add.graphics().setDepth(8);
+      if (this.visuals.length >= 40) this.visuals.shift()!.view.destroy();
+      view.setPosition(x, y).setRotation(Math.atan2(seq.aim.y, seq.aim.x));
+      this.wall = { view, age: 0, life: spec.interval, range: spec.radius, round };
+      if (!round) this.flames.draw(view.clear(), fireFront(spec.radius, 0), 0, round);
     }
     // Do not carry an old damage sequence into a newly spawned wave after clearing.
     if(!enemies.enemies.length)this.sequence=null;
   }
   private inFan(seq:Sequence,x:number,y:number,radius:number):boolean {
     const dx=x-seq.x,dy=y-seq.y,d=Math.hypot(dx,dy);
-    return dx*seq.aim.x+dy*seq.aim.y>=d*Math.cos(Math.PI*5/18)-radius;
+    return dx*seq.aim.x+dy*seq.aim.y>=d*Math.cos(FIRE_HALF_ANGLE)-radius;
   }
   private fireDamage(seq:Sequence):void {
     if(this.sequence!==seq)return;
@@ -124,7 +128,7 @@ export class UltimateSpell {
     for(let wave=0;wave<seq.spec.pulses;wave++){
       const age=seq.elapsed-wave*seq.spec.interval;
       if(age<0||age>seq.spec.interval)continue;
-      const front=60+(seq.spec.radius-60)*age/seq.spec.interval;
+      const front=fireFront(seq.spec.radius, age/seq.spec.interval);
       for(const enemy of [...seq.enemies.enemies]){
         if(seq.fireHits[wave].length>=seq.spec.targets)break;
         if(this.sequence!==seq)return;
@@ -174,15 +178,26 @@ export class UltimateSpell {
     this.updateVisuals(delta);
   }
   updateVisuals(delta:number):void {
+    const wall = this.wall;
+    if (wall) {
+      // Use the damage clock across pulse boundaries, including overshoot on slow frames.
+      const seq = this.sequence;
+      wall.age = seq?.spec.school === 'fire' ? seq.elapsed - wall.round * wall.life : wall.age + delta;
+      const progress = wall.age / wall.life;
+      if (progress >= 1) {
+        wall.view.destroy();
+        this.wall = undefined;
+      } else {
+        this.flames.draw(wall.view.clear(), fireFront(wall.range, progress), progress, wall.round);
+      }
+    }
     for(let i=this.visuals.length-1;i>=0;i--){
       const v=this.visuals[i];v.age+=delta;
       if(v.age>=v.life){v.view.destroy();this.visuals.splice(i,1);continue;}
-      const t=v.age/v.life;v.view.setAlpha((1-t)*(v.ring?1:0.75+0.25*Math.cos(v.age*0.07)**2));
-      if(v.motion){
-        const m=v.motion,r=60+(m.reach-60)*t;
-        v.view.setPosition(m.x+m.dx*r,m.y+m.dy*r).setAlpha(Math.min(1,t*8)*(1-t**4)).setDisplaySize(v.size*(0.6+t*0.72),v.size*(0.6+t*0.72)).setRotation(Math.atan2(m.dy,m.dx)+t*0.9);
-      }else if(v.ring)v.view.setDisplaySize(v.size*(0.78+0.26*t),v.size*(0.78+0.26*t)).setRotation(t*0.55);
+      const t=v.age/v.life;
+      v.view.setAlpha((1-t)*(v.ring?1:0.75+0.25*Math.cos(v.age*0.07)**2));
+      if(v.ring)v.view.setDisplaySize(v.size*(0.78+0.26*t),v.size*(0.78+0.26*t)).setRotation(t*0.55);
     }
   }
-  reset(school:School='fire'):void{this.iceZone?.reset();this.iceZone=null;for(const v of this.visuals)v.view.destroy();this.visuals.length=0;this.sequence=null;this.charge.reset();this.casts=0;this.configure(school,1);}
+  reset(school:School='fire'):void{this.wall?.view.destroy();this.wall=undefined;this.iceZone?.reset();this.iceZone=null;for(const v of this.visuals)v.view.destroy();this.visuals.length=0;this.sequence=null;this.charge.reset();this.casts=0;this.configure(school,1);}
 }
