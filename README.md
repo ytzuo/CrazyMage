@@ -2,7 +2,7 @@
 
 《失控法师》使用 TypeScript 编写，Phaser 3 负责 2D 渲染、场景和战斗循环，Vite 负责本地开发与网页构建。网页版可静态部署，Tauri 2 将同一份网页产物打包为 macOS、Windows、Linux 和 Android 应用。
 
-![早期版本的火焰、冰霜与闪电法师演示，展示火球、冰矛和连锁闪电](assets/readme/mage-schools.webp)
+![游戏内的火焰、冰霜、闪电与潮汐四流派版画法师立绘与法术展示](assets/readme/mage-schools.webp)
 
 ## 玩法与内容
 
