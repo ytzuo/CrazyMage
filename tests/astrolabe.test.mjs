@@ -111,8 +111,8 @@ test('Prism Matrix anchor positions stay inside arena walls and anchor HP scales
     }
   }
   assert.equal(astrolabeAnchorHealth(100), ASTROLABE.anchorMinHp);
-  assert.equal(astrolabeAnchorHealth(780), Math.round(780 * ASTROLABE.anchorHpRatio));
-  assert.ok(astrolabeAnchorHealth(enemySpec('astrolabe', 15).health) > astrolabeAnchorHealth(780));
+  assert.equal(astrolabeAnchorHealth(980), Math.round(980 * ASTROLABE.anchorHpRatio));
+  assert.ok(astrolabeAnchorHealth(enemySpec('astrolabe', 15).health) > astrolabeAnchorHealth(980));
 });
 
 test('astrolabeRay clips rays cleanly at arena boundaries', () => {

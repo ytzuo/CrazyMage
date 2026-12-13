@@ -34,5 +34,6 @@ export function bossRestMs({ wave, health, spec }: {
   health: { current: number; maximum: number };
   spec: { cooldown: number };
 }): number {
-  return spec.cooldown - (wave >= 10 && health.current <= health.maximum / 2 ? 500 : 0);
+  if (health.current > health.maximum / 2) return spec.cooldown;
+  return spec.cooldown - (wave >= 10 ? 600 : 500);
 }

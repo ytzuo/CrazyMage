@@ -41,10 +41,10 @@ export const ENEMY_TYPES: Readonly<Record<EnemyKind, EnemySpec>> = {
   bomber: {kind:'bomber',speed:100,radius:18,health:28,damage:22,range:150,windup:1200,cooldown:0,knockback:300},
   priest: {kind:'priest',speed:66,radius:15,health:28,damage:0,range:520,windup:1000,cooldown:4200,knockback:280},
   artillery: {kind:'artillery',speed:62,radius:18,health:32,damage:14,range:620,windup:1100,cooldown:3200,knockback:260},
-  boss: {kind:'boss',speed:64,radius:54,health:900,damage:30,range:210,windup:GUARDIAN.sweepWindup,cooldown:GUARDIAN.rest,knockback:15},
-  weaver: {kind:'weaver',speed:76,radius:42,health:675,damage:26,range:720,windup:WEAVER.lineWarning,cooldown:WEAVER.rest,knockback:15},
-  astrolabe: {kind:'astrolabe',speed:68,radius:48,health:780,damage:28,range:680,windup:ASTROLABE.ringOuterWarning,cooldown:ASTROLABE.rest,knockback:15},
-  foundry: {kind:'foundry',speed:70,radius:54,health:800,damage:24,range:FOUNDRY.slagRange,windup:FOUNDRY.flowWarning,cooldown:FOUNDRY.rest,knockback:15},
+  boss: {kind:'boss',speed:72,radius:54,health:1150,damage:34,range:210,windup:GUARDIAN.sweepWindup,cooldown:GUARDIAN.rest,knockback:15},
+  weaver: {kind:'weaver',speed:86,radius:42,health:860,damage:30,range:720,windup:WEAVER.lineWarning,cooldown:WEAVER.rest,knockback:15},
+  astrolabe: {kind:'astrolabe',speed:76,radius:48,health:980,damage:32,range:680,windup:ASTROLABE.ringOuterWarning,cooldown:ASTROLABE.rest,knockback:15},
+  foundry: {kind:'foundry',speed:78,radius:54,health:1020,damage:28,range:FOUNDRY.slagRange,windup:FOUNDRY.flowWarning,cooldown:FOUNDRY.rest,knockback:15},
   chaser: {kind:'chaser',speed:88,radius:20,health:40,damage:10,range:50,windup:300,cooldown:1200,knockback:240},
   swift: {kind:'swift',speed:160,radius:14,health:18,damage:6,range:40,windup:350,cooldown:1000,knockback:280},
   ranged: {kind:'ranged',speed:72,radius:16,health:24,damage:8,range:520,windup:700,cooldown:2000,knockback:260},
@@ -98,7 +98,7 @@ export function enemySpec(kind: EnemyKind, wave: number, mode: GameMode = 'race'
   return Object.freeze({
     ...base,
     health: Math.round(base.health * growth.health),
-    damage: Math.round(base.damage * growth.damage * (veteran ? 1.08 : 1)),
+    damage: Math.round(base.damage * growth.damage * (veteran ? 1.15 : 1)),
     speed: base.speed * growth.speed,
     cooldown: veteran ? Math.round(base.cooldown * (wave >= 15 ? 0.85 : 0.9)) : base.cooldown,
   });

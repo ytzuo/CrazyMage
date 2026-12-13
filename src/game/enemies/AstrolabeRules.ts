@@ -4,7 +4,7 @@ export type AstrolabeMove = 'ring' | 'sweep' | 'prism' | 'cross';
 
 export const ASTROLABE = {
   initialRest: 1800,
-  rest: 5000,
+  rest: 4000,
   vent: 1400,
   enragedVent: 1800,
   preferredMin: 220,

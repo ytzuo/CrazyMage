@@ -3,7 +3,7 @@ import { segmentCircleHit } from '../combat/collision.ts';
 
 export type GuardianMove = 'sweep' | 'stomp' | 'charge' | 'rupture';
 export const GUARDIAN = {
-  initialRest: 1800, rest: 5000, exposure: 1800, enragedExposure: 2200, exposedDamage: 1.3,
+  initialRest: 1800, rest: 4000, exposure: 1800, enragedExposure: 2200, exposedDamage: 1.3,
   sweepWindup: 1100, sweepRadius: 180, sweepHalfAngle: Math.PI / 3, secondSweepWindup: 1100,
   stompWindup: 1300, stompRadius: 180, crackWindup: 1000, crackLength: 290, crackRadius: 25,
   chargeWindup: 1300, chargeDistance: 520, chargeDuration: 1100, chargeStompWindup: 1300,

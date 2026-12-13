@@ -20,10 +20,10 @@ test('trial scales through three acts without raising spawn counts or changing o
 test('all four bosses hit harder after wave five and recover faster without losing warning time', () => {
   for (const kind of ['boss','weaver','astrolabe','foundry']) {
     const base = enemySpec(kind,1);
-    for (const [wave,rest,half] of [[5,5000,5000],[10,4500,4000],[15,4250,3750],[20,4250,3750]]) {
+    for (const [wave,rest,half] of [[5,4000,3500],[10,3600,3000],[15,3400,2800],[20,3400,2800]]) {
       const spec = enemySpec(kind,wave,'race');
       assert.equal(spec.windup,base.windup);
-      assert.equal(spec.damage,Math.round(base.damage*waveDifficulty(wave).damage*(wave>=10?1.08:1)));
+      assert.equal(spec.damage,Math.round(base.damage*waveDifficulty(wave).damage*(wave>=10?1.15:1)));
       for (const [current,expected] of [[51,rest],[50,half],[1,half]]) {
         assert.equal(bossRestMs({wave,spec,health:{current,maximum:100}}),expected);
       }
@@ -48,5 +48,5 @@ test('frenzy, storm and altar add their bonuses once', () => {
 
 test('final trial hit values leave room for a mistake at base health', () => {
   const hits = ['boss','weaver','astrolabe','foundry'].map(k => enemySpec(k,15,'trial').damage);
-  assert.deepEqual(hits,[83,72,77,66]);
+  assert.deepEqual(hits,[100,88,94,82]);
 });

@@ -1,6 +1,6 @@
 import { ARENA } from '../config.ts';
 export const WEAVER = {
-  initialRest:1800, rest:5000, teleportWarning:800, landing:800, enragedLanding:1200,
+  initialRest:1800, rest:4000, teleportWarning:800, landing:800, enragedLanding:1200,
   lineWarning:1000, lineLife:1400, lineRadius:18, lineLength:600,
   orbWarning:950, orbTravel:1350, orbReturnTravel:950, orbPause:600, orbDistance:500, orbRadius:16,
   orbApexRadius:58, orbApexFade:260, orbReturnCurve:58, orbRecallRadius:145, orbRecallEnragedRadius:180,

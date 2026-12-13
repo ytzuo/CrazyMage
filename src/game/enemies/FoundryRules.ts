@@ -5,7 +5,7 @@ export type FoundryMove = 'flow' | 'stomp' | 'wave' | 'slag';
 export type FoundryPoint = { x: number; y: number };
 
 export const FOUNDRY = {
-  initialRest: 1800, rest: 5000, loiterRange: 155,
+  initialRest: 1800, rest: 4000, loiterRange: 155,
   flowHalfWidth: 55, mouthOffset: 65, anvilMin: 220, anvilMax: 380,
   anvilRadius: 29, anvilLead: 105, anvilSpacing: 80, dropWarning: 600, baitTime: 1200, flowWarning: 1100,
   stompRange: 175, stompRadius: 155, stompWarning: 1250,
