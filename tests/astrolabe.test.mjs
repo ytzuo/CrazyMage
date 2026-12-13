@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARENA, PLAYER } from '../src/game/config.ts';
-import { bossKinds, bossSlots, enemySpec, isBoss } from '../src/game/enemies/roster.ts';
+import { bossKinds, bossSlots, createBossDrawBag, enemySpec, isBoss } from '../src/game/enemies/roster.ts';
 import {
   ASTROLABE,
   astrolabeAnchorHealth,
@@ -55,6 +55,26 @@ test('each Boss wave from wave 20 draws a distinct pair in any of twelve orders'
     }
     assert.equal(pairs.size, 12, `wave ${wave}`);
   }
+});
+
+test('run-scoped Boss shuffle bag cycles through all four Bosses without repeating across consecutive waves', () => {
+  // Even under a constant roll (always 0.375, which previously drew Weaver every wave), the bag covers all 4 Bosses
+  const bag = createBossDrawBag();
+  const w5 = bossKinds(5, () => 0.375, bag);
+  const w10 = bossKinds(10, () => 0.375, bag);
+  const w15 = bossKinds(15, () => 0.375, bag);
+  const w20 = bossKinds(20, () => 0.375, bag);
+  assert.deepEqual(w5, ['weaver']);
+  assert.equal(new Set([...w5, ...w10, ...w15, w20[0]]).size, 4, 'first four Boss slots cover all 4 distinct Bosses');
+  assert.notEqual(w20[0], w20[1], 'wave 20 pair remains distinct');
+  assert.ok(!w10.includes(w5[0]) && !w15.includes(w10[0]), 'single-Boss waves never repeat back-to-back');
+
+  // Trial 15-wave run (1 + 1 + 2 = 4 Bosses) sees all 4 Bosses with zero duplicates
+  const trialBag = createBossDrawBag();
+  const t5 = bossKinds(5, () => 0.1, trialBag);
+  const t10 = bossKinds(10, () => 0.1, trialBag);
+  const t15 = bossKinds(20, () => 0.1, trialBag);
+  assert.equal(new Set([...t5, ...t10, ...t15]).size, 4);
 });
 
 test('astrolabe cycles moves deterministically: ring -> sweep -> prism -> cross -> ring', () => {

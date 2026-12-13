@@ -16,15 +16,47 @@ export function bossSlots(wave: number): number {
   if (wave <= 0 || wave % 5 !== 0) return 0;
   return wave >= 20 ? 2 : 1;
 }
-/** Draw independently each Boss wave, without replacement within a double encounter. */
-export function bossKinds(wave: number, random: () => number = Math.random): BossKind[] {
+export interface BossDrawBag {
+  remaining: BossKind[];
+  last: BossKind[];
+}
+
+export function createBossDrawBag(): BossDrawBag {
+  return { remaining: [], last: [] };
+}
+
+/** Draw Bosses for a Boss wave. Without a bag, draws uniformly without replacement within the wave;
+ * with a run-scoped bag, cycles through all four Bosses before repeating and avoids back-to-back repeats. */
+export function bossKinds(wave: number, random: () => number = Math.random, bag?: BossDrawBag): BossKind[] {
   const slots = bossSlots(wave);
   if (slots === 0) return [];
   const draw = (size: number): number => Math.max(0, Math.min(size - 1, Math.floor(random() * size)));
-  const first = draw(BOSS_POOL.length);
-  if (slots === 1) return [BOSS_POOL[first]];
-  const second = (first + 1 + draw(BOSS_POOL.length - 1)) % BOSS_POOL.length;
-  return [BOSS_POOL[first], BOSS_POOL[second]];
+  if (!bag || (bag.remaining.length === 0 && bag.last.length === 0)) {
+    const first = draw(BOSS_POOL.length);
+    const picked: BossKind[] = slots === 1
+      ? [BOSS_POOL[first]]
+      : [BOSS_POOL[first], BOSS_POOL[(first + 1 + draw(BOSS_POOL.length - 1)) % BOSS_POOL.length]];
+    if (bag) {
+      bag.remaining = BOSS_POOL.filter(kind => !picked.includes(kind));
+      bag.last = [...picked];
+    }
+    return picked;
+  }
+  const picked: BossKind[] = [];
+  for (let i = 0; i < slots; i++) {
+    if (bag.remaining.length === 0) {
+      bag.remaining = BOSS_POOL.filter(kind => !picked.includes(kind));
+    }
+    const available = bag.remaining.filter(kind => !picked.includes(kind));
+    const fresh = i === 0 ? available.filter(kind => !bag.last.includes(kind)) : [];
+    const candidates = fresh.length > 0 ? fresh : available;
+    const chosen = candidates[draw(candidates.length)];
+    picked.push(chosen);
+    const idx = bag.remaining.indexOf(chosen);
+    if (idx >= 0) bag.remaining.splice(idx, 1);
+  }
+  bag.last = [...picked];
+  return picked;
 }
 export interface EnemySpec {
   readonly kind: EnemyKind;

@@ -25,7 +25,7 @@ import type { BossKind } from './bossHud';
 import { WaveClock } from './WaveClock';
 import { WaveTracker } from './WaveTracker';
 import { BOSS_ENRAGE_COUNTER_COOLDOWN_MS, enemyCapacity, waveDifficulty } from './difficulty';
-import { bossKinds, bossSlots, isBoss, enemyKind, enemySpec, WHIRLWIND, BURROWER, type EnemyKind, type EnemySpec } from './roster';
+import { bossKinds, bossSlots, createBossDrawBag, isBoss, enemyKind, enemySpec, WHIRLWIND, BURROWER, type BossDrawBag, type EnemyKind, type EnemySpec } from './roster';
 import { VARIANTS, rollVariant, fragmentSpec, type EnemyVariant } from './variants';
 import { prepareIcePrisonTexture, prepareFireTextures } from '../art/SpellTextures';
 import { segmentCircleHit } from '../combat/collision';
@@ -114,6 +114,7 @@ export class EnemySystem {
   private iceShards: IceShards;
   get fireFieldCount():number {return this.fireFields.count;}
   private bossWaves = new Set<number>();
+  private bossBag: BossDrawBag = createBossDrawBag();
   mode: GameMode = 'race';
   trialRoute?: Route;
   mapId: ArenaMapId = DEFAULT_MAP;
@@ -352,6 +353,7 @@ export class EnemySystem {
     this.fireFields.reset();
     this.iceShards.reset();
     this.bosses.reset(); this.areaAttacks.reset(); this.bossWaves.clear();
+    this.bossBag = createBossDrawBag();
     this.defeats.reset();
     this.effects.reset();
     this.kills = this.spawnIndex = this.nextId = 0;
@@ -398,7 +400,7 @@ export class EnemySystem {
   }
 
   private spawnWave(player: Player, wave = this.waveClock.wave): void {
-    const kinds = bossKinds(bossDrawWave(this.mode, wave), this.random);
+    const kinds = bossKinds(bossDrawWave(this.mode, wave), this.random, this.bossBag);
     const spawnedBosses: Enemy[] = [];
     for (const kind of kinds) {
       const boss = this.spawn(player, wave, kind);
