@@ -24,20 +24,6 @@ export function previewBuild(card: UpgradeDefinition, layers: number): Effective
   return compileBuild(build);
 }
 const NOTES: Record<string,string> = {
-  'fire.damage':'提高火球威力。', 'fire.multi':'增加扇形火球，每枚威力降低。',
-  'fire.pierce':'火球贯穿更多目标。', 'fire.explosion':'首次命中产生溅射，同次施法不重复溅射。',
-  'fire.burn':'点燃目标；燃烧目标死亡后传播火种并留下火区。',
-  'fire.rebound':'火球折返，回程继承贯穿，不触发爆炸或灼烧。',
-  'ice.damage':'提高冰矛及已获得冰棘、碎冰的威力。',
-  'ice.radius':'命中迸出冰片；已有落地冰棘半径增加 50%。',
-  'ice.cold':'加强并延长减速，重复命中刷新持续时间。',
-  'ice.echo':'追加短程冰矛，每根威力降低；移动可铺开落点。',
-  'ice.ground':'射程末端留下冰棘，持续伤害并减速。',
-  'ice.shards':'寒霜目标死亡后，碎冰打击并减速近敌。',
-  'lightning.damage':'提高整条连锁的威力。', 'lightning.chain':'连锁更多不同目标。',
-  'lightning.range':'延长首击和连锁距离。', 'lightning.conduction':'降低每跳伤害衰减。',
-  'lightning.fork':'向主链外的敌人分出较弱电弧。',
-  'lightning.charge':'命中叠雷印，蓄满或死亡时放电。',
   'passive.speed':'提高移动速度。', 'passive.health':'增加最大生命，同时恢复新增生命。',
   'passive.shield':'护盾优先吸收伤害，10 秒未受伤后恢复。',
   'passive.cooldown':'缩短普攻间隔。',
