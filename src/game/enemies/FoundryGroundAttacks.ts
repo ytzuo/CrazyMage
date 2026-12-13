@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { enragedWarningMs, predictTargetPoint } from './difficulty';
 import { FOUNDRY_ATTACK_ART, FOUNDRY_WAVE_FLAME, foundryWarningAlpha } from '../art/FoundryAttackTextures';
 import { audioFor } from '../audio/GameAudio';
 import { PLAYER } from '../config';
@@ -20,23 +21,28 @@ interface WaveAttack {
   path: FoundryWave;
   warning: Phaser.GameObjects.Image | null;
   wait: number;
+  warningTotal: number;
   followWait: number;
   launched: number;
+  totalWaves: number;
   fronts: WaveFront[];
 }
 interface SlagZone {
   point: FoundryPoint;
   view: Phaser.GameObjects.Image;
   wait: number;
+  warningTotal: number;
   landed: boolean;
   hit: boolean;
 }
 interface SlagAttack {
   kind: 'slag';
   angle: number;
+  enraged: boolean;
   zones: SlagZone[];
   total: number;
   remaining: number;
+  spawnIndex: number;
   wait: number;
   falling: Phaser.GameObjects.Image;
 }
@@ -53,19 +59,25 @@ export function createFoundryGroundAttack(
   const enraged = enemy.health.current <= enemy.health.maximum / 2;
   if (kind === 'slag') {
     const count = enraged ? FOUNDRY.enragedSlagCount : FOUNDRY.slagCount;
+    const warnMs = enragedWarningMs(FOUNDRY.slagWarning, enraged);
     // Target locks are spaced further apart than the final descent, so the cast shares one sprite.
     const falling = scene.add.image(0, 0, FOUNDRY_ATTACK_ART.slagFall).setDepth(11)
       .setOrigin(0.5, 0.88).setDisplaySize(28, 65).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
-    return { kind, angle, zones: [createSlagZone(scene, target)], total: count, remaining: count - 1, wait: FOUNDRY.slagInterval, falling };
+    return { kind, angle, enraged, zones: [createSlagZone(scene, target, warnMs)], total: count, remaining: count - 1, spawnIndex: 1, wait: FOUNDRY.slagInterval, falling };
   }
   const path = foundryWave(enemy.view, angle, enraged);
   if (!path) return null;
+  const waveWarn = enragedWarningMs(FOUNDRY.waveWarning, enraged);
   const view = scene.add.image(0, 0, FOUNDRY_ATTACK_ART.waveWarning).setDepth(4)
-    .setAlpha(foundryWarningAlpha(FOUNDRY.waveWarning, FOUNDRY.waveWarning));
+    .setAlpha(foundryWarningAlpha(waveWarn, waveWarn));
   const halfTravel = path.travel / 2;
   placeWave(view, path, halfTravel);
   view.setDisplaySize(path.travel + FOUNDRY.waveThickness, path.left + path.right).setRotation(angle);
-  return { kind, path, warning: view, wait: FOUNDRY.waveWarning, followWait: FOUNDRY.waveFollowDelay, launched: 0, fronts: [] };
+  return {
+    kind, path, warning: view, wait: waveWarn, warningTotal: waveWarn,
+    followWait: FOUNDRY.waveFollowDelay, launched: 0,
+    totalWaves: enraged ? FOUNDRY.enragedWaveCount : FOUNDRY.waveCount, fronts: [],
+  };
 }
 
 function placeWave(view: Phaser.GameObjects.Image, path: FoundryWave, travel: number): void {
@@ -107,17 +119,17 @@ function advanceWaveFront(front: WaveFront, path: FoundryWave, enemy: Enemy, pla
   }
   if (!front.hit && foundryWaveHits(path, previous, front.travel, player.view)) {
     front.hit = true;
-    player.hurt(Math.round(enemy.spec.damage * 0.85), view.x, view.y);
+    player.hurt(Math.round(enemy.spec.damage * FOUNDRY.waveDamageScale), view.x, view.y);
   }
   return front.travel >= path.travel;
 }
 
-function createSlagZone(scene: Phaser.Scene, target: FoundryPoint): SlagZone {
+function createSlagZone(scene: Phaser.Scene, target: FoundryPoint, warnMs: number): SlagZone {
   const point = foundrySlagTarget(target);
   const view = scene.add.image(point.x, point.y, FOUNDRY_ATTACK_ART.slagWarning).setDepth(3)
     .setDisplaySize(FOUNDRY.slagRadius * 2, FOUNDRY.slagRadius * 2)
-    .setAlpha(foundryWarningAlpha(FOUNDRY.slagWarning, FOUNDRY.slagWarning));
-  return { point, view, wait: FOUNDRY.slagWarning, landed: false, hit: false };
+    .setAlpha(foundryWarningAlpha(warnMs, warnMs));
+  return { point, view, wait: warnMs, warningTotal: warnMs, landed: false, hit: false };
 }
 
 /** Returns true when the whole cast has finished. All durations use active simulation time. */
@@ -127,7 +139,7 @@ export function advanceFoundryGroundAttack(
   if (attack.kind === 'wave') {
     if (attack.wait > 0) {
       attack.wait = Math.max(0, attack.wait - delta);
-      attack.warning?.setAlpha(foundryWarningAlpha(attack.wait, FOUNDRY.waveWarning));
+      attack.warning?.setAlpha(foundryWarningAlpha(attack.wait, attack.warningTotal));
       if (attack.wait === 0) launchWaveFront(scene, attack, effects);
       return false;
     }
@@ -137,11 +149,14 @@ export function advanceFoundryGroundAttack(
       front.view.destroy();
       attack.fronts.splice(i, 1);
     }
-    if (attack.launched === 1) {
+    if (attack.launched < attack.totalWaves) {
       attack.followWait = Math.max(0, attack.followWait - delta);
-      if (attack.followWait === 0) launchWaveFront(scene, attack, effects);
+      if (attack.followWait === 0) {
+        launchWaveFront(scene, attack, effects);
+        attack.followWait = FOUNDRY.waveFollowDelay;
+      }
     }
-    return attack.launched === 2 && attack.fronts.length === 0;
+    return attack.launched === attack.totalWaves && attack.fronts.length === 0;
   }
 
   attack.falling.setVisible(false);
@@ -149,7 +164,7 @@ export function advanceFoundryGroundAttack(
     const zone = attack.zones[i];
     zone.wait = Math.max(0, zone.wait - delta);
     if (!zone.landed) {
-      zone.view.setAlpha(foundryWarningAlpha(zone.wait, FOUNDRY.slagWarning));
+      zone.view.setAlpha(foundryWarningAlpha(zone.wait, zone.warningTotal));
       if (zone.wait > 0) {
         if (zone.wait <= SLAG_FALL_TIME) {
           const descent = 1 - zone.wait / SLAG_FALL_TIME;
@@ -171,15 +186,20 @@ export function advanceFoundryGroundAttack(
     zone.view.setAlpha(0.76 + 0.24 * Math.min(1, zone.wait / 250));
     if (!zone.hit && Math.hypot(player.view.x - zone.point.x, player.view.y - zone.point.y) <= FOUNDRY.slagRadius + PLAYER.radius) {
       zone.hit = true;
-      player.hurt(Math.round(enemy.spec.damage * 0.55), zone.point.x, zone.point.y);
+      player.hurt(Math.round(enemy.spec.damage * FOUNDRY.slagDamageScale), zone.point.x, zone.point.y);
     }
   }
   if (attack.remaining > 0) {
     attack.wait -= delta;
     if (attack.wait <= 0) {
-      attack.zones.push(createSlagZone(scene, player.view));
+      const warnMs = enragedWarningMs(FOUNDRY.slagWarning, attack.enraged);
+      const target = attack.spawnIndex % 2 === 1
+        ? predictTargetPoint(player.view.x, player.view.y, player.velocity.x, player.velocity.y, 400, 155)
+        : player.view;
+      attack.zones.push(createSlagZone(scene, target, warnMs));
       attack.angle = Math.atan2(player.view.y - enemy.view.y, player.view.x - enemy.view.x);
       attack.remaining--;
+      attack.spawnIndex++;
       attack.wait = FOUNDRY.slagInterval;
     }
   }

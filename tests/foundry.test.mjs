@@ -79,7 +79,7 @@ test('a traveling crossbar hits only its swept section, and enraged fire widens 
   assert.equal(foundryWaveHits(ordinary, 10, 70, target), false);
   assert.equal(foundryWaveHits(ordinary, 10, 270, target), true);
   assert.equal(foundryWaveHits(ordinary, 210, 270, target), false);
-  const flank = { x: target.x, y: ordinary.y + 156 };
+  const flank = { x: target.x, y: ordinary.y + 180 };
   assert.equal(foundryWaveHits(ordinary, 10, 270, flank), false);
   assert.equal(foundryWaveHits(enraged, 10, 270, flank), true);
   const farTarget = { x: ARENA.width - ARENA.inset - PLAYER.radius, y: ordinary.y };

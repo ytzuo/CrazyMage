@@ -28,12 +28,45 @@ export function waveDifficulty(wave: number, mode: GameMode = 'race') {
   };
 }
 
+export const BOSS_FREEZE_COOLDOWN_MS = 1200;
+export const BOSS_ENRAGE_COUNTER_COOLDOWN_MS = 450;
+
 /** Sample the phase at recovery, never accelerate a telegraph already in flight. */
-export function bossRestMs({ wave, health, spec }: {
-  wave: number;
+export function bossRestMs({ health, spec }: {
+  wave?: number;
   health: { current: number; maximum: number };
   spec: { cooldown: number };
 }): number {
-  if (health.current > health.maximum / 2) return spec.cooldown;
-  return spec.cooldown - (wave >= 10 ? 600 : 500);
+  return health.current <= health.maximum / 2 ? spec.cooldown - 500 : spec.cooldown;
+}
+
+/** Freeze cancels an in-flight Boss move, but recovery is capped so ice cannot stunlock Bosses out of casting. */
+export function bossFreezeCooldownMs(enemy: {
+  wave?: number;
+  health: { current: number; maximum: number };
+  spec: { cooldown: number };
+}): number {
+  return Math.min(bossRestMs(enemy), BOSS_FREEZE_COOLDOWN_MS);
+}
+
+/** Tighten Boss telegraphs by 15% when enraged while keeping warnings cleanly readable. */
+export function enragedWarningMs(baseMs: number, enraged: boolean): number {
+  return enraged ? Math.round(baseMs * 0.85) : baseMs;
+}
+
+/** Lead a moving target smoothly along its current velocity, clamped to avoid wild overshoots. */
+export function predictTargetPoint(
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  leadMs: number,
+  maxLeadPx: number,
+): { x: number; y: number } {
+  const lx = vx * (leadMs / 1000);
+  const ly = vy * (leadMs / 1000);
+  const dist = Math.hypot(lx, ly);
+  if (dist <= 1e-4) return { x, y };
+  const scale = dist > maxLeadPx ? maxLeadPx / dist : 1;
+  return { x: x + lx * scale, y: y + ly * scale };
 }

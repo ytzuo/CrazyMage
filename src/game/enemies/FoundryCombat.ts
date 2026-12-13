@@ -1,4 +1,4 @@
-import { bossRestMs } from './difficulty';
+import { bossFreezeCooldownMs, bossRestMs, enragedWarningMs } from './difficulty';
 import Phaser from 'phaser';
 import { FOUNDRY_ATTACK_ART, foundryWarningAlpha, prepareFoundryAttackTextures } from '../art/FoundryAttackTextures';
 import { audioFor } from '../audio/GameAudio';
@@ -21,6 +21,7 @@ interface FurnaceAttack {
   kind: 'flow' | 'stomp';
   phase: Phase;
   wait: number;
+  warningTotal: number;
   angle: number;
   enraged: boolean;
   shot: number;
@@ -138,13 +139,16 @@ export class FoundryCombat {
       return true;
     }
     const origin = enemy.view;
+    const enraged = enemy.health.current <= enemy.health.maximum / 2;
     const anvils = move === 'flow' ? foundryAnvils(origin, target, this.solidAnvils) ?? [] : [];
+    const stompWait = enragedWarningMs(FOUNDRY.stompWarning, enraged);
     const attack: FurnaceAttack = {
       kind: move,
       phase: move === 'flow' ? 'drop' : 'stomp',
-      wait: move === 'flow' ? FOUNDRY.dropWarning : FOUNDRY.stompWarning,
+      wait: move === 'flow' ? FOUNDRY.dropWarning : stompWait,
+      warningTotal: move === 'flow' ? FOUNDRY.dropWarning : stompWait,
       angle: Math.atan2(target.y - origin.y, target.x - origin.x),
-      enraged: enemy.health.current <= enemy.health.maximum / 2,
+      enraged,
       shot: 1, ray: null, anvils, anvilViews: [], markers: [], hazard: null,
     };
     if (move === 'flow') {
@@ -156,7 +160,7 @@ export class FoundryCombat {
       }
     } else {
       attack.hazard = this.scene.add.image(origin.x, origin.y, FOUNDRY_ATTACK_ART.stompWarning).setDepth(3)
-        .setDisplaySize(FOUNDRY.stompRadius * 2, FOUNDRY.stompRadius * 2).setAlpha(foundryWarningAlpha(attack.wait, FOUNDRY.stompWarning));
+        .setDisplaySize(FOUNDRY.stompRadius * 2, FOUNDRY.stompRadius * 2).setAlpha(foundryWarningAlpha(attack.wait, attack.warningTotal));
     }
     this.start(fight, attack, move);
     if (move === 'flow' && anvils.length === 0) this.lockRay(enemy, attack, target);
@@ -178,8 +182,7 @@ export class FoundryCombat {
       const alpha = foundryWarningAlpha(attack.wait, FOUNDRY.dropWarning);
       for (const marker of attack.markers) marker.setAlpha(alpha);
     } else if (attack.phase === 'warning' || attack.phase === 'stomp') {
-      const duration = attack.phase === 'warning' ? FOUNDRY.flowWarning : FOUNDRY.stompWarning;
-      attack.hazard?.setAlpha(foundryWarningAlpha(attack.wait, duration));
+      attack.hazard?.setAlpha(foundryWarningAlpha(attack.wait, attack.warningTotal));
     } else if (attack.phase === 'burst' || attack.phase === 'stomp-burst') {
       const fade = attack.wait / FOUNDRY.feedback;
       attack.hazard?.setAlpha(fade ** 0.85);
@@ -218,7 +221,7 @@ export class FoundryCombat {
         this.releaseRay(enemy, attack, player);
         break;
       case 'burst':
-        if (attack.enraged && attack.shot === 1 && attack.ray?.blockedBy === null) {
+        if (attack.enraged && attack.shot === 1) {
           attack.hazard?.destroy();
           attack.hazard = null;
           attack.ray = null;
@@ -231,18 +234,30 @@ export class FoundryCombat {
         break;
       case 'stomp': {
         const { x, y } = enemy.view;
-        if (Math.hypot(player.view.x - x, player.view.y - y) <= FOUNDRY.stompRadius + PLAYER.radius) {
-          player.hurt(Math.round(enemy.spec.damage * 0.75), x, y);
+        const radius = attack.shot === 2 ? FOUNDRY.enragedStompRadius : FOUNDRY.stompRadius;
+        if (Math.hypot(player.view.x - x, player.view.y - y) <= radius + PLAYER.radius) {
+          player.hurt(Math.round(enemy.spec.damage * FOUNDRY.stompDamageScale), x, y);
         }
-        attack.hazard?.setTexture(FOUNDRY_ATTACK_ART.stompImpact).setDisplaySize(FOUNDRY.stompRadius * 2, FOUNDRY.stompRadius * 2)
+        attack.hazard?.setTexture(FOUNDRY_ATTACK_ART.stompImpact).setDisplaySize(radius * 2, radius * 2)
           .setBlendMode(Phaser.BlendModes.ADD).setAlpha(1);
-        this.effects?.bossSlam(x, y, FOUNDRY.stompRadius, attack.enraged ? 0xff7044 : 0xffa25c, false);
+        this.effects?.bossSlam(x, y, radius, attack.enraged ? 0xff7044 : 0xffa25c, attack.shot === 2);
         attack.phase = 'stomp-burst';
         attack.wait = FOUNDRY.feedback;
         break;
       }
       case 'stomp-burst':
-        this.cancel(enemy.id);
+        if (attack.enraged && attack.shot === 1) {
+          const { x, y } = enemy.view;
+          const nextWait = enragedWarningMs(FOUNDRY.enragedStompWarning, true);
+          attack.shot = 2;
+          attack.phase = 'stomp';
+          attack.wait = enemy.windup = attack.warningTotal = nextWait;
+          attack.hazard?.setTexture(FOUNDRY_ATTACK_ART.stompWarning).setBlendMode(Phaser.BlendModes.NORMAL)
+            .setPosition(x, y).setDisplaySize(FOUNDRY.enragedStompRadius * 2, FOUNDRY.enragedStompRadius * 2)
+            .setAlpha(foundryWarningAlpha(nextWait, nextWait));
+        } else {
+          this.cancel(enemy.id);
+        }
         break;
     }
   }
@@ -253,11 +268,12 @@ export class FoundryCombat {
     const ray = foundryRay(enemy.view, attack.angle, attack.anvils);
     attack.ray = ray;
     const texture = ray.blockedBy === null ? FOUNDRY_ATTACK_ART.warning : FOUNDRY_ATTACK_ART.blockedWarning;
+    const warnMs = enragedWarningMs(FOUNDRY.flowWarning, attack.enraged);
     attack.hazard = this.scene.add.image(ray.x, ray.y, texture).setDepth(4)
       .setOrigin(0, 0.5).setDisplaySize(ray.length, FOUNDRY.flowHalfWidth * 2).setRotation(ray.angle)
-      .setAlpha(foundryWarningAlpha(FOUNDRY.flowWarning, FOUNDRY.flowWarning));
+      .setAlpha(foundryWarningAlpha(warnMs, warnMs));
     attack.phase = 'warning';
-    attack.wait = enemy.windup = FOUNDRY.flowWarning;
+    attack.wait = enemy.windup = attack.warningTotal = warnMs;
   }
 
   private releaseRay(enemy: Enemy, attack: FurnaceAttack, player: Player): void {
@@ -280,18 +296,21 @@ export class FoundryCombat {
   pose(enemy: Enemy): void {
     const fight = this.fights.get(enemy.id);
     const attack = fight?.attack;
-    const pressure = attack?.kind === 'wave' ? 1 - attack.wait / FOUNDRY.waveWarning
-      : attack?.kind === 'flow' && attack.phase === 'warning' ? 1 - attack.wait / FOUNDRY.flowWarning : 0;
-    const stomp = attack?.kind === 'stomp' && attack.phase === 'stomp' ? 1 - attack.wait / FOUNDRY.stompWarning : 0;
+    const pressure = attack?.kind === 'wave' ? 1 - attack.wait / Math.max(1, attack.warningTotal)
+      : attack?.kind === 'flow' && attack.phase === 'warning' ? 1 - attack.wait / Math.max(1, attack.warningTotal) : 0;
+    const stomp = attack?.kind === 'stomp' && attack.phase === 'stomp' ? 1 - attack.wait / Math.max(1, attack.warningTotal) : 0;
     fight?.rig.pose(pressure, stomp);
   }
 
   syncTint(enemy: Enemy): void { this.fights.get(enemy.id)?.rig.syncTint(); }
 
-  cancel(id: number): void {
+  cancel(id: number, fromFreeze = false): void {
     const fight = this.fights.get(id);
     const attack = fight?.attack;
-    if (!fight || !attack) return;
+    if (!fight || !attack) {
+      if (fight && fromFreeze) fight.enemy.cooldown = Math.max(fight.enemy.cooldown, bossFreezeCooldownMs(fight.enemy));
+      return;
+    }
     if (attack.kind === 'wave' || attack.kind === 'slag') destroyFoundryGroundAttack(attack);
     else {
       for (const marker of attack.markers) marker.destroy();
@@ -304,7 +323,7 @@ export class FoundryCombat {
     }
     fight.attack = null;
     fight.enemy.windup = 0;
-    fight.enemy.cooldown = bossRestMs(fight.enemy);
+    fight.enemy.cooldown = fromFreeze ? Math.max(fight.enemy.cooldown, bossFreezeCooldownMs(fight.enemy)) : bossRestMs(fight.enemy);
     this.activeAttacks--;
     if (fight.enemy.view.scene) fight.rig.pose();
   }

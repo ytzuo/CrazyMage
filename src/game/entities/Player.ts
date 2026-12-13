@@ -67,6 +67,7 @@ export class Player {
   private moveLeanX = 0;
   distance = 0;
   moving = false;
+  readonly velocity = { x: 0, y: 0 };
   readonly health = new Health(PLAYER.health);
   private knockback = { x: 0, y: 0 };
   private flashTime = 0;
@@ -156,6 +157,8 @@ export class Player {
       }
     }
     if (delta === 0) {
+      this.velocity.x = 0;
+      this.velocity.y = 0;
       this.pose();
       return;
     }
@@ -178,6 +181,9 @@ export class Player {
     const dx = this.view.x - previousX;
     const dy = this.view.y - previousY;
     const traveled = Math.hypot(dx, dy);
+    const invSec = 1000 / delta;
+    this.velocity.x = dx * invSec;
+    this.velocity.y = dy * invSec;
     this.distance += traveled;
     const hasInput = direction.x !== 0 || direction.y !== 0;
     this.moving = traveled > 0.01 && hasInput;
@@ -522,6 +528,8 @@ export class Player {
     this.moveLeanX = 0;
     this.lastStepIndex = 0;
     this.moving = false;
+    this.velocity.x = 0;
+    this.velocity.y = 0;
     this.facing = 1;
     this.turnTime = 0;
     this.hurtTime = 0;

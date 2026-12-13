@@ -24,7 +24,7 @@ import { BossDefeatEffects } from './BossDefeatEffects';
 import type { BossKind } from './bossHud';
 import { WaveClock } from './WaveClock';
 import { WaveTracker } from './WaveTracker';
-import { enemyCapacity, waveDifficulty } from './difficulty';
+import { BOSS_ENRAGE_COUNTER_COOLDOWN_MS, enemyCapacity, waveDifficulty } from './difficulty';
 import { bossKinds, bossSlots, isBoss, enemyKind, enemySpec, WHIRLWIND, BURROWER, type EnemyKind, type EnemySpec } from './roster';
 import { VARIANTS, rollVariant, fragmentSpec, type EnemyVariant } from './variants';
 import { prepareIcePrisonTexture, prepareFireTextures } from '../art/SpellTextures';
@@ -713,7 +713,7 @@ export class EnemySystem {
 
   freeze(enemy: Enemy, duration: number, execution=true): void {
     if (enemy.spawning > 0 || enemy.burrowed || enemy.health.dead || !this.has(enemy)) return;
-    this.bosses.cancel(enemy.id); this.areaAttacks.cancel(enemy.id); this.hooks.cancel(enemy.id);
+    this.bosses.cancel(enemy.id, true); this.areaAttacks.cancel(enemy.id); this.hooks.cancel(enemy.id);
     enemy.frozenExecution ||= execution;
     enemy.frozen = Math.max(enemy.frozen, Math.min(6000, duration));
     if(!enemy.icePrison){
@@ -861,6 +861,7 @@ export class EnemySystem {
       if (enemy.elite && this.lastPlayer) this.elites.onHit(enemy, this.lastPlayer);
       if (isBoss(enemy.spec.kind) && !enemy.enragedBurst && enemy.health.current <= enemy.health.maximum / 2) {
         enemy.enragedBurst = true;
+        enemy.cooldown = Math.min(enemy.cooldown, BOSS_ENRAGE_COUNTER_COOLDOWN_MS);
         const burstColor = enemy.spec.kind === 'weaver' ? 0xeb7aff : enemy.spec.kind === 'astrolabe' ? 0xff7c57 : 0xff6b45;
         this.effects.bossEnrage(enemy.view.x, enemy.view.y, burstColor, enemy.spec.radius);
         this.effects.shake(140, 0.0038);

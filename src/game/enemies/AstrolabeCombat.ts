@@ -1,4 +1,4 @@
-import { bossRestMs } from './difficulty';
+import { bossFreezeCooldownMs, bossRestMs, enragedWarningMs } from './difficulty';
 import Phaser from 'phaser';
 import { audioFor } from '../audio/GameAudio';
 import { ARENA, PLAYER, type Direction } from '../config';
@@ -44,6 +44,12 @@ interface BeamFade {
   baseScaleY: number;
 }
 
+interface PrismRay {
+  endX: number;
+  endY: number;
+  view: Phaser.GameObjects.Image;
+}
+
 interface PrismAnchor {
   id: number;
   fight: Fight;
@@ -57,7 +63,7 @@ interface PrismAnchor {
   view: Phaser.GameObjects.Image;
   barBg: Phaser.GameObjects.Rectangle;
   barFill: Phaser.GameObjects.Rectangle;
-  beam: Phaser.GameObjects.Image;
+  rays: PrismRay[];
 }
 
 interface Fight {
@@ -76,6 +82,7 @@ interface Fight {
   originY: number;
   sweepAngle: number;
   sweepDir: 1 | -1;
+  sweepReversed: boolean;
   zones: RingZone[];
   beams: SweepBeam[];
   cue: Phaser.GameObjects.Image | null;
@@ -112,7 +119,10 @@ export class AstrolabeCombat {
   }
   get beamCount(): number {
     let n = 0;
-    for (const f of this.fights.values()) n += f.beams.length + f.anchors.length + f.fades.length;
+    for (const f of this.fights.values()) {
+      n += f.beams.length + f.fades.length;
+      for (const a of f.anchors) n += a.rays.length;
+    }
     return n;
   }
 
@@ -134,6 +144,7 @@ export class AstrolabeCombat {
       originY: enemy.view.y,
       sweepAngle: 0,
       sweepDir: 1,
+      sweepReversed: false,
       zones: [],
       beams: [],
       cue: null,
@@ -274,7 +285,8 @@ export class AstrolabeCombat {
     anchor.view.destroy();
     anchor.barBg.destroy();
     anchor.barFill.destroy();
-    anchor.beam.destroy();
+    for (const ray of anchor.rays) ray.view.destroy();
+    anchor.rays.length = 0;
     effects?.shatter(anchor.x, anchor.y, ASTROLABE.anchorRadius);
     audioFor(this.scene)?.play('shield_break', { volume: 0.45, gap: 0.08, priority: 2 });
     // Reward shattering every prism anchor before discharge by ending the move early into vent.
@@ -326,8 +338,14 @@ export class AstrolabeCombat {
 
     if (f.phase === 'sweep') {
       f.timer = Math.max(0, f.timer - delta);
+      if (f.enraged && !f.sweepReversed && f.timer <= f.total * 0.5) {
+        f.sweepReversed = true;
+        f.sweepDir = f.sweepDir === 1 ? -1 : 1;
+        this.effects?.bossBeamIgnite(enemy.view.x, enemy.view.y, f.sweepAngle, true);
+      }
       const slowScale = 1 - Math.min(ASTROLABE.sweepSlowCap, enemy.slow.strength);
-      const stepAngle = f.sweepDir * (ASTROLABE.sweepArc / ASTROLABE.sweepDuration) * delta * slowScale;
+      const totalArc = f.enraged ? ASTROLABE.sweepEnragedArc : ASTROLABE.sweepArc;
+      const stepAngle = f.sweepDir * (totalArc / ASTROLABE.sweepDuration) * delta * slowScale;
       f.sweepAngle += stepAngle;
       const count = f.beams.length;
       const margin = ARENA.inset + ASTROLABE.sweepRadius;
@@ -376,7 +394,7 @@ export class AstrolabeCombat {
         enemy.attackTime = 230;
         if (f.anchors.length > 0) {
           f.phase = 'prism-aim';
-          f.timer = f.total = ASTROLABE.prismBeamWarning;
+          f.timer = f.total = enragedWarningMs(ASTROLABE.prismBeamWarning, f.enraged);
           enemy.windup = f.timer;
         } else {
           this.enterVent(f);
@@ -398,7 +416,7 @@ export class AstrolabeCombat {
       const progress = 1 - f.timer / f.total;
       const pulseSize = 52 + Math.sin(f.timer * 0.018) * 3.5 * progress;
       for (const a of f.anchors) {
-        a.beam.setAlpha(0.4 + 0.52 * progress);
+        for (const ray of a.rays) ray.view.setAlpha(0.4 + 0.52 * progress);
         a.view.setDisplaySize(pulseSize, pulseSize);
         if (a.flash > 0) {
           a.flash = Math.max(0, a.flash - delta);
@@ -408,17 +426,22 @@ export class AstrolabeCombat {
       if (f.timer === 0) {
         for (let idx = 0; idx < f.anchors.length; idx++) {
           const a = f.anchors[idx];
-          if (segmentCircleHit(a.x, a.y, a.endX, a.endY, player.view.x, player.view.y, ASTROLABE.prismBeamRadius + PLAYER.radius) !== null) {
-            player.hurt(enemy.spec.damage, a.x, a.y);
+          let anchorHit = false;
+          for (const ray of a.rays) {
+            if (!anchorHit && segmentCircleHit(a.x, a.y, ray.endX, ray.endY, player.view.x, player.view.y, ASTROLABE.prismBeamRadius + PLAYER.radius) !== null) {
+              anchorHit = true;
+              player.hurt(enemy.spec.damage, a.x, a.y);
+            }
+            ray.view.setTexture('astro-beam-active').setBlendMode(Phaser.BlendModes.ADD).setAlpha(1);
+            f.fades.push({ life: ASTROLABE.feedback, total: ASTROLABE.feedback, view: ray.view, baseScaleY: ray.view.scaleY });
           }
-          a.beam.setTexture('astro-beam-active').setBlendMode(Phaser.BlendModes.ADD).setAlpha(1);
           if (idx === 0) this.effects?.bossBeamIgnite(a.x, a.y, Math.atan2(a.endY - a.y, a.endX - a.x), f.enraged);
           else this.effects?.bossSlam(a.x, a.y, 44, f.enraged ? 0xff7c57 : 0x53f0c0, false);
-          f.fades.push({ life: ASTROLABE.feedback, total: ASTROLABE.feedback, view: a.beam, baseScaleY: a.beam.scaleY });
           this.anchorById.delete(a.id);
           a.view.destroy();
           a.barBg.destroy();
           a.barFill.destroy();
+          a.rays.length = 0;
         }
         f.anchors.length = 0;
         enemy.attackTime = 230;
@@ -455,11 +478,11 @@ export class AstrolabeCombat {
         if (f.stage === 0) {
           f.stage = 1;
           f.sweepAngle += Math.PI / 4;
-          this.spawnCrossStage(f, ASTROLABE.crossBeamsNormal, f.sweepAngle, ASTROLABE.crossSecondWarning);
+          this.spawnCrossStage(f, ASTROLABE.crossBeamsNormal, f.sweepAngle, enragedWarningMs(ASTROLABE.crossSecondWarning, f.enraged));
         } else if (f.stage === 1 && f.enraged) {
           f.stage = 2;
           f.sweepAngle += Math.PI / 8;
-          this.spawnCrossStage(f, ASTROLABE.crossBeamsEnragedThird, f.sweepAngle, ASTROLABE.crossThirdWarning);
+          this.spawnCrossStage(f, ASTROLABE.crossBeamsEnragedThird, f.sweepAngle, enragedWarningMs(ASTROLABE.crossThirdWarning, true));
         } else {
           this.enterVent(f);
         }
@@ -528,13 +551,15 @@ export class AstrolabeCombat {
     // Create follow-up stages only after the prior stage finishes so long frames preserve full warnings.
     if (resolvedStage === 0) {
       f.stage = 1;
-      this.addRingZone(f, 'circle', f.originX, f.originY, 0, ASTROLABE.ringCoreRadius, ASTROLABE.ringInnerWarning);
-      enemy.windup = ASTROLABE.ringInnerWarning;
+      const wait = enragedWarningMs(ASTROLABE.ringInnerWarning, f.enraged);
+      this.addRingZone(f, 'circle', f.originX, f.originY, 0, ASTROLABE.ringCoreRadius, wait);
+      enemy.windup = wait;
     } else if (resolvedStage === 1) {
       if (f.enraged) {
         f.stage = 2;
-        this.addRingZone(f, 'annulus', f.originX, f.originY, ASTROLABE.ringEnragedSafeInner, ASTROLABE.ringEnragedOuterRadius, ASTROLABE.ringThirdWarning);
-        enemy.windup = ASTROLABE.ringThirdWarning;
+        const wait = enragedWarningMs(ASTROLABE.ringThirdWarning, true);
+        this.addRingZone(f, 'annulus', f.originX, f.originY, ASTROLABE.ringEnragedSafeInner, ASTROLABE.ringEnragedOuterRadius, wait);
+        enemy.windup = wait;
       } else {
         this.enterVent(f);
       }
@@ -553,7 +578,8 @@ export class AstrolabeCombat {
     const move = forcedMove ?? astrolabeMove(f.last);
     f.move = f.last = move;
     f.stage = 0;
-    f.enraged = e.health.current < e.health.maximum / 2;
+    f.enraged = e.health.current <= e.health.maximum / 2;
+    f.sweepReversed = false;
     f.originX = e.view.x;
     f.originY = e.view.y;
     f.angle = Math.atan2(player.view.y - e.view.y, player.view.x - e.view.x);
@@ -562,11 +588,12 @@ export class AstrolabeCombat {
 
     if (move === 'ring') {
       f.phase = 'ring';
-      this.addRingZone(f, 'annulus', f.originX, f.originY, ASTROLABE.ringSafeInner, ASTROLABE.ringOuterRadius, ASTROLABE.ringOuterWarning);
-      e.windup = ASTROLABE.ringOuterWarning;
+      const wait = enragedWarningMs(ASTROLABE.ringOuterWarning, f.enraged);
+      this.addRingZone(f, 'annulus', f.originX, f.originY, ASTROLABE.ringSafeInner, ASTROLABE.ringOuterRadius, wait);
+      e.windup = wait;
     } else if (move === 'sweep') {
       f.phase = 'sweep-warning';
-      f.timer = f.total = ASTROLABE.sweepWarning;
+      f.timer = f.total = enragedWarningMs(ASTROLABE.sweepWarning, f.enraged);
       e.windup = f.timer;
       f.sweepDir = f.sweepDir === 1 ? -1 : 1;
       f.sweepAngle = astrolabeSweepStartAngle(f.angle, f.enraged);
@@ -595,17 +622,17 @@ export class AstrolabeCombat {
         .setAlpha(0.55);
     } else if (move === 'prism') {
       f.phase = 'prism-drop';
-      f.timer = f.total = ASTROLABE.anchorDropWarning;
+      f.timer = f.total = enragedWarningMs(ASTROLABE.anchorDropWarning, f.enraged);
       e.windup = f.timer;
       const count = f.enraged ? ASTROLABE.anchorsEnraged : ASTROLABE.anchorsNormal;
       const points = astrolabeAnchorPositions(player.view.x, player.view.y, count, f.angle + Math.PI / count);
       for (const p of points) {
-        this.addRingZone(f, 'circle', p.x, p.y, 0, ASTROLABE.anchorDropRadius, ASTROLABE.anchorDropWarning);
+        this.addRingZone(f, 'circle', p.x, p.y, 0, ASTROLABE.anchorDropRadius, f.timer);
       }
     } else {
       f.phase = 'cross';
       f.sweepAngle = astrolabeCrossStartAngle(f.angle, ASTROLABE.crossBeamsNormal);
-      this.spawnCrossStage(f, ASTROLABE.crossBeamsNormal, f.sweepAngle, ASTROLABE.crossWarning);
+      this.spawnCrossStage(f, ASTROLABE.crossBeamsNormal, f.sweepAngle, enragedWarningMs(ASTROLABE.crossWarning, f.enraged));
     }
   }
 
@@ -639,20 +666,26 @@ export class AstrolabeCombat {
 
   private spawnAnchor(f: Fight, x: number, y: number, targetX: number, targetY: number, maxHp: number, beamMargin: number): void {
     const id = this.nextAnchorId++;
-    const angle = Math.atan2(targetY - y, targetX - x);
-    const end = astrolabeRay(x, y, angle, ASTROLABE.prismBeamLength, beamMargin);
-    const beam = this.scene.add.image(x, y, 'astro-beam-warning')
-      .setOrigin(0, 0.5)
-      .setRotation(angle)
-      .setDisplaySize(end.length, ASTROLABE.prismBeamRadius * 2)
-      .setDepth(7)
-      .setAlpha(0.4);
+    const baseAngle = Math.atan2(targetY - y, targetX - x);
+    const centerEnd = astrolabeRay(x, y, baseAngle, ASTROLABE.prismBeamLength, beamMargin);
+    const rays: PrismRay[] = [];
+    for (const offset of [-ASTROLABE.prismBeamForkSpread, ASTROLABE.prismBeamForkSpread]) {
+      const angle = baseAngle + offset;
+      const end = astrolabeRay(x, y, angle, ASTROLABE.prismBeamLength, beamMargin);
+      const beam = this.scene.add.image(x, y, 'astro-beam-warning')
+        .setOrigin(0, 0.5)
+        .setRotation(angle)
+        .setDisplaySize(end.length, ASTROLABE.prismBeamRadius * 2)
+        .setDepth(7)
+        .setAlpha(0.4);
+      rays.push({ endX: end.x, endY: end.y, view: beam });
+    }
     const view = this.scene.add.image(x, y - 4, f.enraged ? 'astro-anchor-enraged' : 'astro-anchor')
       .setDisplaySize(52, 52)
       .setDepth(9);
     const barBg = this.scene.add.rectangle(x, y - 34, 42, 5, 0x1a1824).setStrokeStyle(1, 0x50615d).setDepth(11);
     const barFill = this.scene.add.rectangle(x - 20, y - 34, 40, 3, f.enraged ? 0xff7c57 : 0x53f0c0).setOrigin(0, 0.5).setDepth(11);
-    const anchor: PrismAnchor = { id, fight: f, x, y, endX: end.x, endY: end.y, hp: maxHp, maxHp, flash: 0, view, barBg, barFill, beam };
+    const anchor: PrismAnchor = { id, fight: f, x, y, endX: centerEnd.x, endY: centerEnd.y, hp: maxHp, maxHp, flash: 0, view, barBg, barFill, rays };
     f.anchors.push(anchor);
     this.anchorById.set(id, anchor);
   }
@@ -709,7 +742,7 @@ export class AstrolabeCombat {
     p.sweeping = f.phase === 'sweep';
     p.sweepAngle = f.sweepAngle;
     p.venting = f.phase === 'vent';
-    p.enraged = enemy.health.current < enemy.health.maximum / 2;
+    p.enraged = enemy.health.current <= enemy.health.maximum / 2;
     if (f.phase === 'ring') {
       const active = f.zones.find(z => !z.resolved);
       p.charge = active ? Math.max(0, Math.min(1, 1 - active.wait / active.total)) : 0;
@@ -741,14 +774,15 @@ export class AstrolabeCombat {
       a.view.destroy();
       a.barBg.destroy();
       a.barFill.destroy();
-      a.beam.destroy();
+      for (const ray of a.rays) ray.view.destroy();
+      a.rays.length = 0;
     }
     f.anchors.length = 0;
     for (const fade of f.fades) fade.view.destroy();
     f.fades.length = 0;
   }
 
-  cancel(id: number): void {
+  cancel(id: number, fromFreeze = false): void {
     const f = this.fights.get(id);
     if (!f) return;
     this.clearVisuals(f);
@@ -759,7 +793,7 @@ export class AstrolabeCombat {
     f.phase = 'idle';
     f.move = null;
     f.enemy.windup = 0;
-    f.enemy.cooldown = Math.max(f.enemy.cooldown, bossRestMs(f.enemy));
+    f.enemy.cooldown = Math.max(f.enemy.cooldown, fromFreeze ? bossFreezeCooldownMs(f.enemy) : bossRestMs(f.enemy));
   }
 
   remove(id: number): void {

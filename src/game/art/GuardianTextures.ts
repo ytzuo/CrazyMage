@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { GUARDIAN } from '../enemies/GuardianRules';
 import { fillOrganicRibbon, fillOrganicSector, hash, paintOrganicPuffs, periodicNoise } from './OrganicVfx';
 type Context = CanvasRenderingContext2D;
 
@@ -325,7 +326,7 @@ export function prepareGuardianTextures(scene: Phaser.Scene): void {
 
   // Subtle regular geometric warnings + organic irregular flame-torn impacts (256×256 and 256×64)
   make('guardian-sweep-warning', 256, 256, (c) => {
-    const start = -Math.PI / 3, end = Math.PI / 3;
+    const start = -GUARDIAN.sweepHalfAngle, end = GUARDIAN.sweepHalfAngle;
     const g = c.createRadialGradient(128, 128, 10, 128, 128, 127);
     g.addColorStop(0, 'rgba(255, 128, 72, 0.04)');
     g.addColorStop(0.68, 'rgba(255, 146, 82, 0.18)');
@@ -351,7 +352,7 @@ export function prepareGuardianTextures(scene: Phaser.Scene): void {
   make('guardian-sweep-impact', 256, 256, (c) => {
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    const start = -Math.PI / 3, end = Math.PI / 3;
+    const start = -GUARDIAN.sweepHalfAngle, end = GUARDIAN.sweepHalfAngle;
     const seed = 63.1;
 
     fillOrganicSector(

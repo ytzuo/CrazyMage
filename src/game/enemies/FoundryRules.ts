@@ -5,15 +5,15 @@ export type FoundryMove = 'flow' | 'stomp' | 'wave' | 'slag';
 export type FoundryPoint = { x: number; y: number };
 
 export const FOUNDRY = {
-  initialRest: 1800, rest: 4000, loiterRange: 155,
-  flowHalfWidth: 55, mouthOffset: 65, anvilMin: 220, anvilMax: 380,
-  anvilRadius: 29, anvilLead: 105, anvilSpacing: 80, dropWarning: 600, baitTime: 1200, flowWarning: 1100,
-  stompRange: 175, stompRadius: 155, stompWarning: 1250,
-  repeatPause: 450, feedback: 300, maxAttacks: 2,
-  waveWarning: 1000, waveFollowDelay: 550, waveSpeed: 300,
-  waveSpan: 260, enragedWaveSpan: 340, waveThickness: 42,
-  slagRange: 540, slagRadius: 66, slagWarning: 900, slagInterval: 560, slagLifetime: 1050,
-  slagCount: 3, enragedSlagCount: 4,
+  initialRest: 1300, rest: 3000, loiterRange: 170,
+  flowHalfWidth: 70, mouthOffset: 65, anvilMin: 220, anvilMax: 380,
+  anvilRadius: 29, anvilLead: 105, anvilSpacing: 80, dropWarning: 480, baitTime: 720, flowWarning: 780,
+  stompRange: 195, stompRadius: 185, enragedStompRadius: 255, stompWarning: 800, enragedStompWarning: 620, stompDamageScale: 0.95,
+  repeatPause: 320, feedback: 300, maxAttacks: 2,
+  waveWarning: 720, waveFollowDelay: 380, waveSpeed: 440,
+  waveSpan: 300, enragedWaveSpan: 390, waveThickness: 48, waveCount: 2, enragedWaveCount: 3, waveDamageScale: 1,
+  slagRange: 620, slagRadius: 84, slagWarning: 680, slagInterval: 380, slagLifetime: 2400,
+  slagCount: 4, enragedSlagCount: 6, slagDamageScale: 0.8,
 } as const;
 
 export function foundryMove(distance: number, last: FoundryMove | null = null): FoundryMove {

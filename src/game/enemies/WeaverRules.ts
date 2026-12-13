@@ -1,18 +1,18 @@
 import { ARENA } from '../config.ts';
 export const WEAVER = {
-  initialRest:1800, rest:4000, teleportWarning:800, landing:800, enragedLanding:1200,
-  lineWarning:1000, lineLife:1400, lineRadius:18, lineLength:600,
-  orbWarning:950, orbTravel:1350, orbReturnTravel:950, orbPause:600, orbDistance:500, orbRadius:16,
-  orbApexRadius:58, orbApexFade:260, orbReturnCurve:58, orbRecallRadius:145, orbRecallEnragedRadius:180,
+  initialRest:1300, rest:3000, teleportWarning:560, teleportImpactRadius:135, landing:420, enragedLanding:620,
+  lineWarning:720, lineLife:1300, lineRadius:22, lineLength:720,
+  orbWarning:680, orbTravel:880, orbReturnTravel:660, orbPause:380, orbDistance:560, orbRadius:18,
+  orbApexRadius:72, orbApexFade:260, orbReturnCurve:78, orbRecallRadius:175, orbRecallEnragedRadius:215,
   orbsNormal:5, orbsEnraged:7,
-  collapseWarning:1050, collapseStagger:360, collapseRadius:88, collapseCount:3, collapseEnragedCount:4, collapseFeedback:300,
-  maximumFights:6, linesPerBoss:2, orbsPerBoss:7, wellsPerBoss:4,
+  collapseWarning:720, collapseStagger:250, collapseRadius:108, collapseCount:4, collapseEnragedCount:5, collapseFeedback:300,
+  maximumFights:6, linesPerBoss:4, orbsPerBoss:7, wellsPerBoss:5,
 } as const;
 export type WeaverMove = 'teleport' | 'lines' | 'orbs' | 'collapse';
 export const weaverMove = (last:WeaverMove|null):WeaverMove =>
   last==='teleport'?'lines':last==='lines'?'orbs':last==='orbs'?'collapse':'teleport';
-const ORB_ANGLES_NORMAL = [-0.68, -0.34, 0, 0.34, 0.68] as const;
-const ORB_ANGLES_ENRAGED = [-0.84, -0.56, -0.28, 0, 0.28, 0.56, 0.84] as const;
+const ORB_ANGLES_NORMAL = [-0.72, -0.36, 0, 0.36, 0.72] as const;
+const ORB_ANGLES_ENRAGED = [-0.90, -0.60, -0.30, 0, 0.30, 0.60, 0.90] as const;
 export const weaverOrbAngles = (enraged:boolean):readonly number[] =>
   enraged ? ORB_ANGLES_ENRAGED : ORB_ANGLES_NORMAL;
 /** Curved magnetic pull-back path: starts at apex (endX,endY), bows sideways to sweep outbound gaps, and snaps back to (x,y). */
