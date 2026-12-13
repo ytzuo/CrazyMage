@@ -37,10 +37,10 @@ npm run tauri:android:build
 
 ## 3. 图标与音频资源维护
 
-- **应用图标**（火属性女法师头像）：
-  - 源图生成脚本：[tools/generate-app-icon.mjs](../tools/generate-app-icon.mjs)（基于 [CharacterTextures.ts](../src/game/art/CharacterTextures.ts) 的女法师火系矢量绘制）
+- **应用图标**（版画风格火属性女法师头像）：
+  - 源图生成脚本：[tools/generate-app-icon.mjs](../tools/generate-app-icon.mjs)（直接从 [版画角色图集](../assets/inkbook/inkbook.png) 与 [图集元数据](../assets/inkbook/inkbook.json) 提取火系女法师与法杖帧，合成深色奥术徽章）
   - 产物：`assets/icon-source.svg` 与 `assets/app-icon.png`（1024×1024）
-  - 重新生成全平台图标：`npm run tauri:icons`（若修改图标后重跑，请确认 `src-tauri/icons/android/values/ic_launcher_background.xml` 背景色保持 `#1B1414`）
+  - 重新生成全平台图标：`npm run tauri:icons`（`tauri icon` 会重置自适应背景色，重跑后请确认 `src-tauri/icons/android/values/ic_launcher_background.xml` 保持 `#1B1414`）
 - **运行时音频**：
   - 原始母带 WAV 保留在 `artifacts/audio-drafts/`
   - 压缩运行时 `.m4a`（AAC）位于 `src/game/audio/media/`，由 [tools/compress-audio.sh](../tools/compress-audio.sh) 生成（47 条音频共约 4.9 MB；含 `assets/inkbook/inkbook.png` 角色图集与 4 个 HTML 入口后，当前 `dist/` 总计约 13 MB）

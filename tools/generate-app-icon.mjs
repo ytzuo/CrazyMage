@@ -1,172 +1,153 @@
 #!/usr/bin/env node
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { dirname, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const assetsDir = resolve(root, 'assets');
+const inkbookDir = resolve(assetsDir, 'inkbook');
 mkdirSync(assetsDir, { recursive: true });
 
-// Exact female fire mage palette & vector geometry from src/game/art/CharacterTextures.ts.
-const INK = '#252b35';
-const FIRE = {
-  robe: '#a54b3c',
-  light: '#e18a59',
-  dark: '#602e38',
-  trim: '#ffd19a',
-  crystal: '#ffae55',
-};
+const chromeCandidates = [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  'google-chrome',
+  'chromium',
+];
 
-const poly = (pts, fill, stroke = INK, strokeWidth = 2) => {
-  const pairs = [];
-  for (let i = 0; i < pts.length; i += 2) pairs.push(`${pts[i]},${pts[i + 1]}`);
-  return `<polygon points="${pairs.join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round" stroke-linecap="round"/>`;
-};
-
-const line = (x1, y1, x2, y2, stroke, strokeWidth = 2) =>
-  `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round"/>`;
-
-const curls = [];
-for (let i = 0; i < 4; i++) {
-  const y = 103 + i * 14;
-  for (const x of [i % 2 ? 38 : 42, i % 2 ? 89 : 85]) {
-    curls.push(
-      `<circle cx="${x}" cy="${y}" r="8" fill="#9c6b2f"/>`,
-      `<circle cx="${x}" cy="${y - 1}" r="6.5" fill="#e9bb5e"/>`,
-      `<ellipse cx="${x - 2}" cy="${y - 2}" rx="1.5" ry="4" fill="#ffe499" opacity="0.85"/>`,
-      `<ellipse cx="${x + 1}" cy="${y + 1}" rx="3.5" ry="4" fill="none" stroke="#b77d36" stroke-width="1.5"/>`,
-    );
+function findChrome() {
+  for (const bin of chromeCandidates) {
+    try {
+      execFileSync(bin, ['--version'], { stdio: 'ignore' });
+      return bin;
+    } catch { /* Try next candidate. */ }
   }
+  return null;
 }
 
-// Position the portrait inside the translucent arcane medallion so hat tip, face, and curls stay centered.
-const scale = 6.9;
-const cx = 61.5;
-const cy = 90;
-const tx = 512 - cx * scale;
-const ty = 516 - cy * scale;
+const chrome = findChrome();
+if (!chrome) {
+  throw new Error('Headless Chrome/Chromium is required to extract Inkbook frames and render app-icon.png');
+}
+
+const atlasMeta = JSON.parse(readFileSync(resolve(inkbookDir, 'inkbook.json'), 'utf8'));
+const bodyFrame = atlasMeta.frames['mage-body-fire-female-detail'].frame;
+const staffFrame = atlasMeta.frames['mage-staff-detail'].frame;
+const atlasPath = resolve(inkbookDir, 'inkbook.png');
+
+// Extract the exact female fire mage body & staff frames from the tracked inkbook atlas.
+const workDir = mkdtempSync(join(tmpdir(), 'mage-icon-'));
+let bodyUri = '';
+let staffUri = '';
+try {
+  const extractorHtml = join(workDir, 'extract.html');
+  writeFileSync(extractorHtml, `<!doctype html><html><body><pre id="out"></pre><script>
+const img = new Image();
+img.onload = () => {
+  const crop = (f) => {
+    const c = document.createElement('canvas');
+    c.width = f.w; c.height = f.h;
+    c.getContext('2d').drawImage(img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
+    return c.toDataURL('image/png');
+  };
+  document.getElementById('out').textContent = JSON.stringify({
+    body: crop(${JSON.stringify(bodyFrame)}),
+    staff: crop(${JSON.stringify(staffFrame)}),
+  });
+};
+img.src = ${JSON.stringify(`file://${atlasPath}`)};
+</script></body></html>`, 'utf8');
+
+  const dom = execFileSync(chrome, [
+    '--headless=new',
+    '--disable-gpu',
+    '--allow-file-access-from-files',
+    '--virtual-time-budget=3000',
+    '--dump-dom',
+    `file://${extractorHtml}`,
+  ], { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+
+  const match = dom.match(/<pre id="out">(\{[\s\S]*?\})<\/pre>/);
+  if (!match) throw new Error('Failed to crop Inkbook frames from inkbook.png');
+  const parsed = JSON.parse(match[1]);
+  bodyUri = parsed.body;
+  staffUri = parsed.staff;
+} finally {
+  rmSync(workDir, { recursive: true, force: true });
+}
+
+// Match launcher proportions (body 192x288, staff at left:86 top:118 size 96x168) scaled up for a bold 1024x1024 icon.
+const scale = 3.2;
+const bodyX = 200;
+const bodyY = 108;
+const staffX = bodyX + 86 * scale;
+const staffY = bodyY + 118 * scale;
 
 const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <radialGradient id="bg-translucent" cx="50%" cy="48%" r="50%">
-      <stop offset="0%" stop-color="#261816" stop-opacity="0.58"/>
-      <stop offset="68%" stop-color="#171113" stop-opacity="0.44"/>
-      <stop offset="100%" stop-color="#100c0e" stop-opacity="0.24"/>
+    <radialGradient id="bg-core" cx="50%" cy="44%" r="54%">
+      <stop offset="0%" stop-color="#351b18"/>
+      <stop offset="58%" stop-color="#1e1315"/>
+      <stop offset="100%" stop-color="#110c0e"/>
     </radialGradient>
-    <radialGradient id="fire-aura" cx="50%" cy="50%" r="48%">
-      <stop offset="0%" stop-color="#ffae55" stop-opacity="0.42"/>
-      <stop offset="52%" stop-color="#d6653c" stop-opacity="0.18"/>
+    <radialGradient id="fire-aura" cx="54%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#ffb85c" stop-opacity="0.44"/>
+      <stop offset="48%" stop-color="#d6653c" stop-opacity="0.2"/>
       <stop offset="100%" stop-color="#a54b3c" stop-opacity="0"/>
     </radialGradient>
+    <radialGradient id="staff-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff8d8" stop-opacity="0.95"/>
+      <stop offset="35%" stop-color="#ffba5c" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#e35a24" stop-opacity="0"/>
+    </radialGradient>
     <linearGradient id="rim-gold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffe7b8" stop-opacity="0.88"/>
-      <stop offset="50%" stop-color="#d6a056" stop-opacity="0.62"/>
-      <stop offset="100%" stop-color="#9e5b3c" stop-opacity="0.72"/>
+      <stop offset="0%" stop-color="#ffe7b8" stop-opacity="0.92"/>
+      <stop offset="50%" stop-color="#d49e54" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#8c4e33" stop-opacity="0.82"/>
     </linearGradient>
     <clipPath id="medallion-clip">
-      <circle cx="512" cy="512" r="446"/>
+      <circle cx="512" cy="512" r="452"/>
     </clipPath>
-    <filter id="portrait-shadow" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0" dy="2.5" stdDeviation="3.2" flood-color="#0d0808" flood-opacity="0.45"/>
-    </filter>
-    <filter id="flame-glow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="2.2" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
+    <filter id="portrait-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#090506" flood-opacity="0.58"/>
     </filter>
   </defs>
 
-  <!-- Semi-transparent circular backdrop & warm fire aura (no green background) -->
-  <circle cx="512" cy="512" r="446" fill="url(#bg-translucent)"/>
-  <circle cx="512" cy="512" r="446" fill="url(#fire-aura)"/>
+  <!-- Rich dark arcane medallion & warm fire aura -->
+  <circle cx="512" cy="512" r="452" fill="url(#bg-core)"/>
+  <circle cx="512" cy="512" r="452" fill="url(#fire-aura)"/>
 
   <!-- Arcane seal behind portrait -->
-  <g fill="none" stroke="url(#rim-gold)" opacity="0.82">
-    <circle cx="512" cy="512" r="446" stroke-width="4" opacity="0.55"/>
-    <circle cx="512" cy="512" r="404" stroke-width="5"/>
-    <circle cx="512" cy="512" r="376" stroke-width="3.2" stroke-dasharray="6 22"/>
-    <circle cx="512" cy="512" r="322" stroke-width="2.5" opacity="0.58"/>
-    <polygon points="512,174 805,681 219,681" stroke-width="2.4" opacity="0.42"/>
-    <polygon points="512,850 219,343 805,343" stroke-width="2.4" opacity="0.34"/>
+  <g fill="none" stroke="url(#rim-gold)" opacity="0.76">
+    <circle cx="512" cy="512" r="414" stroke-width="4.5"/>
+    <circle cx="512" cy="512" r="384" stroke-width="3" stroke-dasharray="7 22"/>
+    <circle cx="512" cy="512" r="326" stroke-width="2.2" opacity="0.54"/>
+    <polygon points="512,158 818,689 206,689" stroke-width="2.4" opacity="0.34"/>
+    <polygon points="512,866 206,335 818,335" stroke-width="2.4" opacity="0.28"/>
   </g>
 
-  <!-- Warm drifting fire embers -->
+  <!-- Warm drifting embers -->
   <g fill="#ffbe6b" clip-path="url(#medallion-clip)">
-    <circle cx="206" cy="300" r="8" opacity="0.62"/>
-    <circle cx="834" cy="272" r="6" opacity="0.7"/>
-    <circle cx="790" cy="408" r="10" fill="#ff9642" opacity="0.46"/>
-    <circle cx="230" cy="458" r="5" opacity="0.56"/>
-    <circle cx="748" cy="216" r="4.5" fill="#ffe499" opacity="0.75"/>
-    <circle cx="294" cy="212" r="5.5" fill="#ffe499" opacity="0.65"/>
+    <circle cx="192" cy="316" r="8.5" opacity="0.7"/>
+    <circle cx="842" cy="284" r="7" opacity="0.78"/>
+    <circle cx="804" cy="414" r="10.5" fill="#ff9642" opacity="0.52"/>
+    <circle cx="218" cy="482" r="5.5" opacity="0.62"/>
+    <circle cx="754" cy="212" r="5" fill="#ffe8a8" opacity="0.82"/>
+    <circle cx="288" cy="204" r="6" fill="#ffe8a8" opacity="0.72"/>
   </g>
 
-  <!-- Female Fire Mage portrait clipped cleanly to the translucent medallion -->
-  <g clip-path="url(#medallion-clip)">
-  <g transform="translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) scale(${scale})" filter="url(#portrait-shadow)">
-    <!-- Robe torso & shoulders -->
-    ${poly([47, 112, 80, 112, 91, 163, 78, 176, 63, 172, 45, 177, 30, 164], FIRE.robe)}
-    ${poly([44, 119, 57, 126, 49, 166, 34, 163], FIRE.light, FIRE.robe)}
-    ${poly([71, 119, 83, 116, 93, 164, 77, 169], FIRE.dark, FIRE.dark)}
-    ${line(44, 128, 39, 159, FIRE.trim, 2)}
-    ${line(56, 135, 53, 164, FIRE.trim, 2)}
-    ${line(70, 133, 74, 166, FIRE.dark, 2)}
-    ${line(84, 140, 88, 159, FIRE.dark, 2)}
-    ${poly([43, 113, 32, 125, 30, 145, 41, 148, 49, 123], FIRE.robe)}
-    <rect x="30" y="141" width="11" height="10" rx="4" fill="#e3bf99"/>
-    <rect x="42" y="127" width="42" height="9" rx="2" fill="#584839"/>
-    <rect x="59" y="127" width="10" height="9" fill="none" stroke="#b49765" stroke-width="2"/>
-    <rect x="75" y="132" width="13" height="15" rx="3" fill="#8a6248"/>
-    ${line(77, 137, 86, 137, '#c59464', 1)}
-    ${poly([42, 112, 62, 123, 84, 112, 78, 104, 48, 104], '#b5c6d0')}
-    ${poly([49, 112, 63, 119, 56, 128], FIRE.light)}
-
-    <!-- Golden cascading curls -->
-    ${poly([42, 91, 55, 88, 51, 116, 47, 134, 43, 150, 32, 147, 35, 129, 32, 112, 37, 99], '#dbaa4b')}
-    ${poly([75, 89, 86, 94, 94, 109, 90, 125, 96, 139, 88, 153, 78, 147, 81, 130, 77, 112], '#dbaa4b')}
-    ${curls.join('\n    ')}
-
-    <!-- Face -->
-    <rect x="46" y="91" width="36" height="26" rx="8" fill="#ab785b"/>
-    <rect x="47" y="89" width="32" height="24" rx="8" fill="#e6bf94"/>
-    <ellipse cx="57" cy="97" rx="8.5" ry="6.5" fill="#f8d9ad"/>
-    <polygon points="45,88 58,88 45,103" fill="#e9bb5e"/>
-    <polygon points="79,88 70,89 80,103" fill="#e9bb5e"/>
-    <rect x="53" y="98" width="5" height="8" rx="2" fill="${INK}"/>
-    <rect x="69" y="98" width="5" height="8" rx="2" fill="${INK}"/>
-    <rect x="54" y="98" width="2" height="2" fill="#ffffff"/>
-    <rect x="70" y="98" width="2" height="2" fill="#ffffff"/>
-    ${line(61, 110, 66, 110, '#9f6958', 1)}
-    ${line(51, 99, 56, 97, INK, 2)}
-    ${line(71, 97, 76, 99, INK, 2)}
-    <ellipse cx="51" cy="107" rx="3" ry="1.5" fill="#d98d88" opacity="0.5"/>
-    <ellipse cx="76" cy="107" rx="3" ry="1.5" fill="#d98d88" opacity="0.5"/>
-    <circle cx="81" cy="108" r="2.5" fill="${FIRE.trim}"/>
-
-    <!-- Fire Mage Hat -->
-    ${poly([34, 88, 52, 41, 63, 36, 67, 51, 84, 88], FIRE.robe)}
-    ${poly([37, 86, 53, 44, 59, 42, 53, 85], FIRE.light, FIRE.light)}
-    ${poly([65, 51, 82, 86, 65, 84], FIRE.dark, FIRE.dark)}
-    ${line(49, 64, 45, 77, '#b3d2db', 1)}
-    ${line(36, 83, 80, 83, '#d6b77a', 2)}
-    <rect x="36" y="82" width="47" height="7" rx="2" fill="#a98553"/>
-    <rect x="59" y="82" width="8" height="7" fill="#ebd59e"/>
-    ${poly([28, 88, 42, 86, 81, 86, 98, 91, 93, 98, 36, 97, 25, 93], FIRE.dark)}
-    ${line(29, 89, 48, 91, FIRE.trim, 2)}
-    ${line(48, 91, 91, 91, FIRE.trim, 2)}
-    <g filter="url(#flame-glow)">
-      <circle cx="61" cy="64" r="2" fill="${FIRE.crystal}"/>
-      <circle cx="66" cy="74" r="1.5" fill="${FIRE.crystal}"/>
-      ${poly([60, 57, 56, 69, 63, 67, 67, 72, 69, 63, 64, 53], FIRE.crystal, FIRE.trim, 1.8)}
-    </g>
-  </g>
+  <!-- Inkbook Female Fire Mage clipped cleanly to the medallion -->
+  <g clip-path="url(#medallion-clip)" filter="url(#portrait-shadow)">
+    <image href="${bodyUri}" x="${bodyX}" y="${bodyY}" width="${(192 * scale).toFixed(1)}" height="${(288 * scale).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>
+    <circle cx="${(staffX + 64 * scale).toFixed(1)}" cy="${(staffY + 24 * scale).toFixed(1)}" r="126" fill="url(#staff-glow)"/>
+    <image href="${staffUri}" x="${staffX.toFixed(1)}" y="${staffY.toFixed(1)}" width="${(96 * scale).toFixed(1)}" height="${(168 * scale).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>
   </g>
 
-  <!-- Subtle outer gold rim over clipped bust -->
-  <circle cx="512" cy="512" r="446" fill="none" stroke="url(#rim-gold)" stroke-width="5" opacity="0.72"/>
+  <!-- Crisp outer gold rim -->
+  <circle cx="512" cy="512" r="452" fill="none" stroke="url(#rim-gold)" stroke-width="10"/>
+  <circle cx="512" cy="512" r="434" fill="none" stroke="#ffdfab" stroke-opacity="0.28" stroke-width="2"/>
 </svg>
 `;
 
@@ -175,32 +156,16 @@ const pngPath = resolve(assetsDir, 'app-icon.png');
 writeFileSync(svgPath, svg, 'utf8');
 
 if (!process.argv.includes('--svg-only')) {
-  // Rasterize SVG to 1024x1024 transparent RGBA PNG via headless Chrome (macOS/Linux) or rsvg-convert.
-  const chromeCandidates = [
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    'google-chrome',
-    'chromium',
-  ];
-  let rendered = false;
-  for (const bin of chromeCandidates) {
-    try {
-      execFileSync(bin, [
-        '--headless=new',
-        '--disable-gpu',
-        '--hide-scrollbars',
-        '--default-background-color=00000000',
-        '--force-device-scale-factor=1',
-        '--window-size=1024,1024',
-        `--screenshot=${pngPath}`,
-        `file://${svgPath}`,
-      ], { stdio: 'ignore' });
-      rendered = true;
-      break;
-    } catch { /* Try next candidate. */ }
-  }
-  if (!rendered) {
-    execFileSync('rsvg-convert', ['-w', '1024', '-h', '1024', svgPath, '-o', pngPath], { stdio: 'inherit' });
-  }
+  execFileSync(chrome, [
+    '--headless=new',
+    '--disable-gpu',
+    '--hide-scrollbars',
+    '--default-background-color=00000000',
+    '--force-device-scale-factor=1',
+    '--window-size=1024,1024',
+    `--screenshot=${pngPath}`,
+    `file://${svgPath}`,
+  ], { stdio: 'ignore' });
 }
 
 console.log(`Generated ${svgPath}${process.argv.includes('--svg-only') ? '' : ` and ${pngPath}`}`);
