@@ -61,7 +61,7 @@ test('final trial hit values leave room for a mistake at base health', () => {
 
 test('enraged telegraph scaling and velocity-led target prediction stay bounded', () => {
   assert.equal(enragedWarningMs(800, false), 800);
-  assert.equal(enragedWarningMs(800, true), 680);
+  assert.equal(enragedWarningMs(800, true), 704);
 
   const still = predictTargetPoint(1000, 900, 0, 0, 400, 150);
   assert.deepEqual(still, { x: 1000, y: 900 });

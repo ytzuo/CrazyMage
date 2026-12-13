@@ -49,9 +49,9 @@ export function bossFreezeCooldownMs(enemy: {
   return Math.min(bossRestMs(enemy), BOSS_FREEZE_COOLDOWN_MS);
 }
 
-/** Tighten Boss telegraphs by 15% when enraged while keeping warnings cleanly readable. */
+/** Tighten Boss telegraphs by 12% when enraged while keeping warnings cleanly readable. */
 export function enragedWarningMs(baseMs: number, enraged: boolean): number {
-  return enraged ? Math.round(baseMs * 0.85) : baseMs;
+  return enraged ? Math.round(baseMs * 0.88) : baseMs;
 }
 
 /** Lead a moving target smoothly along its current velocity, clamped to avoid wild overshoots. */

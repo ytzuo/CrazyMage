@@ -4,10 +4,10 @@ import { segmentCircleHit } from '../combat/collision.ts';
 export type GuardianMove = 'sweep' | 'stomp' | 'charge' | 'rupture';
 export const GUARDIAN = {
   initialRest: 1300, rest: 3000, exposure: 1400, enragedExposure: 1650, exposedDamage: 1.3,
-  sweepWindup: 720, sweepRadius: 215, sweepHalfAngle: (Math.PI * 5) / 12, secondSweepWindup: 600, sweepStepDistance: 46,
-  stompWindup: 820, stompRadius: 205, crackWindup: 660, crackLength: 360, crackRadius: 30,
-  chargeWindup: 780, chargeDistance: 640, chargeDuration: 680, chargeStompWindup: 700, chargeCrackLength: 270,
-  ruptureWindup: 820, ruptureInterval: 290, ruptureRadius: 100,
+  sweepWindup: 860, sweepRadius: 215, sweepHalfAngle: (Math.PI * 5) / 12, secondSweepWindup: 720, sweepStepDistance: 46,
+  stompWindup: 960, stompRadius: 205, crackWindup: 780, crackLength: 360, crackRadius: 30,
+  chargeWindup: 920, chargeDistance: 640, chargeDuration: 680, chargeStompWindup: 820, chargeCrackLength: 270,
+  ruptureWindup: 960, ruptureInterval: 340, ruptureRadius: 100,
   feedback: 300, maxZonesPerBoss: 7,
 } as const;
 export interface GuardianShape { shape:'circle'|'sector'|'lane'; x:number; y:number; radius:number; angle:number; length:number }

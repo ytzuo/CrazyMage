@@ -7,12 +7,12 @@ export type FoundryPoint = { x: number; y: number };
 export const FOUNDRY = {
   initialRest: 1300, rest: 3000, loiterRange: 170,
   flowHalfWidth: 70, mouthOffset: 65, anvilMin: 220, anvilMax: 380,
-  anvilRadius: 29, anvilLead: 105, anvilSpacing: 80, dropWarning: 480, baitTime: 720, flowWarning: 780,
-  stompRange: 195, stompRadius: 185, enragedStompRadius: 255, stompWarning: 800, enragedStompWarning: 620, stompDamageScale: 0.95,
+  anvilRadius: 29, anvilLead: 105, anvilSpacing: 80, dropWarning: 560, baitTime: 720, flowWarning: 920,
+  stompRange: 195, stompRadius: 185, enragedStompRadius: 255, stompWarning: 940, enragedStompWarning: 740, stompDamageScale: 0.95,
   repeatPause: 320, feedback: 300, maxAttacks: 2,
-  waveWarning: 720, waveFollowDelay: 380, waveSpeed: 440,
+  waveWarning: 860, waveFollowDelay: 420, waveSpeed: 440,
   waveSpan: 300, enragedWaveSpan: 390, waveThickness: 48, waveCount: 2, enragedWaveCount: 3, waveDamageScale: 1,
-  slagRange: 620, slagRadius: 84, slagWarning: 680, slagInterval: 380, slagLifetime: 2400,
+  slagRange: 620, slagRadius: 84, slagWarning: 820, slagInterval: 420, slagLifetime: 2400,
   slagCount: 4, enragedSlagCount: 6, slagDamageScale: 0.8,
 } as const;
 
