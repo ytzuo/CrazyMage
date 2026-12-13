@@ -11,11 +11,11 @@
 - [火焰 Q 三轮试听](fire_wall_rounds_preview.wav)：1.88 秒，按每轮 0.45 秒间隔播放三次单轮火墙音效。
 - [法阵余光 · 主菜单](music/menu_loop.wav)：40 秒，16 小节，稀疏晶体音、缓慢和弦与低声脉冲。
 - [试验失控 · 普通战斗](music/battle_loop.wav)：76.8 秒，32 小节，100 BPM；重写四音动机的问答、切分低音与轻打击乐，中段留白。
-- [魔核苏醒 · Boss 战](music/boss_loop.wav)：80 秒，32 小节，更密的节奏、低音五度与重鼓点。
+- [魔核苏醒 · Boss 战](music/boss_loop.wav)：56.47 秒，32 小节，136 BPM；D 弗里吉亚/和声小调暗黑管弦重写，以 16 分断奏弦乐、八度铜管号角、暗黑锯齿低音、定音鼓/铁砧战鼓与中段半拍教堂合唱拉开与普通战斗曲的层次。
 - [潮汐音效试听](water-preview.wav)：依次串联潮汐 9 条事件音效（3 种起浪、2 种击水、踏浪起步、碎浪、鲸鸣召唤、鲸落冲击）。
 - [魔核苏醒 · 失控法师主题曲](music/unstable_mage_theme.wav)：160 秒，64 小节，在原 Boss 编排上增加前奏、过渡、高潮与尾声。游戏首页在首次用户操作后以 0.16 媒体音量循环播放，进入战斗停止；试听页提供六个段落跳转按钮。
 
-普通战斗曲为 100 BPM，其余音乐为 96 BPM；共用 4/4 拍与 D 小调色彩，采用同一个四音主题动机。三段循环音乐保留完整小节长度；合成声音和扩散尾音跨越循环结尾后折回开头，不使用首尾静音淡出。最后对 5 毫秒边界做微小偏移修正，消除样本端点跳变；这不是实际游戏循环听感的验证。
+普通战斗曲为 100 BPM，Boss 战曲为 136 BPM，其余音乐为 96 BPM；共用 4/4 拍与 D 小调/弗里吉亚色彩，引用同一个四音主题动机。三段循环音乐保留完整小节长度；合成声音和扩散尾音跨越循环结尾后折回开头，不使用首尾静音淡出。最后对 5 毫秒边界做微小偏移修正，消除样本端点跳变；这不是实际游戏循环听感的验证。
 
 ## 主题曲结构
 
@@ -133,6 +133,7 @@ python3 tools/audio/render_shield_break.py
 python3 tools/audio/render_boss_arrival.py
 python3 tools/audio/make_preview.py
 node tools/audio/render_water.mjs
+node tools/audio/render_boss.mjs
 ```
 
 > 说明：`index.html` 与 `manifest.json` 仍对应 V19（36 音效）试听清单；新增的 9 条潮汐音效可通过 `water-preview.wav` 与 `sfx/water_*.wav` 直接试听，运行时压缩由 `tools/compress-audio.sh` 一并输出到 `src/game/audio/media/`。
@@ -162,4 +163,12 @@ python3 tools/audio/serve_preview.py
 
 保留 D–F–E–A 四音动机与晶体拨弦音色，速度从 96 小幅提高至 100 BPM，重新编排为主题推进、旋律回应、留白呼吸、主题回归四段，各 19.2 秒。上行回应只短暂抬高旋律，轻鼓与切分低音维持推进，不加入铜管、合唱、大鼓阵或持续高八度叠奏。峰值保持原来的约 −2.38 dBFS。尾音跨边界折回，导出为 76.8 秒循环 WAV。
 
-已以 0.07 媒体音量接入游戏战斗循环播放；首页主题曲和 Boss 音乐保持原样。单独重建使用 `python3 tools/audio/render_battle.py`，随后执行 `python3 tools/audio/make_preview.py`。文件格式、长度、单声道兼容、削波与循环端点检查见[验证记录](battle-rewrite-verification.json)；这不替代人工听感、浏览器连续循环和实战混音验证。
+已以 0.07 媒体音量接入游戏战斗循环播放；首页主题曲保持原样。单独重建使用 `python3 tools/audio/render_battle.py`，随后执行 `python3 tools/audio/make_preview.py`。文件格式、长度、单声道兼容、削波与循环端点检查见[验证记录](battle-rewrite-verification.json)；这不替代人工听感、浏览器连续循环和实战混音验证。
+
+## Boss 战音乐重写（2026-12-13）
+
+为与 100 BPM、晶体拨弦为主的普通战斗曲明显区分，使用零外部依赖的 [render_boss.mjs](../../tools/audio/render_boss.mjs) 重新编排 [Boss 战循环曲](music/boss_loop.wav)：
+
+- **速度与调式**：提速至 **136 BPM**（32 小节共 56.47 秒），由自然小调转为 **D 弗里吉亚 / 和声小调**（引入 `Eb` 小二度与中段 `Ab` 三全音制造强压迫感），在铜管高潮段重新锻造 `D–F–E–A` 核心动机。
+- **音色与结构**：放弃原版晶体拨弦，改用 16 分断奏弦乐群、带起音泛音绽放的八度铜管、低通包络锯齿低音、哥特羽管键琴琶音、教堂共振峰合唱垫音，以及定音鼓、双踩战鼓与金属铁砧打击乐；四段各 8 小节（`0:00` 压迫逼近 → `0:14.1` 魔核狂澜 → `0:28.2` 半拍裂隙对峙 → `0:42.4` 终局过载）。
+- **离线验证与局限**：44.1 kHz / 16 位双声道 PCM、精确 32 小节、0 削波、峰值 −2.29 dBFS、整体 RMS −16.39 dBFS（四段 RMS 依次为 −17.55 / −16.33 / −16.45 / −15.47 dBFS）、循环首尾差 0 PCM 单位；数据见[Boss 战重写验证](boss-rewrite-verification.json)。目前保留为母带小样尚未接入战斗曲切换，听感与实际战斗混音仍需人工试听确认。

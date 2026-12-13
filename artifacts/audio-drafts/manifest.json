@@ -1,5 +1,5 @@
 {
-  "version": 19,
+  "version": 20,
   "title": "失控法师 · 音频小样",
   "method": "Offline NumPy synthesis with four edited CC0 human vocal takes; see sources/README.md.",
   "limitations": "Technical file checks only; subjective listening and device playback require review.",
@@ -12,7 +12,7 @@
     "bpm_by_asset": {
       "menu_loop": 96,
       "battle_loop": 100,
-      "boss_loop": 96,
+      "boss_loop": 136,
       "unstable_mage_theme": 96
     }
   },
@@ -151,7 +151,7 @@
       "channels": 1,
       "bits": 16,
       "peak_dbfs": -3.74,
-      "rms_dbfs": -14.0,
+      "rms_dbfs": -14,
       "clipped_samples": 0,
       "loop": false,
       "tags": [
@@ -288,7 +288,7 @@
       "title": "冰霜 · E 冰刺升起",
       "group": "sfx",
       "file": "sfx/ice_skill.wav",
-      "duration": 1.0,
+      "duration": 1,
       "sample_rate": 44100,
       "channels": 2,
       "bits": 16,
@@ -568,7 +568,7 @@
         "credits": "sources/README.md",
         "trim_start_seconds": 0.12,
         "trim_duration_seconds": 0.26,
-        "pitch_shift_semitones": 1.0,
+        "pitch_shift_semitones": 1,
         "playback_speed": 1.0594630943592953,
         "sha256": "4bd492c6d5f86165b9f16fc653a43f34104f1ed9f8ad7a7ef33e3e581015aa55"
       }
@@ -646,7 +646,7 @@
       "title": "护盾破裂 / 玻璃炸裂",
       "group": "sfx",
       "file": "sfx/shield_break.wav",
-      "duration": 1.0,
+      "duration": 1,
       "sample_rate": 44100,
       "channels": 2,
       "bits": 16,
@@ -815,7 +815,7 @@
       "title": "法阵余光 · 主菜单",
       "group": "music",
       "file": "music/menu_loop.wav",
-      "duration": 40.0,
+      "duration": 40,
       "sample_rate": 44100,
       "channels": 2,
       "bits": 16,
@@ -831,7 +831,7 @@
       "sha256": "5b98a3c8d2e8238273e0670defab4f5f6737ecba4d1bb0354c00e5fee7752834",
       "bpm": 96,
       "bars": 16,
-      "boundary_step": 0.0
+      "boundary_step": 0
     },
     {
       "id": "battle_loop",
@@ -855,12 +855,12 @@
       "sha256": "3bf973bc77881175869baf3bd6da3b1116d1ccfd4c5e81a8b7ebf0f365d40a2d",
       "bpm": 100,
       "bars": 32,
-      "boundary_step": 0.0,
+      "boundary_step": 0,
       "motif": "D–F–E–A",
       "sections": [
         {
           "title": "主题推进",
-          "start_seconds": 0.0,
+          "start_seconds": 0,
           "end_seconds": 19.2
         },
         {
@@ -885,30 +885,54 @@
       "title": "魔核苏醒 · Boss 战",
       "group": "music",
       "file": "music/boss_loop.wav",
-      "duration": 80.0,
+      "duration": 56.4706,
       "sample_rate": 44100,
       "channels": 2,
       "bits": 16,
-      "peak_dbfs": -2.38,
-      "rms_dbfs": -15.56,
+      "peak_dbfs": -2.29,
+      "rms_dbfs": -16.39,
       "clipped_samples": 0,
       "loop": true,
       "tags": [
         "boss",
         "original",
-        "loop"
+        "loop",
+        "orchestral-rewrite"
       ],
-      "sha256": "97f2d1a836d22f5071a98bc9e76675e750986f15f61c957e8992090bc1d36bac",
-      "bpm": 96,
+      "sha256": "cb9f94d56626d6a1dc5b9170d4fe3b1875b5967419d7ef95f41009912b0d406f",
+      "bpm": 136,
       "bars": 32,
-      "boundary_step": 0.0
+      "boundary_step": 0,
+      "mode": "D Phrygian / Harmonic Minor",
+      "sections": [
+        {
+          "title": "压迫逼近",
+          "start_seconds": 0,
+          "end_seconds": 14.1
+        },
+        {
+          "title": "魔核狂澜",
+          "start_seconds": 14.1,
+          "end_seconds": 28.2
+        },
+        {
+          "title": "裂隙对峙",
+          "start_seconds": 28.2,
+          "end_seconds": 42.4
+        },
+        {
+          "title": "终局过载",
+          "start_seconds": 42.4,
+          "end_seconds": 56.5
+        }
+      ]
     },
     {
       "id": "unstable_mage_theme",
       "title": "魔核苏醒 · 失控法师主题曲",
       "group": "music",
       "file": "music/unstable_mage_theme.wav",
-      "duration": 160.0,
+      "duration": 160,
       "sample_rate": 44100,
       "channels": 2,
       "bits": 16,
@@ -929,38 +953,38 @@
       "sections": [
         {
           "title": "前奏 · 法阵唤醒",
-          "start_seconds": 0.0,
-          "end_seconds": 20.0,
+          "start_seconds": 0,
+          "end_seconds": 20,
           "bars": 8
         },
         {
           "title": "主题 · 魔核苏醒",
-          "start_seconds": 20.0,
-          "end_seconds": 60.0,
+          "start_seconds": 20,
+          "end_seconds": 60,
           "bars": 16
         },
         {
           "title": "过渡 · 核心回响",
-          "start_seconds": 60.0,
-          "end_seconds": 80.0,
+          "start_seconds": 60,
+          "end_seconds": 80,
           "bars": 8
         },
         {
           "title": "再现 · 失控试验",
-          "start_seconds": 80.0,
-          "end_seconds": 120.0,
+          "start_seconds": 80,
+          "end_seconds": 120,
           "bars": 16
         },
         {
           "title": "高潮 · 魔力奔涌",
-          "start_seconds": 120.0,
-          "end_seconds": 150.0,
+          "start_seconds": 120,
+          "end_seconds": 150,
           "bars": 12
         },
         {
           "title": "尾声 · 余光",
-          "start_seconds": 150.0,
-          "end_seconds": 160.0,
+          "start_seconds": 150,
+          "end_seconds": 160,
           "bars": 4
         }
       ]
@@ -1065,37 +1089,37 @@
     "windows": [
       {
         "title": "前奏 → 主题",
-        "boundary_seconds": 20.0,
-        "source_start_seconds": 17.0,
-        "source_end_seconds": 23.0,
+        "boundary_seconds": 20,
+        "source_start_seconds": 17,
+        "source_end_seconds": 23,
         "preview_start_seconds": 0.35
       },
       {
         "title": "主题 → 过渡",
-        "boundary_seconds": 60.0,
-        "source_start_seconds": 57.0,
-        "source_end_seconds": 63.0,
-        "preview_start_seconds": 7.0
+        "boundary_seconds": 60,
+        "source_start_seconds": 57,
+        "source_end_seconds": 63,
+        "preview_start_seconds": 7
       },
       {
         "title": "过渡 → 再现",
-        "boundary_seconds": 80.0,
-        "source_start_seconds": 77.0,
-        "source_end_seconds": 83.0,
+        "boundary_seconds": 80,
+        "source_start_seconds": 77,
+        "source_end_seconds": 83,
         "preview_start_seconds": 13.65
       },
       {
         "title": "再现 → 高潮",
-        "boundary_seconds": 120.0,
-        "source_start_seconds": 117.0,
-        "source_end_seconds": 123.0,
+        "boundary_seconds": 120,
+        "source_start_seconds": 117,
+        "source_end_seconds": 123,
         "preview_start_seconds": 20.3
       },
       {
         "title": "高潮 → 尾声",
-        "boundary_seconds": 150.0,
-        "source_start_seconds": 147.0,
-        "source_end_seconds": 153.0,
+        "boundary_seconds": 150,
+        "source_start_seconds": 147,
+        "source_end_seconds": 153,
         "preview_start_seconds": 26.95
       }
     ]

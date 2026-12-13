@@ -1,0 +1,68 @@
+{
+  "environment": "darwin arm64 / Node v24.16.0",
+  "asset": {
+    "id": "boss_loop",
+    "title": "魔核苏醒 · Boss 战",
+    "group": "music",
+    "file": "music/boss_loop.wav",
+    "duration": 56.4706,
+    "sample_rate": 44100,
+    "channels": 2,
+    "bits": 16,
+    "peak_dbfs": -2.29,
+    "rms_dbfs": -16.39,
+    "clipped_samples": 0,
+    "loop": true,
+    "tags": [
+      "boss",
+      "original",
+      "loop",
+      "orchestral-rewrite"
+    ],
+    "sha256": "cb9f94d56626d6a1dc5b9170d4fe3b1875b5967419d7ef95f41009912b0d406f",
+    "bpm": 136,
+    "bars": 32,
+    "boundary_step": 0,
+    "mode": "D Phrygian / Harmonic Minor",
+    "sections": [
+      {
+        "title": "压迫逼近",
+        "start_seconds": 0,
+        "end_seconds": 14.1
+      },
+      {
+        "title": "魔核狂澜",
+        "start_seconds": 14.1,
+        "end_seconds": 28.2
+      },
+      {
+        "title": "裂隙对峙",
+        "start_seconds": 28.2,
+        "end_seconds": 42.4
+      },
+      {
+        "title": "终局过载",
+        "start_seconds": 42.4,
+        "end_seconds": 56.5
+      }
+    ]
+  },
+  "checks": [
+    "44.1 kHz / 16-bit stereo PCM header",
+    "32 exact bars at 136 BPM (56.4706 s)",
+    "non-silent stereo and mono fold-down",
+    "0 clipped samples",
+    "loop endpoints within 0 PCM unit(s)",
+    "SHA256 verified"
+  ],
+  "section_rms_dbfs": [
+    -17.55,
+    -16.33,
+    -16.45,
+    -15.47
+  ],
+  "limitations": [
+    "Offline file & signal checks only; human listening and live combat mix require audition.",
+    "Endpoint continuity does not establish perceptual loop feel."
+  ]
+}
