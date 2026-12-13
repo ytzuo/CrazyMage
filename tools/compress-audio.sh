@@ -25,7 +25,7 @@ encode_m4a() {
   fi
 }
 
-for track in unstable_mage_theme battle_loop; do
+for track in unstable_mage_theme battle_loop boss_loop; do
   encode_m4a "$SRC_MUSIC/${track}.wav" "$OUT_MUSIC/${track}.m4a" 160000
 done
 
@@ -35,4 +35,4 @@ for wav in "$SRC_SFX"/*.wav; do
   encode_m4a "$wav" "$OUT_SFX/${name}.m4a" 128000
 done
 
-echo "Compressed 2 music tracks and $(ls -1 "$OUT_SFX"/*.m4a | wc -l | tr -d ' ') SFX tracks into src/game/audio/media/."
+echo "Compressed 3 music tracks and $(ls -1 "$OUT_SFX"/*.m4a | wc -l | tr -d ' ') SFX tracks into src/game/audio/media/."

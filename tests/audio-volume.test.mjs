@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { GameAudio } from '../src/game/audio/GameAudio.ts';
 import {
   AUDIO_STORAGE_KEYS,
   BASE_AUDIO_GAIN,
@@ -28,7 +29,9 @@ test('effective gains scale base levels and zero out cleanly when muted or 0%', 
 
   assert.ok(Math.abs(effectiveMusicVolume(BASE_AUDIO_GAIN.homeMusic, 1, false) - 0.16) < 1e-9);
   assert.ok(Math.abs(effectiveMusicVolume(BASE_AUDIO_GAIN.battleMusic, 0.5, false) - 0.035) < 1e-9);
+  assert.ok(Math.abs(effectiveMusicVolume(BASE_AUDIO_GAIN.bossMusic, 0.5, false) - 0.04) < 1e-9);
   assert.equal(effectiveMusicVolume(BASE_AUDIO_GAIN.battleMusic, 0, false), 0);
+  assert.equal(effectiveMusicVolume(BASE_AUDIO_GAIN.bossMusic, 1, true), 0);
   assert.equal(effectiveMusicVolume(BASE_AUDIO_GAIN.homeMusic, 1, true), 0);
 });
 
@@ -57,5 +60,139 @@ test('readVolume and saveVolume persist independently and tolerate missing or ma
     assert.equal(readVolume(AUDIO_STORAGE_KEYS.sfx), 1);
   } finally {
     globalThis.localStorage = prev;
+  }
+});
+
+test('GameAudio switches cleanly between home, battle, and Boss loops with at most one track playing', () => {
+  const tracks = [];
+  class FakeAudio {
+    preload = '';
+    src = '';
+    volume = 1;
+    muted = false;
+    loop = false;
+    paused = true;
+    ended = false;
+    currentTime = 0;
+    loadCount = 0;
+    constructor() { tracks.push(this); }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+    removeAttribute(name) { if (name === 'src') this.src = ''; }
+    load() { this.loadCount++; }
+  }
+  const prevWindow = globalThis.window;
+  const prevDoc = globalThis.document;
+  const prevNav = globalThis.navigator;
+  const prevAudio = globalThis.Audio;
+  const prevCtx = globalThis.AudioContext;
+  const prevStorage = globalThis.localStorage;
+  const listeners = new Map();
+  globalThis.window = {
+    addEventListener(type, fn) { listeners.set(type, fn); },
+  };
+  globalThis.document = {
+    hidden: false,
+    addEventListener(type, fn) { listeners.set(type, fn); },
+  };
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { userActivation: { isActive: true } },
+  });
+  globalThis.Audio = FakeAudio;
+  globalThis.AudioContext = undefined;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+
+  try {
+    const audio = new GameAudio({}, '/home.m4a', '/battle.m4a', '/boss.m4a');
+    const [home, battle, boss] = tracks;
+    assert.equal(tracks.length, 3);
+    assert.equal(boss.preload, 'none');
+    assert.equal(boss.loop, true);
+    assert.ok(Math.abs(boss.volume - BASE_AUDIO_GAIN.bossMusic) < 1e-9);
+
+    const playingCount = () => [home, battle, boss].filter(t => !t.paused).length;
+
+    // Home -> Battle
+    audio.setHomeMusic(true);
+    assert.equal(playingCount(), 1);
+    assert.equal(audio.status.homeMusicPlaying, true);
+
+    audio.setBattleMusic(true);
+    audio.setPaused(false);
+    assert.equal(playingCount(), 1);
+    assert.equal(audio.status.homeMusicPlaying, false);
+    assert.equal(audio.status.battleMusicPlaying, true);
+    assert.equal(audio.status.bossMusicPlaying, false);
+
+    // Battle -> Boss: battle keeps its position, Boss starts at 0
+    battle.currentTime = 19.5;
+    audio.setBossMusic(true);
+    assert.equal(playingCount(), 1);
+    assert.equal(audio.status.battleMusicPlaying, false);
+    assert.equal(battle.currentTime, 19.5);
+    assert.equal(audio.status.bossMusicActive, true);
+    assert.equal(audio.status.bossMusicPlaying, true);
+    assert.equal(boss.src, '/boss.m4a');
+
+    // Pause & resume keeps Boss active and resumes Boss (not Battle)
+    boss.currentTime = 12.25;
+    audio.setPaused(true);
+    assert.equal(playingCount(), 0);
+    assert.equal(boss.currentTime, 12.25);
+    audio.setPaused(false);
+    assert.equal(playingCount(), 1);
+    assert.equal(audio.status.bossMusicPlaying, true);
+    assert.equal(audio.status.battleMusicPlaying, false);
+
+    // Volume & mute affect Boss track cleanly
+    audio.setBgmVolume(0.5);
+    assert.ok(Math.abs(boss.volume - BASE_AUDIO_GAIN.bossMusic * 0.5) < 1e-9);
+    audio.toggleMute();
+    assert.equal(playingCount(), 0);
+    assert.equal(boss.muted, true);
+    audio.toggleMute();
+    assert.equal(playingCount(), 1);
+    assert.equal(audio.status.bossMusicPlaying, true);
+
+    // Boss defeated with minions remaining -> resets Boss to 0, resumes Battle from 19.5
+    audio.setBossMusic(false);
+    assert.equal(playingCount(), 1);
+    assert.equal(boss.currentTime, 0);
+    assert.equal(audio.status.bossMusicActive, false);
+    assert.equal(audio.status.battleMusicPlaying, true);
+    assert.equal(battle.currentTime, 19.5);
+
+    // Boss defeated clearing wave into pause -> does not blip Battle before pause
+    audio.setBossMusic(true);
+    boss.currentTime = 8;
+    audio.setBossMusic(false, false);
+    assert.equal(playingCount(), 0);
+    assert.equal(boss.currentTime, 0);
+    audio.setPaused(true);
+    audio.setPaused(false);
+    assert.equal(audio.status.battleMusicPlaying, true);
+
+    // Reset and destroy release all tracks
+    audio.setBossMusic(true);
+    audio.reset();
+    assert.equal(playingCount(), 0);
+    assert.equal(audio.status.bossMusicActive, false);
+    assert.equal(audio.status.battleMusicActive, false);
+    assert.equal(battle.currentTime, 0);
+    assert.equal(boss.currentTime, 0);
+
+    audio.destroy();
+    assert.equal(home.src, '');
+    assert.equal(battle.src, '');
+    assert.equal(boss.src, '');
+    assert.equal(boss.loadCount, 1);
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDoc;
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: prevNav });
+    globalThis.Audio = prevAudio;
+    globalThis.AudioContext = prevCtx;
+    globalThis.localStorage = prevStorage;
   }
 });

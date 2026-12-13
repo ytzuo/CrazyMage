@@ -8,6 +8,7 @@ export const BASE_AUDIO_GAIN = {
   sfx: 0.65,
   homeMusic: 0.16,
   battleMusic: 0.07,
+  bossMusic: 0.08,
 } as const;
 
 /** Clamp user volume multiplier to [0, 1] at 1% precision; invalid inputs fall back to 1. */

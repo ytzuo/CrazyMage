@@ -1,5 +1,5 @@
 import type { School } from '../upgrades/definitions';
-import { AUDIO_STORAGE_KEYS, BASE_AUDIO_GAIN, clampVolume, effectiveMusicVolume, effectiveSfxGain, readVolume, saveVolume } from './volume';
+import { AUDIO_STORAGE_KEYS, BASE_AUDIO_GAIN, clampVolume, effectiveMusicVolume, effectiveSfxGain, readVolume, saveVolume } from './volume.ts';
 
 const COMBAT_VOLUME = 0.6;
 
@@ -19,6 +19,9 @@ export class GameAudio {
   private battleMusic: HTMLAudioElement | null = null;
   private battleMusicUrl = '';
   private battleMusicActive = false;
+  private bossMusic: HTMLAudioElement | null = null;
+  private bossMusicUrl = '';
+  private bossMusicActive = false;
   private listeners = new AbortController();
   private disposed = false;
   private paused = true;
@@ -26,7 +29,7 @@ export class GameAudio {
   private bgm = 1;
   private sfx = 1;
   readonly ready: Promise<void>;
-  constructor(urls: Record<string, string>, homeMusicUrl?: string, battleMusicUrl?: string) {
+  constructor(urls: Record<string, string>, homeMusicUrl?: string, battleMusicUrl?: string, bossMusicUrl?: string) {
     try {
       this.muted = localStorage.getItem(AUDIO_STORAGE_KEYS.muted) === 'true';
     } catch { /* Private browsing may disallow storage. */ }
@@ -54,12 +57,20 @@ export class GameAudio {
       this.battleMusic.muted = this.muted || this.bgm === 0;
       this.battleMusic.loop = true;
     }
+    if (bossMusicUrl) {
+      this.bossMusic = new Audio();
+      this.bossMusic.preload = 'none';
+      this.bossMusicUrl = bossMusicUrl;
+      this.bossMusic.volume = effectiveMusicVolume(BASE_AUDIO_GAIN.bossMusic, this.bgm, false);
+      this.bossMusic.muted = this.muted || this.bgm === 0;
+      this.bossMusic.loop = true;
+    }
     const signal = this.listeners.signal;
     const unlock = () => this.unlock();
     window.addEventListener('pointerdown', unlock, { signal, capture: true });
     window.addEventListener('keydown', unlock, { signal, capture: true });
-    window.addEventListener('blur', () => { this.stop(); this.pauseBattleMusic(false); }, { signal });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.stop(); this.pauseBattleMusic(false); } }, { signal });
+    window.addEventListener('blur', () => { this.stop(); this.pauseCombatMusic(false); }, { signal });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.stop(); this.pauseCombatMusic(false); } }, { signal });
     this.ready = this.load(urls);
   }
   unlock(): void {
@@ -67,11 +78,11 @@ export class GameAudio {
     if (this.context?.state === 'suspended') {
       void this.context.resume().then(() => {
         this.startHomeMusic();
-        this.startBattleMusic();
+        this.startCombatMusic();
       }).catch(() => {});
     }
     this.startHomeMusic();
-    this.startBattleMusic();
+    this.startCombatMusic();
   }
   private async load(urls: Record<string, string>): Promise<void> {
     const context = this.context;
@@ -88,7 +99,7 @@ export class GameAudio {
   get isMuted(): boolean { return this.muted; }
   get bgmVolume(): number { return this.bgm; }
   get sfxVolume(): number { return this.sfx; }
-  get status() { return { loaded: this.buffers.size, active: this.voices.size, state: this.context?.state ?? 'unavailable', muted: this.muted, bgmVolume: this.bgm, sfxVolume: this.sfx, paused: this.paused, homeMusicActive: this.homeMusicActive, homeMusicPlaying: this.homeMusic ? !this.homeMusic.paused : false, battleMusicActive: this.battleMusicActive, battleMusicPlaying: this.battleMusic ? !this.battleMusic.paused : false }; }
+  get status() { return { loaded: this.buffers.size, active: this.voices.size, state: this.context?.state ?? 'unavailable', muted: this.muted, bgmVolume: this.bgm, sfxVolume: this.sfx, paused: this.paused, homeMusicActive: this.homeMusicActive, homeMusicPlaying: this.homeMusic ? !this.homeMusic.paused : false, battleMusicActive: this.battleMusicActive, battleMusicPlaying: this.battleMusic ? !this.battleMusic.paused : false, bossMusicActive: this.bossMusicActive, bossMusicPlaying: this.bossMusic ? !this.bossMusic.paused : false }; }
   setBgmVolume(value: number): number {
     this.bgm = clampVolume(value, this.bgm);
     if (this.homeMusic) {
@@ -99,8 +110,12 @@ export class GameAudio {
       this.battleMusic.volume = effectiveMusicVolume(BASE_AUDIO_GAIN.battleMusic, this.bgm, false);
       this.battleMusic.muted = this.muted || this.bgm === 0;
     }
-    if (this.bgm === 0) { this.pauseHomeMusic(false); this.pauseBattleMusic(false); }
-    else if (!this.muted) { this.startHomeMusic(); this.startBattleMusic(); }
+    if (this.bossMusic) {
+      this.bossMusic.volume = effectiveMusicVolume(BASE_AUDIO_GAIN.bossMusic, this.bgm, false);
+      this.bossMusic.muted = this.muted || this.bgm === 0;
+    }
+    if (this.bgm === 0) { this.pauseHomeMusic(false); this.pauseCombatMusic(false); }
+    else if (!this.muted) { this.startHomeMusic(); this.startCombatMusic(); }
     saveVolume(AUDIO_STORAGE_KEYS.bgm, this.bgm);
     return this.bgm;
   }
@@ -116,8 +131,9 @@ export class GameAudio {
     if (this.master) this.master.gain.value = effectiveSfxGain(this.sfx, this.muted);
     if (this.homeMusic) this.homeMusic.muted = this.muted || this.bgm === 0;
     if (this.battleMusic) this.battleMusic.muted = this.muted || this.bgm === 0;
-    if (this.muted) { this.stop(); this.pauseHomeMusic(false); this.pauseBattleMusic(false); }
-    else { this.startHomeMusic(); this.startBattleMusic(); }
+    if (this.bossMusic) this.bossMusic.muted = this.muted || this.bgm === 0;
+    if (this.muted) { this.stop(); this.pauseHomeMusic(false); this.pauseCombatMusic(false); }
+    else { this.startHomeMusic(); this.startCombatMusic(); }
     try { localStorage.setItem(AUDIO_STORAGE_KEYS.muted, String(this.muted)); } catch { /* Optional persistence. */ }
     return this.muted;
   }
@@ -142,12 +158,32 @@ export class GameAudio {
   }
   setBattleMusic(active: boolean): void {
     this.battleMusicActive = active;
-    if (active) { this.setHomeMusic(false); this.startBattleMusic(); }
-    else this.pauseBattleMusic(true);
+    if (active) { this.setHomeMusic(false); this.startCombatMusic(); }
+    else { this.bossMusicActive = false; this.pauseCombatMusic(true); }
+  }
+  setBossMusic(active: boolean, resumeBattle = true): void {
+    if (this.bossMusicActive === active) return;
+    this.bossMusicActive = active;
+    if (!this.bossMusic) return;
+    if (active) {
+      this.pauseBattleMusic(false);
+      this.startBossMusic();
+    } else {
+      this.pauseBossMusic(true);
+      if (resumeBattle) this.startBattleMusic();
+    }
+  }
+  private startCombatMusic(): void {
+    if (this.bossMusicActive && this.bossMusic) this.startBossMusic();
+    else this.startBattleMusic();
+  }
+  private pauseCombatMusic(reset: boolean): void {
+    this.pauseBattleMusic(reset);
+    this.pauseBossMusic(reset);
   }
   private startBattleMusic(): void {
     const music = this.battleMusic;
-    if (!music || !this.battleMusicActive || this.paused || this.muted || this.bgm === 0 || this.disposed || document.hidden || !music.paused) return;
+    if (!music || !this.battleMusicActive || (this.bossMusicActive && this.bossMusic) || this.paused || this.muted || this.bgm === 0 || this.disposed || document.hidden || !music.paused) return;
     if (!music.src && !navigator.userActivation?.isActive && this.context?.state !== 'running') return;
     if (!music.src) music.src = this.battleMusicUrl;
     void music.play().catch(() => { /* Retry on a later gesture; never block combat. */ });
@@ -157,10 +193,22 @@ export class GameAudio {
     this.battleMusic.pause();
     if (reset) this.battleMusic.currentTime = 0;
   }
+  private startBossMusic(): void {
+    const music = this.bossMusic;
+    if (!music || !this.battleMusicActive || !this.bossMusicActive || this.paused || this.muted || this.bgm === 0 || this.disposed || document.hidden || !music.paused) return;
+    if (!music.src && !navigator.userActivation?.isActive && this.context?.state !== 'running') return;
+    if (!music.src) music.src = this.bossMusicUrl;
+    void music.play().catch(() => { /* Retry on a later gesture; never block combat. */ });
+  }
+  private pauseBossMusic(reset: boolean): void {
+    if (!this.bossMusic) return;
+    this.bossMusic.pause();
+    if (reset) this.bossMusic.currentTime = 0;
+  }
   setPaused(paused: boolean): void {
     this.paused = paused;
-    if (paused) { this.stop(true); this.pauseBattleMusic(false); }
-    else this.startBattleMusic();
+    if (paused) { this.stop(true); this.pauseCombatMusic(false); }
+    else this.startCombatMusic();
   }
   play(id: string, options: CueOptions = {}): boolean {
     const context = this.context, buffer = this.buffers.get(id), combat = options.combat ?? true;
@@ -211,6 +259,8 @@ export class GameAudio {
     this.homeMusicUrl = '';
     if (this.battleMusic) { this.battleMusic.removeAttribute('src'); this.battleMusic.load(); this.battleMusic = null; }
     this.battleMusicUrl = '';
+    if (this.bossMusic) { this.bossMusic.removeAttribute('src'); this.bossMusic.load(); this.bossMusic = null; }
+    this.bossMusicUrl = '';
     this.master?.disconnect(); if (this.context) void this.context.close().catch(() => {});
   }
 }

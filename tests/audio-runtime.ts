@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GameAudio, attachAudio, detachAudio } from '../src/game/audio/GameAudio';
-import { soundUrls, themeUrl, battleMusicUrl } from '../src/game/audio/assets';
+import { soundUrls, themeUrl, battleMusicUrl, bossMusicUrl } from '../src/game/audio/assets';
 import { Player } from '../src/game/entities/Player';
 import { EnemySystem } from '../src/game/enemies/EnemySystem';
 import { SchoolSkill } from '../src/game/spells/SchoolSkill';
@@ -9,7 +9,7 @@ import { SCHOOLS } from '../src/game/upgrades/definitions';
 const output=document.querySelector<HTMLPreElement>('#result')!;
 const check=(value:unknown,message:string)=>{if(!value)throw Error(message);};
 const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
-const audio=new GameAudio(soundUrls,themeUrl,battleMusicUrl);
+const audio=new GameAudio(soundUrls,themeUrl,battleMusicUrl,bossMusicUrl);
 const calls:{id:string;time:number}[]=[];
 const original=audio.play.bind(audio);
 audio.play=(id,options)=>{calls.push({id,time:performance.now()});return original(id,options);};

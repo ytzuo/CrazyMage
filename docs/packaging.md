@@ -43,7 +43,7 @@ npm run tauri:android:build
   - 重新生成全平台图标：`npm run tauri:icons`（`tauri icon` 会重置自适应背景色，重跑后请确认 `src-tauri/icons/android/values/ic_launcher_background.xml` 保持 `#1B1414`）
 - **运行时音频**：
   - 原始母带 WAV 保留在 `artifacts/audio-drafts/`
-  - 压缩运行时 `.m4a`（AAC）位于 `src/game/audio/media/`，由 [tools/compress-audio.sh](../tools/compress-audio.sh) 生成（47 条音频共约 4.9 MB；含 `assets/inkbook/inkbook.png` 角色图集与 4 个 HTML 入口后，当前 `dist/` 总计约 13 MB）
+  - 压缩运行时 `.m4a`（AAC）位于 `src/game/audio/media/`，由 [tools/compress-audio.sh](../tools/compress-audio.sh) 生成（48 条音频共约 6.0 MB；含 `assets/inkbook/inkbook.png` 角色图集与 4 个 HTML 入口后，当前 `dist/` 总计约 14 MB）
 
 ## 4. GitHub Actions 四端自动构建
 

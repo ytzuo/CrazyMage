@@ -3,7 +3,7 @@ import { ArenaInteractables } from '../arena/ArenaInteractables';
 import { arenaFloorKey, arenaSigilKey, prepareArenaMapTextures } from '../arena/ArenaTextures';
 import { ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../arena/maps';
 import { GameAudio, attachAudio, detachAudio } from '../audio/GameAudio';
-import { soundUrls, themeUrl, battleMusicUrl } from '../audio/assets';
+import { soundUrls, themeUrl, battleMusicUrl, bossMusicUrl } from '../audio/assets';
 import { ELITE_CONFIG, isEliteTrophyWave } from '../enemies/eliteRules';
 import { isBoss } from '../enemies/roster';
 import { BOSS_PORTRAIT_KEYS, createBossHudSnapshot, type BossHudSnapshot, type BossKind } from '../enemies/bossHud';
@@ -72,7 +72,7 @@ export class ArenaScene extends Phaser.Scene {
 
   create(): void {
     installInkbook(this);
-    this.audio = new GameAudio(soundUrls, themeUrl, battleMusicUrl);
+    this.audio = new GameAudio(soundUrls, themeUrl, battleMusicUrl, bossMusicUrl);
     this.audio.setHomeMusic(true);
     attachAudio(this, this.audio);
     const disposeAudio = () => {
@@ -173,6 +173,9 @@ export class ArenaScene extends Phaser.Scene {
       this.audio.play('wave_clear', { combat: false, priority: 3 });
       this.builds.completeWave(wave, bossDefeated, this.mode !== 'trial' && isEliteTrophyWave(wave, this.mode));
     }
+    if (bossDefeated && !this.hasLiveBoss()) {
+      this.audio.setBossMusic(false, !this.won && !this.builds.pendingChoice && !this.player.health.dead);
+    }
   }
 
   private startWaveClearDelay(wave: number, bossDefeated: boolean): void {
@@ -241,6 +244,7 @@ export class ArenaScene extends Phaser.Scene {
       return false;
     }
     this.entranceBossIds = bosses.map(b => b.id);
+    this.audio.setBossMusic(true);
     this.entranceFocus = { x: startCenter.x, y: startCenter.y, zoomFactor: 1 };
     this.movement.setEnabled(false);
     this.aimIndicator?.hide();
@@ -447,6 +451,7 @@ export class ArenaScene extends Phaser.Scene {
         break;
       }
     }
+    this.audio.setBossMusic(activeBossKind !== null);
     this.interactables.update(step, this.player, this.enemies, this.enemies.waveClock.wave, this.sigilImage, activeBossKind, activeBossEnraged);
     if (this.won || this.builds.pendingChoice || this.pendingWaveClears.length > 0) { this.movement.setEnabled(false); this.publish(); return; }
     if (this.player.health.dead) { this.movement.setEnabled(false); this.publish(); return; }
@@ -670,6 +675,14 @@ export class ArenaScene extends Phaser.Scene {
     this.enemies.effects.empower(this.player.view.x, this.player.view.y, this.builds.snapshot.build.school);
     this.publish();
     return true;
+  }
+
+  private hasLiveBoss(): boolean {
+    for (let i = 0; i < this.enemies.enemies.length; i++) {
+      const enemy = this.enemies.enemies[i];
+      if (!enemy.health.dead && isBoss(enemy.spec.kind)) return true;
+    }
+    return false;
   }
 
   private applyBuild(): void {
