@@ -455,8 +455,8 @@ Mac arm64、Node 24.16.0。模拟 40 道同时出现的主链，每组 50 轮，
 
 为与当前代码保持同步，集中补录近期已完成但尚未单独列节的 5 项系统边界（详细测量见各自专题文档）：
 
-- **鸣铸炉主（`FoundryTextures` / `FoundryAttackTextures` / `FoundryCombat`）**：按需懒生成 7 个身体/肖像键（368,096 px）与 13 个招式键（475,520 px，含 `1024×240` 12 帧火舌图集），每只 +8 子图与 1 子容器；全局硬上限 2 套招式、4 座实体炉砧、10 张招式图，详见 [鸣铸炉主](foundry-boss.md)。
-- **版画角色图集（`assets/inkbook/`）**：竞技场、敌人图鉴与强化图鉴预加载单张 `4096×2532` PNG（约 6.13 MB），场景创建时拆分为 193 张 `CanvasTexture` 后立即释放源图，加载失败回退至 2× Canvas 2D 程序绘制；启动耗时对比见 [角色与敌人贴图](character-art.md)。
+- **鸣铸炉主（`FoundryTextures` / `FoundryAttackTextures` / `FoundryCombat`）**：7 个身体/肖像键已并入版画角色图集（`FoundryTextures.ts` 368,096 px 仅作加载失败回退），13 个招式键（475,520 px，含 `1024×240` 12 帧火舌图集）由 `FoundryAttackTextures.ts` 按需懒生成；每只 +8 子图与 1 子容器，全局硬上限 2 套招式、4 座实体炉砧、10 张招式图，详见 [鸣铸炉主](foundry-boss.md)。
+- **版画角色图集（`assets/inkbook/`）**：竞技场、敌人图鉴与强化图鉴预加载单张 `4096×2532` PNG（约 6.13 MB），场景创建时拆分为 193 张 `CanvasTexture`（60 法师 + 43 四位首领 + 89 普通怪与部件 + 1 精英王冠）后立即释放源图，加载失败回退至 2× Canvas 2D 程序绘制；启动耗时对比见 [角色与敌人贴图](character-art.md)。
 - **失控试炼与遗物图鉴（`trial/rules.ts`、`TrialPanel.ts`、`relics.html`）**：12 件遗物与 6 份契约经 `compileTrial` 融入既有构筑编译，战斗循环零新增攻击实体或纹理；12 张 `192×192` 遗物 PNG 仅在选卡、构筑查看与离线流派卡导出（最多 6 张）时按需加载，详见 [失控试炼](trial.md)。
 - **沉没神殿场地互动与神殿精英（`Temple.ts`、`MapEvents.ts`、`EliteCombat.ts`）**：沉没神殿按需缓存地砖/法阵/6 根潮汐水晶与治疗泉水（上限 6 处、5 秒）、2 条正弦洋流带，以及 `MapEvents` 双层共享 Graphics（最多 5 落点 / 4 奇点 / 8 道海浪）；精英系统扩展至 11 种词缀（新增深海庇护水幕与溺水诅咒深水区，复用 `EliteCombat` 既有清理周期）。
 - **启动页动态风景、互动预览与全屏（`LaunchLandscape.ts`、`SchoolPicker.ts`、`shell.ts`）**：4 张试验场风景与展台各复用 1 棵 SVG 树，仅切图时替换并用 CSS 动画驱动（隐藏/失焦/浮层打开暂停，遵循减少动画设置）；`SchoolPicker` 为法师点击互动与空闲微动作持有有界 `setTimeout`（隐藏、失焦与销毁时清理）；网页端按 `document.fullscreenEnabled` 提供右上角全屏按钮与 `F11` 快捷键，详见 [游戏启动页](launcher.md) 与 [打包指南](packaging.md)。
