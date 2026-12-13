@@ -12,7 +12,7 @@
 
 `EnemySystem` 将 Boss 和小怪计入同一波次。Boss 死亡立即补能，但只在该波剩余怪物清零后报告 Boss 波完成；`BuildStore` 为该波排入普通奖励和额外的大招奖励，批次 `kind` 区分候选池。池耗尽只跳过对应奖励，不会丢弃后续大招奖励。普通满级也能继续获取大招强化；满层候选移除，重复提交和重复完成不奖励，重开清理。详见 [流派大招](ultimates.md) 和 [周期 Boss](bosses.md)。
 
-状态：基础架构已实现，三种流派法术与冰霜减速已实现，危险升级及其他状态结算待扩展。玩法与数值约定见 [攻击升级与组合设计](attack-upgrade-design.md)。当前 `FireballSpell` 已读取计算后的参数，支持多重、穿透和首次命中爆炸，旧弹丸保留发射快照。
+状态：完整兼容架构已落地，覆盖火、冰、雷、潮汐四个流派（共 58 张强化卡）、竞速/无尽/失控试炼三种模式、精英战利品与选卡刷新、试炼遗物与禁忌契约以及结算流派卡。玩法与数值约定见 [攻击升级与组合设计](attack-upgrade-design.md)。
 
 ## 1. 核心结构
 
@@ -54,7 +54,7 @@ flowchart TD
 
 ## 3. 构筑状态：保存获得了什么
 
-`BuildState` 保存：本局 ID、版本号、法术等级、普通升级层数、每个法术的危险能力，以及最多三种被动的等级。
+`BuildState` 实际保存：`mode`、`runId`、`revision`、`school`、`spellLevel`、`modules`（普攻模块层数）、`skillModules`（E 模块层数）、`ultimateModules`（Q 模块层数）、`passives`（被动层数）以及试炼模式下的 `powers`（遗物/契约列表）与 `route`（当前路线与波号）。
 
 `UpgradeHistory` 单独保存选择序号、升级 ID、当时波次、活动时间和选后等级。历史用于玩家查看和流派卡；构筑用于计算当前能力。开局火球记录为初始能力，不计为一次升级选择。
 
@@ -71,14 +71,16 @@ flowchart TD
 
 ## 4. 构筑计算器：固定规则，选择顺序不影响结果
 
-`compileBuild(base, definitions, build)` 是纯计算：相同输入得到相同结果，不修改场景，不推进时间。
+`compileBuild(build)` 是纯计算：相同输入得到相同结果，不修改场景，不推进时间。
 
-建议结果包含：
+编译结果包含：
 
-- `playerStats`：最大生命、移动速度、护盾等最终属性。
-- `spellSpecs`：每种法术的伤害、冷却、弹丸数、范围、穿透次数与行为配置。
-- `breakdown`：每个最终属性来自哪些升级、是否达到上限，供预览和构筑面板展示。
-- `revision`：本次构筑版本，供运行器识别参数更新。
+- `revision` / `school`：本次构筑版本与所选流派，供运行器识别参数更新。
+- `fireball` / `ice` / `lightning` / `water`：四系普攻的最终参数与派生行为配置。
+- `skill` / `ultimate`：当前流派 E 小技能与 Q 大招的最终配置。
+- `player`：最大生命、移动速度、护盾容量等最终属性。
+- `trial`：失控试炼中已编译的遗物与契约倍率/开关。
+- `breakdown`：每个最终属性来自哪些强化及是否触及上限，供预览与构筑面板展示。
 
 数值按固定阶段计算：基础值 → 同类加成累计 → 明确倍率与代价 → 上限与显示格式。先完成完整计算，再对显示值做格式化；战斗不能使用界面四舍五入后的字符串。
 
@@ -144,21 +146,21 @@ flowchart TD
 
 例子中的冷却为 `550 × 0.7 = 385 ms`，弹丸伤害为 `20 × 0.65 = 13`，溅射为 `13 × 0.35 = 4.55`。构筑面板与实际攻击读取这些相同的计算结果。
 
-## 8. 映射到当前工程
+## 8. 工程模块映射
 
-建议随着对应功能落地，再增加以下文件：
+当前仓库的升级与战斗结算模块分布如下：
 
 ```text
-src/game/upgrades/definitions.ts  升级数据与效果类型
-src/game/upgrades/BuildState.ts   当前构筑、升级历史和提交操作
-src/game/upgrades/compileBuild.ts 参数与行为合成，提供来源明细
-src/game/upgrades/offers.ts       合法候选、权重与选择批次
-src/game/combat/DamageResolver.ts 伤害、派生事件、死亡与奖励结算
+src/game/upgrades/definitions.ts   普攻/E/被动升级定义（46 项）与流派元数据
+src/game/upgrades/build.ts         BuildState、合法性检查与 compileBuild 纯计算器
+src/game/upgrades/BuildStore.ts    候选生成、批次校验、精英刷新、试炼队列与历史
+src/game/spells/skillDefinitions.ts   四流派 E 小技能定义与 skillSpec 编译
+src/game/ultimates/definitions.ts     四流派 Q 大招与 12 项大招强化定义
+src/game/trial/rules.ts               失控试炼 6 条路线、12 件遗物与 6 份契约
+src/game/combat/DamageResolver.ts     伤害、派生事件、死亡与奖励结算
 ```
 
-保留现有 `MovementInput`、`Player`、`Health`、`WaveClock`、`EnemySystem` 和各法术模块。`ArenaScene` 负责协调输入、升级提交、运行器更新、暂停与重开，界面只接收状态快照和发送用户选择。
-
-目前 `EnemySystem.hit` 内部同时处理伤害、击退、死亡与击杀。迁移时先把伤害入口统一委托给结算模块，怪物系统继续负责外观反馈和生成；任何攻击类型都通过同一入口处理生命与死亡。
+配合 `MovementInput`、`Player`、`Health`、`WaveClock`、`EnemySystem`、`SpellRunner`（内含 `FireballSpell`、`IceSpell`、`LightningSpell`、`WaterSpell`）、`SchoolSkill` 与 `UltimateSpell`，由 `ArenaScene` 统一协调输入、升级提交、运行器更新、暂停与重开；UI 面板（`BuildPanel`、`TrialPanel`、`RunSummaryPanel`）与三本图鉴均只读取编译结果快照并发送用户选择。
 
 ## 9. 落地顺序与验证
 
@@ -173,16 +175,16 @@ src/game/combat/DamageResolver.ts 伤害、派生事件、死亡与奖励结算
 
 ## 当前落地范围
 
-- `upgrades/definitions.ts`：火、冰、电各四种模块和四种通用被动；拾取范围与异常状态被动暂不进入候选。
-- `upgrades/build.ts`：不可变构筑、合法性检查、纯计算结果和效果来源说明。计算只在初始化、重开、选卡或预览时发生。
-- `upgrades/BuildStore.ts`：带权不重复候选、当前流派候选保底、批次验证、原子提交、清波奖励队列与历史。每个候选最多出现一次；不足三种时按实际数量展示，满构筑不再弹窗。
+- `upgrades/definitions.ts` + `ultimates/definitions.ts`：覆盖火/冰/雷/潮汐四流派共 **58 张强化卡**（46 项普通/E/被动卡在 `UPGRADES`：火 6 + 冰 6 + 雷 6 + 潮汐 12 普攻、4×3 E 强化、4 通用被动；12 项大招强化卡在 `ULTIMATE_UPGRADES`）。
+- `upgrades/build.ts`：不可变构筑、合法性检查、纯计算结果（含 `waterSpec`、`compileTrial`）和效果来源说明。计算只在初始化、重开、选卡或预览时发生。
+- `upgrades/BuildStore.ts`：支持 6 类选择批次（`normal` / `elite` / `ultimate` / `route` / `relic` / `pact`），负责带权不重复候选、当前流派保底、精英击杀刷新（`grantEliteKill` / `reroll`，2 击杀换 1 次、最多存 3 次）、契约替换流程（`needsReplacement` / 拒绝 `DECLINE`）、批次验证、原子提交、清波奖励队列与最近 200 条历史。
 - `combat/DamageResolver.ts`：带本局、施法、弹丸与目标 ID 的直接/溅射结算；每枚弹丸直接命中去重，同施法溅射去重，派生伤害不递归。当前结算是有界同步调用，不另建异步伤害队列。施法去重集合仅由存活弹丸共享引用，最后一枚结束后释放。
 - `enemies/WaveTracker.ts`：记录每波实际生成数量，最后一只死亡时完成一次，移除完成账本；交叠波次独立结算，零生成波次不奖励。
-- `ui/BuildPanel.ts`：预览、选择和构筑查看共用计算结果；U 或图标查看，升级时可查看后返回选择，重开清空获取记录。
+- `ui/BuildPanel.ts` & `ui/TrialPanel.ts`：预览、选择和构筑查看共用计算结果；`U` 或图标查看，支持数字键 `1–4` 选卡，升级时可查看构筑后返回选择，重开清空获取记录。
 
-当前被动为移速、生命、护盾、冷却；最多三槽、每种三级。护盾先吸伤，统一触发受击保护，连续十秒活动时间未受伤后恢复。主界面分开保存手动/失焦暂停、构筑查看、待选批次、死亡、开局选择五种原因，只有全部解除才唤醒循环。
+当前被动为移速、生命、护盾、冷却；竞速与试炼最多三槽、每种三级，无尽不限槽位与层数。护盾先吸伤，统一触发受击保护，连续十秒活动时间未受伤后恢复。主界面分开保存手动/失焦暂停、构筑查看、待选批次、死亡、开局选择等原因，只有全部解除才唤醒循环。
 
-冰矛与闪电运行器已接入，当前每局只实例化所选流派。危险效果、持续状态伤害、拒绝候选降权及结算流派卡仍属于后续工作。当前不提供尚未生效的升级卡。
+四个流派运行器（含 `WaterSpell` 积水/冲浪/巨鲸）、持续状态伤害（燃烧/火区/寒霜/雷印）、试炼遗物与禁忌契约、精英战利品及结算战报与流派卡导出均已落地。
 
 ## 当前强化触发
 
@@ -192,7 +194,7 @@ src/game/combat/DamageResolver.ts 伤害、派生事件、死亡与奖励结算
 
 ## 验证入口与局限
 
-- `npm test`：24 项逻辑检查，覆盖兼容计算、批次重复提交、独立波次完成、奖励队列、清场后三秒排程、满构筑停止及护盾等行为。
+- `npm test`：覆盖全部 Node 单元测试套件（含构筑兼容、四流派、试炼、精英、四位 Boss、地图事件、火墙与雷电回击、音频音量、流派卡结算与图鉴目录校验等）。
 - `/tests/runtime.html`：真实 Phaser 运行器检查组合命中、旧弹丸快照、死亡去重、完整波次奖励、清场排程（含满构筑及交叠波次）、十次重开与最高 36 只怪物的活动时间模拟。
 - `/tests/enemy-runtime.html`：四类怪物、远程瞄准/打断/躲避、近距离射击、大怪实际碰撞半径、敌方弹丸上限与十次重开；另有四类怪物外观查看。
 - `/tests/ui.html`：通过实际移动与方向键攻击清空一波，检查唯一三选一、构筑查看/返回、历史及暂停、失焦与重开。带尺寸选择器检查桌面和手机布局。
@@ -202,11 +204,11 @@ src/game/combat/DamageResolver.ts 伤害、派生事件、死亡与奖励结算
 
 ## 开局流派选择
 
-最新规则见 [三流派设计](schools-design.md)。构筑由 `school`、`spellLevel`、本流派模块及通用被动组成；`canAcquire` 在候选生成和提交时都验证流派一致，效果来源也过滤其他流派同名模块。每局只有一种法术，法术 Lv.1–8，候选保证对应流派而非火球。
+最新规则见 [四流派设计](schools-design.md)。构筑由 `mode`、`school`、`spellLevel`、本流派普攻/E/Q 模块、通用被动及试炼能力组成；`canAcquire` 在候选生成和提交时都验证流派一致，效果来源也过滤其他流派同名模块。每局只有一种流派，竞速与试炼基础法术 Lv.1–8，候选保证对应流派。
 
-`SpellRunner` 管理一个当前运行器。火球复用原有直接/溅射结算；冰矛和闪电通过 `EnemySystem.hit` 非递归结算，同次脉冲或连锁每个目标一次。冰霜减速每怪物一份 `SlowStatus`；待释放回响保留施放快照。选卡重新配置时保留冷却进度；切换流派、重开和场景关闭清空旧运行器。
+`SpellRunner` 管理一个当前运行器（`FireballSpell` / `IceSpell` / `LightningSpell` / `WaterSpell`）。火球复用直接/溅射与 `FireFields` 结算；冰矛和闪电通过 `EnemySystem.hit` 非递归结算；潮汐 `WaterSpell` 通过 3 层共享 `Graphics` 管理逐浪、积水融合与冲浪/巨鲸大招，并由 `SchoolSkill` / `UltimateSpell` 委托驱动。选卡重新配置时保留冷却进度；切换流派、重开和场景关闭清空旧运行器。
 
-`ArenaScene.selectingSchool` 是独立的等待状态，选择前不生成敌人，时间与输入冻结。主界面暂停原因增加开局选择；`SchoolPicker` 显示三选一，场景拒绝失效或重复开始。重开回到选择，选择结束后仍保留失焦/手动暂停原因。构筑详情、预览与 HUD 根据 `effective.school` 读取同一份参数，不显示未选法术。
+`ArenaScene.selectingSchool` 是独立的等待状态，选择前不生成敌人，时间与输入冻结。主界面暂停原因包含开局选择；`SchoolPicker` 提供模式（3）、地图（4）、外观（2）与流派（4）配置，场景拒绝失效或重复开始。重开回到启动页，选择结束后仍保留失焦/手动暂停原因。构筑详情、预览与 HUD 根据 `effective.school` 读取同一份参数，不显示未选法术。
 
 ## 冰霜新增模块
 
@@ -226,8 +228,13 @@ IceSpec 统一编译冰矛射程、速度、穿透和 ground 配置，IceSpell �
 
 E/Q 通过 LightningChargeHit 显式回调接入 SpellRunner.accumulateLightning，复用唯一 LightningSpell 雷印状态；SchoolSkill 在贯雷有效伤害后调用，UltimateSpell 在每轮落雷有效伤害后调用。每次贯雷/每轮落雷各持有独立放电去重集合，完成波次立即停止当前结算。回调传递伤害来源，Q 派生放电仍为 ultimate，避免重新给自身充能；放电不经过积累回调，不递归。升级与构筑卡描述同步说明三种攻击共享电荷。
 
-大招的 killsRequired 由流派定义统一提供（火 15、冰 10、雷 15）；UltimateCharge 保存整数击杀数，百分比仅用于进度条。MovementState 发布实际计数与需求，HUD 文案及无障碍说明直接读取同一份值；不从百分比反推击杀数。Boss 补满、释放和重开的状态统一走同一充能对象。
+大招的 `killsRequired` 由流派定义统一提供（火 15、冰 10、雷 15、潮汐 18）；`UltimateCharge` 保存整数击杀数，百分比仅用于进度条。`MovementState` 发布实际计数与需求，HUD 文案及无障碍说明直接读取同一份值；不从百分比反推击杀数。Boss 补满、精英额外 +1 充能、试炼补能、释放和重开的状态统一走同一充能对象。
 
-蓄雷在三层主动放电后清空印记。取得蓄雷后，所有非放电击杀的敌人死亡都触发一次放电，有效印记保存当前层数与最后命中快照，无印记或过期按零电荷结算。伤害按 (1+层数)/(1+阈值)、半径按 0.5+0.5×层数/阈值缩放。EnemySystem.defeat 移除实体并产生分裂后，传入稳定 ID 与死亡位置，由 SpellRunner 转给雷系运行器；先移除印记，再按快照同步放电。放电执行深度保护抑制派生死亡再放电，致死来源传递至放电结算，Q 不循环充能。快照在死亡前后不读取已销毁显示对象。
+蓄雷在三层主动放电后清空印记。取得蓄雷后，所有非放电击杀的敌人死亡都触发一次放电，有效印记保存当前层数与最后命中快照，无印记或过期按零电荷结算。伤害按 `(1+层数)/(1+阈值)`、半径按 `0.5+0.5×层数/阈值` 缩放。`EnemySystem.defeat` 移除实体并产生分裂后，传入稳定 ID 与死亡位置，由 `SpellRunner` 转给雷系运行器；先移除印记，再按快照同步放电。放电执行深度保护抑制派生死亡再放电，致死来源传递至放电结算，Q 不循环充能。快照在死亡前后不读取已销毁显示对象。
 
-火墙命中爆炸由统一 ultimateSpec.explosion 快照提供半径与伤害倍率，威力/范围强化同时作用于火墙和爆炸。每轮独立 fireBlastHits 集合共享该轮所有爆炸去重，最多 36 个目标、六轮；爆炸不调用火墙命中逻辑，不产生递归爆炸。伤害来源 ultimate-explosion 允许击杀回充，ultimate 直接击杀仍不回充，Boss 补满行为保持。
+火墙命中爆炸由统一 `ultimateSpec.explosion` 快照提供半径与伤害倍率，威力/范围强化同时作用于火墙和爆炸。每轮独立 `fireBlastHits` 集合共享该轮所有爆炸去重，最多 36 个目标、六轮；连续推进火墙由 `FireWall.ts` 单个 `Graphics` 占 1 个名额，其余最多 39 个图像名额用于命中爆燃；爆炸不调用火墙命中逻辑，不产生递归爆炸。伤害来源 `ultimate-explosion` 允许击杀回充，`ultimate` 直接击杀仍不回充，Boss 补满行为保持。
+
+## 潮汐与试炼集成
+
+- **潮汐（`water`）**：`compileBuild` 编译 `WaterSpec`（12 项普攻模块）、`SkillSpec`（`踏浪而行`）与 `UltimateSpec`（`海神降临`）。`SchoolSkill` 与 `UltimateSpell` 经 `SpellRunner.water` 委托给 `WaterSpell` 执行冲浪（与 `Player.invulnerable` 同步，冲浪期间阻断手动位移与普攻）与四阶段巨鲸序列，全流派共享 3 层 `Graphics` 渲染与严格对象上限；详情见 [潮汐组合路线](water-routes.md)。
+- **失控试炼（`trial`）**：`compileTrial` 将最多 6 件遗物与 2 份契约编译进 `effective.trial`，在施法冷却、伤害倍率、受击治疗、精英/Boss 交互时直接读取，不新增独立攻击实体；详见 [失控试炼](trial.md)。
