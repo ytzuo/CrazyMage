@@ -1,11 +1,11 @@
 import { ARENA } from '../config.ts';
 export const WEAVER = {
-  initialRest:1300, rest:3000, teleportWarning:700, teleportImpactRadius:135, landing:420, enragedLanding:620,
-  lineWarning:860, lineLife:1300, lineRadius:22, lineLength:720,
-  orbWarning:820, orbTravel:880, orbReturnTravel:660, orbPause:440, orbDistance:560, orbRadius:18,
+  initialRest:1300, rest:3000, teleportWarning:880, teleportImpactRadius:135, landing:420, enragedLanding:620,
+  lineWarning:1020, lineLife:1300, lineRadius:22, lineLength:720,
+  orbWarning:980, orbTravel:1050, orbReturnTravel:820, orbPause:520, orbDistance:560, orbRadius:18,
   orbApexRadius:72, orbApexFade:260, orbReturnCurve:78, orbRecallRadius:175, orbRecallEnragedRadius:215,
   orbsNormal:5, orbsEnraged:7,
-  collapseWarning:860, collapseStagger:300, collapseRadius:108, collapseCount:4, collapseEnragedCount:5, collapseFeedback:300,
+  collapseWarning:1040, collapseStagger:360, collapseRadius:108, collapseCount:4, collapseEnragedCount:5, collapseFeedback:300,
   maximumFights:6, linesPerBoss:4, orbsPerBoss:7, wellsPerBoss:5,
 } as const;
 export type WeaverMove = 'teleport' | 'lines' | 'orbs' | 'collapse';
