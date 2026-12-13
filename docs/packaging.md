@@ -13,7 +13,7 @@
 
 - Node.js 22+（或 20.19+）
 - Rust 稳定版工具链（`rustup` / `cargo`）
-- **Linux 额外依赖**：`libwebkit2gtk-4.1-dev`、`libappindicator3-dev`、`librsvg2-dev`、`patchelf`、`gstreamer1.0-plugins-good`、`gstreamer1.0-libav`
+- **Linux 额外依赖**：`libwebkit2gtk-4.1-dev`、`libayatana-appindicator3-dev`、`libgtk-3-dev`、`libssl-dev`、`librsvg2-dev`、`patchelf`、`gstreamer1.0-plugins-good`、`gstreamer1.0-libav`
 - **Android 额外依赖**：JDK 17、Android SDK（API 35）、Android NDK 27+、Rust Android 目标（`aarch64-linux-android`、`armv7-linux-androideabi`、`x86_64-linux-android`），并配置 `ANDROID_HOME` 与 `NDK_HOME`
 
 ## 2. 常用本地命令
@@ -43,7 +43,7 @@ npm run tauri:android:build
   - 重新生成全平台图标：`npm run tauri:icons`（若修改图标后重跑，请确认 `src-tauri/icons/android/values/ic_launcher_background.xml` 背景色保持 `#1B1414`）
 - **运行时音频**：
   - 原始母带 WAV 保留在 `artifacts/audio-drafts/`
-  - 压缩运行时 `.m4a`（AAC）位于 `src/game/audio/media/`，由 [tools/compress-audio.sh](../tools/compress-audio.sh) 生成（`dist/` 体积由约 46 MB 压缩至约 6.3 MB）
+  - 压缩运行时 `.m4a`（AAC）位于 `src/game/audio/media/`，由 [tools/compress-audio.sh](../tools/compress-audio.sh) 生成（47 条音频共约 4.9 MB；含 `assets/inkbook/inkbook.png` 角色图集与 4 个 HTML 入口后，当前 `dist/` 总计约 13 MB）
 
 ## 4. GitHub Actions 四端自动构建
 
@@ -77,4 +77,4 @@ npm run tauri:android:build
 - **macOS 未公证安装包**：首次打开若提示“无法验证开发者”，可在“系统设置 → 隐私与安全性”点击“仍要打开”，或右键应用选择“打开”。
 - **Windows SmartScreen**：未购买商业代码签名证书前，首次安装需点击“更多信息 → 仍要运行”。
 - **Linux WebKitGTK**：`.deb` 包已声明 `gstreamer1.0-plugins-good` 与 `gstreamer1.0-libav` 以支持 `.m4a` 音频；极少数 NVIDIA + Wayland 环境若遇黑屏，可尝试 `WEBKIT_DISABLE_DMABUF_RENDERER=1` 启动。
-- **桌面端交互**：生产桌面版默认拦截右键菜单、刷新（`F5`/`Cmd+R`/`Ctrl+R`）与页面缩放快捷键，按 `F11` 可切换全屏；窗口失焦继续沿用自动暂停并停止游戏循环的规则。
+- **桌面端与网页端交互**：生产桌面版默认拦截右键菜单、刷新（`F5`/`Cmd+R`/`Ctrl+R`）、浏览器前进/后退（`Alt+←`/`Alt+→`）与页面缩放快捷键，按 `F11` 切换原生全屏；网页端支持 `F11` 与右上角全屏按钮（桌面端自动隐藏该按钮）。窗口失焦继续沿用自动暂停并停止游戏循环的规则。
