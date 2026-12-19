@@ -1,15 +1,12 @@
 import type Phaser from 'phaser';
 import { GUARDIAN } from '../enemies/GuardianRules';
 import { fillOrganicAnnulus, fillOrganicAura, fillOrganicRibbon, fillOrganicSector, hash, paintOrganicPuffs, periodicNoise } from './OrganicVfx';
+import { bakeCanvasTexture } from './SpriteAtlas';
 
 type Context = CanvasRenderingContext2D;
 
 function make(scene: Phaser.Scene, key: string, w: number, h: number, paint: (c: Context) => void): void {
-  if (scene.textures.exists(key)) return;
-  const t = scene.textures.createCanvas(key, w, h);
-  if (!t) return;
-  paint(t.context);
-  t.refresh();
+  bakeCanvasTexture(scene, key, w, h, paint);
 }
 
 function poly(c: Context, pts: number[], fill: string, stroke = '#201f2d', lw = 2): void {

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { hasSpriteKey } from './SpriteAtlas';
+import { bakeCanvasTexture, hasSpriteKey } from './SpriteAtlas';
 
 function makeTex(
   scene: Phaser.Scene,
@@ -9,9 +9,7 @@ function makeTex(
   paint: (c: CanvasRenderingContext2D) => void,
 ): void {
   if (hasSpriteKey(scene, key)) return;
-  const tex = scene.textures.createCanvas(key, width, height)!;
-  paint(tex.context);
-  tex.refresh();
+  bakeCanvasTexture(scene, key, width, height, paint);
 }
 
 /** Bake shared procedural textures for elite crowns, affix auras, fields, and telegraphs once. */

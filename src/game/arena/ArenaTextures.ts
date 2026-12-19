@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { ARENA } from '../config';
+import { bakeCanvasTexture } from '../art/SpriteAtlas';
 import { ARENA_MAP_SPECS, type ArenaMapId } from './maps';
 
 export function arenaFloorKey(mapId: ArenaMapId): string {
@@ -33,10 +34,7 @@ function makeCanvas(
   height: number,
   paint: (c: CanvasRenderingContext2D) => void,
 ): void {
-  if (scene.textures.exists(key)) return;
-  const tex = scene.textures.createCanvas(key, width, height)!;
-  paint(tex.context);
-  tex.refresh();
+  bakeCanvasTexture(scene, key, width, height, paint);
 }
 
 // The atlas characters and the arena share a dry, offset print on dark stock.

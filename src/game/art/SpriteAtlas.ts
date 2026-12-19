@@ -2,6 +2,35 @@ import type Phaser from 'phaser';
 
 export const INKBOOK_ATLAS_KEY = 'inkbook-atlas-v1';
 
+/** Paint onto an offscreen canvas first, then register once with Phaser via addCanvas()
+ * so WebGL performs a single texImage2D upload instead of two (createCanvas + refresh).
+ * Falls back to createCanvas() in minimal test mocks without document or addCanvas.
+ */
+export function bakeCanvasTexture(
+  scene: Phaser.Scene,
+  key: string,
+  width: number,
+  height: number,
+  paint: (c: CanvasRenderingContext2D) => void,
+): Phaser.Textures.CanvasTexture | null {
+  if (!scene.textures || scene.textures.exists(key)) return null;
+  if (typeof document !== 'undefined' && typeof scene.textures.addCanvas === 'function') {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      paint(ctx);
+      return scene.textures.addCanvas(key, canvas);
+    }
+  }
+  const tex = scene.textures.createCanvas(key, width, height);
+  if (!tex) return null;
+  paint(tex.context);
+  tex.refresh();
+  return tex;
+}
+
 /** True when the unified Inkbook texture atlas has been loaded into this scene. */
 export function hasInkbookAtlas(scene: Phaser.Scene): boolean {
   return !!scene.textures?.exists(INKBOOK_ATLAS_KEY);

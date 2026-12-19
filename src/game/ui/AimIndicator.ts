@@ -2,14 +2,13 @@ import Phaser from 'phaser';
 import type { Direction } from '../config';
 import type { School } from '../upgrades/definitions';
 import { SCHOOL_COLOR } from '../effects/CombatEffects';
+import { bakeCanvasTexture } from '../art/SpriteAtlas';
 
 /** One cached arrow at the player's feet; no range or landing-point preview. */
 export class AimIndicator {
   private arrow:Phaser.GameObjects.Image;
   constructor(scene:Phaser.Scene){
-    if(!scene.textures.exists('player-aim-arrow')){
-      const tex=scene.textures.createCanvas('player-aim-arrow',40,32)!;
-      const c=tex.context;
+    bakeCanvasTexture(scene, 'player-aim-arrow', 40, 32, c => {
       c.lineJoin='round';c.lineCap='round';
       // Soft halo behind chevron dart (white base so school tint colors it cleanly)
       const g=c.createRadialGradient(22,16,2,22,16,16);
@@ -23,8 +22,7 @@ export class AimIndicator {
       // Inner recessed tail notch
       c.fillStyle='rgba(20,30,28,0.35)';
       c.beginPath();c.moveTo(11,10);c.lineTo(22,16);c.lineTo(11,22);c.lineTo(15,16);c.closePath();c.fill();
-      tex.refresh();
-    }
+    });
     this.arrow=scene.add.image(0,0,'player-aim-arrow').setDepth(11).setDisplaySize(26,22).setVisible(false);
   }
   update(x:number,y:number,school:School,aim:Direction):void {

@@ -1,4 +1,6 @@
 import { preloadInkbook, installInkbook, ensureInkbookArt } from '../../../assets/inkbook/install';
+import { prepareBossVfxTextures } from '../art/BossVfxTextures';
+import { prepareEliteTextures } from '../art/EliteTextures';
 import { prepareFoundryAttackTextures } from '../art/FoundryAttackTextures';
 import { ArenaInteractables } from '../arena/ArenaInteractables';
 import { arenaFloorKey, arenaParapetHKey, arenaParapetVKey, arenaSigilKey, prepareArenaMapTextures } from '../arena/ArenaTextures';
@@ -381,11 +383,15 @@ export class ArenaScene extends Phaser.Scene {
     // Prevent a long suspended frame from teleporting the player on resume.
     const step = Math.min(delta, 50);
     if (this.countdownMs > 0) {
-      // Prewarm Foundry Boss attack VFX and boss-defeat cues during countdown so wave 5/10/15 spawns never hitch.
+      // Spread Boss/Elite attack VFX and boss-defeat audio warmup across countdown frames so title boot stays fast and Boss spawns never hitch.
       if (this.foundryWarmedStage === 0) {
         this.foundryWarmedStage = 1;
-        prepareFoundryAttackTextures(this);
+        prepareEliteTextures(this);
+        prepareBossVfxTextures(this);
         void this.audio.loadCues(['fire_ultimate', 'lightning_discharge', 'ice_shatter']);
+      } else if (this.foundryWarmedStage === 1) {
+        this.foundryWarmedStage = 2;
+        prepareFoundryAttackTextures(this);
       }
       const tick = stepStartCountdown(this.countdownMs, step);
       this.countdownMs = tick.remainingMs;

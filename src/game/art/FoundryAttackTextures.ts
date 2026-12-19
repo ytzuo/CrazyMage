@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { bakeCanvasTexture } from './SpriteAtlas';
 
 export const FOUNDRY_ATTACK_ART = {
   anvil: 'foundry-anvil',
@@ -316,9 +317,7 @@ export function prepareFoundryAttackTextures(scene: Phaser.Scene): void {
   const art = FOUNDRY_ATTACK_ART;
   if (scene.textures.exists(art.anvil)) return;
   const make = (key: string, width: number, height: number, paint: (c: Context) => void): void => {
-    const texture = scene.textures.createCanvas(key, width, height)!;
-    paint(texture.context);
-    texture.refresh();
+    bakeCanvasTexture(scene, key, width, height, paint);
   };
   make(art.anvil, 96, 88, paintAnvil);
   make(art.anvilWarning, 160, 160, c => paintRing(c, 'anvil'));

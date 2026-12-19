@@ -10,7 +10,7 @@ import { prepareFoundryAttackTextures } from '../game/art/FoundryAttackTextures'
 import type { FoundryMove } from '../game/enemies/FoundryRules';
 import { BOSS_PORTRAIT_KEYS } from '../game/enemies/bossHud';
 import { enemyTexture } from '../game/art/CharacterSpecs';
-import { drawSpriteToCanvas, exportSpriteDataUrl } from '../game/art/SpriteAtlas';
+import { bakeCanvasTexture, drawSpriteToCanvas, exportSpriteDataUrl } from '../game/art/SpriteAtlas';
 import type { AstrolabeMove } from '../game/enemies/AstrolabeRules';
 import type { BossCombat } from '../game/enemies/BossCombat';
 import type { GuardianMove } from '../game/enemies/GuardianRules';
@@ -101,9 +101,7 @@ export class PreviewScene extends Phaser.Scene {
   create(): void {
     installInkbook(this);
     if (!ensureInkbookArt(this)) return;
-    if (!this.textures.exists('bestiary-floor')) {
-      const grid = this.textures.createCanvas('bestiary-floor', 256, 256)!;
-      const c = grid.context;
+    bakeCanvasTexture(this, 'bestiary-floor', 256, 256, (c) => {
       c.fillStyle = '#172321';
       c.fillRect(0, 0, 256, 256);
       c.strokeStyle = '#263631';
@@ -115,8 +113,7 @@ export class PreviewScene extends Phaser.Scene {
           c.fillRect(x + 31, y + 31, 2, 2);
         }
       }
-      grid.refresh();
-    }
+    });
     for (let y = 0; y < 1800; y += 256) {
       for (let x = 0; x < 2400; x += 256) {
         this.add.image(x, y, 'bestiary-floor').setOrigin(0).setDepth(0);

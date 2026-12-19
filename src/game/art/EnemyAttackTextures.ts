@@ -7,14 +7,12 @@ import {
   periodicNoise,
 } from './OrganicVfx';
 import type Phaser from 'phaser';
+import { bakeCanvasTexture } from './SpriteAtlas';
 
 /** Shared raster materials; prepare at scene creation, never in attack/update paths. */
 export function prepareEnemyAttackTextures(scene: Phaser.Scene): void {
   const paint = (key: string, width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void): void => {
-    if (scene.textures.exists(key)) return;
-    const texture = scene.textures.createCanvas(key, width, height)!;
-    draw(texture.context);
-    texture.refresh();
+    bakeCanvasTexture(scene, key, width, height, draw);
   };
 
   // Subtle regular circular ground telegraph zones (256×256): clean geometry, soft feathered low-contrast edge.

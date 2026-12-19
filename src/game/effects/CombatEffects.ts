@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { FOUNDRY_ATTACK_ART } from '../art/FoundryAttackTextures';
 import { prepareEnemyAttackTextures } from '../art/EnemyAttackTextures';
 import { fillOrganicAnnulus, paintOrganicPuffs } from '../art/OrganicVfx';
+import { bakeCanvasTexture } from '../art/SpriteAtlas';
 import type { Direction } from '../config';
 import type { EnemyKind } from '../enemies/roster';
 import type { EnemyVariant } from '../enemies/variants';
@@ -21,9 +22,7 @@ export class CombatEffects {
     prepareEnemyAttackTextures(scene);
     if(scene.textures.exists('feedback-spark')&&scene.textures.exists('feedback-frost'))return;
     const make=(key:string,w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void)=>{
-      if(scene.textures.exists(key))return;
-      const tex=scene.textures.createCanvas(key,w,h)!;
-      paint(tex.context);tex.refresh();
+      bakeCanvasTexture(scene,key,w,h,paint);
     };
     make('feedback-spark',32,32,c=>{
       const g=c.createRadialGradient(16,16,1,16,16,15);

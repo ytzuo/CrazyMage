@@ -1,5 +1,6 @@
 import { lightningFrame, lightningShapes, type Strike } from '../effects/LightningFlash.ts';
 import type Phaser from 'phaser';
+import { bakeCanvasTexture } from './SpriteAtlas.ts';
 
 export const SPELL_VARIANTS = {
   fireField: 3,
@@ -33,9 +34,7 @@ function polygon(g: Phaser.GameObjects.Graphics, points: number[], color: number
 }
 /** Soft material layers are prepared once on a small canvas, never during update. */
 function material(scene: Phaser.Scene, key: string, paint: (ctx: CanvasRenderingContext2D) => void, size = 256): void {
-  if(scene.textures.exists(key))return;
-  const texture=scene.textures.createCanvas(key,size,size)!;
-  paint(texture.context);texture.refresh();
+  bakeCanvasTexture(scene, key, size, size, paint);
 }
 function cloud(ctx:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,stops:[number,string][]):void {
   ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
@@ -213,9 +212,7 @@ export function prepareIceTextures(scene:Phaser.Scene):void {
     g.fillStyle(0xffffff,.95).fillCircle(32,32,5);
   });
   material(scene,'ice-domain-detail',ctx=>frozenGround(ctx,false));
-  if(!scene.textures.exists('ice-lance-detail')){
-    const tex=scene.textures.createCanvas('ice-lance-detail',96,24)!;
-    const ctx=tex.context;
+  bakeCanvasTexture(scene, 'ice-lance-detail', 96, 24, ctx => {
     const wake=ctx.createLinearGradient(0,12,72,12);
     wake.addColorStop(0,'#7ce8ff00');wake.addColorStop(0.55,'#7ce8ff55');wake.addColorStop(1,'#e6ffffaa');
     ctx.fillStyle=wake;
@@ -229,8 +226,7 @@ export function prepareIceTextures(scene:Phaser.Scene):void {
     ctx.fillStyle='#ffffff';
     ctx.beginPath();ctx.moveTo(42,12);ctx.lineTo(66,8);ctx.lineTo(92,12);ctx.lineTo(66,15);ctx.closePath();ctx.fill();
     ctx.strokeStyle='#d6ffffcc';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(6,12);ctx.lineTo(38,12);ctx.stroke();
-    tex.refresh();
-  }
+  });
   material(scene,'ice-fan-ground',ctx=>frozenGround(ctx,true));
   cached(scene,'ice-ground-spike',64,96,g=>{
     g.fillStyle(0x81d8ef,.18).fillEllipse(32,85,58,18);
@@ -278,9 +274,7 @@ export function prepareIcePrisonTexture(scene:Phaser.Scene):void {
 }
 
 export function prepareFireTextures(scene: Phaser.Scene): void {
-  if(!scene.textures.exists('fireball-detail')){
-    const tex=scene.textures.createCanvas('fireball-detail',96,64)!;
-    const ctx=tex.context;
+  bakeCanvasTexture(scene, 'fireball-detail', 96, 64, ctx => {
     // Soft molten aura + tapered flame comet tail
     cloud(ctx,58,32,37,28,[[0,'#ffaa4455'],[0.55,'#eb542428'],[1,'#7a1c1200']]);
     const outer=ctx.createLinearGradient(6,32,86,32);
@@ -297,20 +291,14 @@ export function prepareFireTextures(scene: Phaser.Scene): void {
     for(const [x,y,r] of [[13,18,2.2],[23,49,1.8],[9,36,1.4],[31,15,1.5],[38,48,1.6]]){
       ctx.fillStyle='#ffd478cc';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
     }
-    tex.refresh();
-  }
+  });
   for(let v=0;v<SPELL_VARIANTS.fireImpact;v++){
     material(scene,`fire-impact-detail-${v}`,ctx=>fireBurst(ctx,v,false),192);
     material(scene,`fire-nova-detail-${v}`,ctx=>fireBurst(ctx,v,true),192);
     material(scene,`fire-field-${v}`,ctx=>fireFieldVariant(ctx,v),192);
   }
   for(let f=0;f<SPELL_VARIANTS.fireTongue;f++){
-    const key=`fire-tongue-${f}`;
-    if(!scene.textures.exists(key)){
-      const tex=scene.textures.createCanvas(key,64,96)!;
-      drawFlameTongue(tex.context,f);
-      tex.refresh();
-    }
+    bakeCanvasTexture(scene, `fire-tongue-${f}`, 64, 96, ctx => drawFlameTongue(ctx, f));
   }
 }
 function strokePath(c:CanvasRenderingContext2D,pts:readonly number[],passes:readonly (readonly [number,string])[]):void {
@@ -323,9 +311,7 @@ function strokePath(c:CanvasRenderingContext2D,pts:readonly number[],passes:read
 }
 export function prepareLightningTextures(scene: Phaser.Scene): void {
   const make=(key:string,w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void)=>{
-    if(scene.textures.exists(key))return;
-    const tex=scene.textures.createCanvas(key,w,h)!;
-    paint(tex.context);tex.refresh();
+    bakeCanvasTexture(scene, key, w, h, paint);
   };
   make('lightning-charge-mark',64,64,c=>{
     cloud(c,32,32,26,26,[[0,'#fff8d688'],[0.45,'#9cbaff44'],[1,'#7d5cff00']]);

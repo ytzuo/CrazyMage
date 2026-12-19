@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { bakeCanvasTexture } from './SpriteAtlas.ts';
 
 export const WATER_ART = {
   pool: 'water-pool-tex',
@@ -19,11 +20,7 @@ export const FIRE_WALL_TEX = 'fire-wall-sheet-v1';
 export const FIRE_WALL_FRAMES = ['fw-0', 'fw-1', 'fw-2', 'fw-3'] as const;
 
 function make(scene: Phaser.Scene, key: string, w: number, h: number, paint: (c: CanvasRenderingContext2D) => void): void {
-  if (scene.textures.exists(key)) return;
-  const tex = scene.textures.createCanvas(key, w, h);
-  if (!tex) return;
-  paint(tex.context);
-  tex.refresh();
+  bakeCanvasTexture(scene, key, w, h, paint);
 }
 
 function paintPool(c: CanvasRenderingContext2D): void {

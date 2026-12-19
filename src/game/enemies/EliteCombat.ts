@@ -83,7 +83,6 @@ export class EliteCombat {
 
   constructor(private scene: Phaser.Scene, private random: () => number = Math.random) {
     prepareSharedPrimitives(scene);
-    prepareEliteTextures(scene);
   }
 
   get activeCount(): number { return this.states.size; }
@@ -93,6 +92,7 @@ export class EliteCombat {
   attach(enemy: Enemy): void {
     const affix = enemy.elite;
     if (!affix) return;
+    prepareEliteTextures(this.scene);
     const spec = ELITE_AFFIX_SPECS[affix];
     const r = enemy.spec.radius;
 

@@ -27,11 +27,12 @@ export class BossCombat {
   private fights=new Map<number,Fight>();
   private reserved=0;
   static readonly maximumZones=42;
-  constructor(private scene:Phaser.Scene, private effects?:CombatEffects) {prepareEnemyAttackTextures(scene);prepareBossVfxTextures(scene);this.weavers=new WeaverCombat(scene,effects);this.astrolabes=new AstrolabeCombat(scene,effects);this.foundries=new FoundryCombat(scene,effects);}
+  constructor(private scene:Phaser.Scene, private effects?:CombatEffects) {prepareEnemyAttackTextures(scene);this.weavers=new WeaverCombat(scene,effects);this.astrolabes=new AstrolabeCombat(scene,effects);this.foundries=new FoundryCombat(scene,effects);}
   get zoneCount():number {let count=0;for(const fight of this.fights.values())count+=fight.zones.length;return count;}
   get rigCount():number {return this.fights.size+this.weavers.rigCount+this.astrolabes.rigCount+this.foundries.rigCount;}
   get reservedCount():number {return this.reserved;}
   attach(enemy:Enemy):void {
+    prepareBossVfxTextures(this.scene);
     if(enemy.spec.kind==='weaver'){this.weavers.attach(enemy);return;}
     if(enemy.spec.kind==='astrolabe'){this.astrolabes.attach(enemy);return;}
     if (enemy.spec.kind === 'foundry') { this.foundries.attach(enemy); return; }
