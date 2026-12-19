@@ -6,7 +6,7 @@ import { Health } from '../combat/Health';
 import { SCHOOL_COLOR } from '../effects/CombatEffects';
 import type { School } from '../upgrades/definitions';
 import { MAGE_ART, MAGE_LEGS, mageBodyTexture, mageStaffTexture, type CharacterGender } from '../art/CharacterSpecs';
-import { prepareSharedPrimitives, SHARED_SHADOW_KEY } from '../art/SharedPrimitives';
+import { prepareSharedPrimitives, SHARED_PIXEL_KEY, SHARED_SHADOW_KEY } from '../art/SharedPrimitives';
 import { addSpriteImage, setSpriteKey } from '../art/SpriteAtlas';
 
 export type CastKind = 'basic' | 'skill' | 'ultimate';
@@ -19,7 +19,9 @@ const PLAYER_MARGIN = ARENA.inset + PLAYER.radius;
 const PLAYER_BOUNDS = { minX: PLAYER_MARGIN, minY: PLAYER_MARGIN, maxX: ARENA.width - PLAYER_MARGIN, maxY: ARENA.height - PLAYER_MARGIN };
 
 interface DustPuff {
-  sprite: Phaser.GameObjects.Ellipse;
+  sprite: Phaser.GameObjects.Image;
+  baseScaleX: number;
+  baseScaleY: number;
   age: number;
   life: number;
   vx: number;
@@ -34,10 +36,13 @@ export class Player {
   private head: Phaser.GameObjects.Image;
   private leftArm: Phaser.GameObjects.Image;
   private handGlow: Phaser.GameObjects.Arc;
-  private sleeve: Phaser.GameObjects.Rectangle;
+  private sleeve: Phaser.GameObjects.Image;
   private staff: Phaser.GameObjects.Image;
   private leftLeg: Phaser.GameObjects.Image;
   private rightLeg: Phaser.GameObjects.Image;
+  private tintParts: Phaser.GameObjects.Image[];
+  private lastAuraMode = -1;
+  private lastAuraSchool: School | null = null;
   private school: School = 'fire';
   private gender: CharacterGender = 'male';
   private figure: Phaser.GameObjects.Container;
@@ -89,8 +94,8 @@ export class Player {
     this.shadowBaseScaleY = this.shadow.scaleY;
 
     for (let i = 0; i < DUST_COUNT; i++) {
-      const sprite = scene.add.ellipse(0, 12, 8, 4.5, 0xc8d2be, 0).setVisible(false);
-      this.dust.push({ sprite, age: 0, life: 0, vx: 0, vy: 0 });
+      const sprite = scene.add.image(0, 12, SHARED_SHADOW_KEY).setDisplaySize(8, 4.5).setTint(0xc8d2be).setAlpha(0).setVisible(false);
+      this.dust.push({ sprite, baseScaleX: sprite.scaleX, baseScaleY: sprite.scaleY, age: 0, life: 0, vx: 0, vy: 0 });
     }
 
     this.figure = scene.add.container(0, -7);
@@ -113,13 +118,14 @@ export class Player {
     this.handGlow = scene.add.circle(-14, 9, 6.5, SCHOOL_COLOR[this.school], 0)
       .setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
 
-    this.sleeve = scene.add.rectangle(8, -2, 1, 6, 0x292033).setOrigin(0, 0.5);
+    this.sleeve = scene.add.image(8, -2, SHARED_PIXEL_KEY).setOrigin(0, 0.5).setDisplaySize(1, 6).setTint(0x292033);
     this.wand = scene.add.container(12, 3).setName('mage-wand');
     this.wandGlow = scene.add.circle(8, -19, 10, SCHOOL_COLOR[this.school], 0.28).setBlendMode(Phaser.BlendModes.ADD);
     this.castRing = scene.add.circle(8, -19, 8, SCHOOL_COLOR[this.school], 0)
       .setStrokeStyle(1.6, 0xfff4d6, 0.9).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     this.staff = addSpriteImage(scene, 0, 0, mageStaffTexture(this.school)).setScale(s);
     this.wand.add([this.wandGlow, this.castRing, this.staff]);
+    this.tintParts = [this.cape, this.mage, this.head, this.leftArm, this.staff, this.leftLeg, this.rightLeg];
 
     this.figure.add([this.cape, this.leftLeg, this.rightLeg, this.sleeve, this.mage, this.head, this.leftArm, this.handGlow, this.wand]);
     this.view.add([this.aura, this.shadow, ...this.dust.map(d => d.sprite), this.figure]);
@@ -233,7 +239,7 @@ export class Player {
     puff.life = 250;
     puff.vx = dirX * 14;
     puff.vy = dirY * 8 - 6;
-    puff.sprite.setPosition(footX * this.facing, 11).setScale(0.65).setAlpha(0.36).setVisible(true);
+    puff.sprite.setPosition(footX * this.facing, 11).setScale(puff.baseScaleX * 0.65, puff.baseScaleY * 0.65).setAlpha(0.36).setVisible(true);
   }
 
   private updateDust(delta: number, moveDx: number, moveDy: number): void {
@@ -249,7 +255,8 @@ export class Player {
       const t = puff.age / puff.life;
       puff.sprite.x += puff.vx * dt - moveDx;
       puff.sprite.y += puff.vy * dt - moveDy;
-      puff.sprite.setScale(0.65 + t * 0.95).setAlpha((1 - t) * 0.34);
+      const sc = 0.65 + t * 0.95;
+      puff.sprite.setScale(puff.baseScaleX * sc, puff.baseScaleY * sc).setAlpha((1 - t) * 0.34);
     }
   }
 
@@ -291,11 +298,10 @@ export class Player {
   private setHitTint(active: boolean): void {
     if (active === this.tinted) return;
     this.tinted = active;
-    const parts = [this.cape, this.mage, this.head, this.leftArm, this.staff, this.leftLeg, this.rightLeg];
     if (active) {
-      for (const p of parts) p.setTintFill(0xffe1d4);
+      for (let i = 0; i < this.tintParts.length; i++) this.tintParts[i].setTintFill(0xffe1d4);
     } else {
-      for (const p of parts) p.clearTint();
+      for (let i = 0; i < this.tintParts.length; i++) this.tintParts[i].clearTint();
     }
   }
 
@@ -456,7 +462,7 @@ export class Player {
       + stroke * (fire ? 1.02 : ice ? 0.52 : 0.85) + snap * 0.24 + slam * 0.14;
     this.wand.setPosition(gripX, gripY).setRotation(tilt);
     const dx = gripX - this.sleeve.x, dy = gripY - this.sleeve.y;
-    this.sleeve.setRotation(Math.atan2(dy, dx)).setScale(Math.hypot(dx, dy), 1);
+    this.sleeve.setRotation(Math.atan2(dy, dx)).setDisplaySize(Math.hypot(dx, dy), 6);
 
     const idleGlowPulse = 0.26 + breath * 0.04 + idleInspect * 0.34 + idleFloat * 0.28;
     const glowBoost = this.castKind === 'ultimate' ? 1.65 : this.castKind === 'skill' ? 1.35 : 1.15;
@@ -485,16 +491,21 @@ export class Player {
     this.aura
       .setAlpha(surfing ? 0.95 : this.moving ? 0.78 : 1)
       .setScale(surfing ? 1.32 : this.casting ? 1 + glowPower * (this.castKind === 'ultimate' ? 0.24 : 0.1) : 1 + breath * 0.015);
-    this.aura.setFillStyle(
-      surfing ? 0x62fff2 : this.health.protected ? 0xff9b85 : shielded ? 0x82caf5 : lowHp ? 0xff6e5a : SCHOOL_COLOR[this.school],
-      surfing ? 0.22 : this.health.protected ? 0.1 : shielded ? 0.065 : lowHp ? 0.06 : 0.035,
-    );
+    const auraMode = surfing ? 4 : this.health.protected ? 3 : shielded ? 2 : lowHp ? 1 : 0;
+    if (auraMode !== this.lastAuraMode || (auraMode === 0 && this.lastAuraSchool !== this.school)) {
+      this.lastAuraMode = auraMode;
+      this.lastAuraSchool = this.school;
+      this.aura.setFillStyle(
+        surfing ? 0x62fff2 : this.health.protected ? 0xff9b85 : shielded ? 0x82caf5 : lowHp ? 0xff6e5a : SCHOOL_COLOR[this.school],
+        surfing ? 0.22 : this.health.protected ? 0.1 : shielded ? 0.065 : lowHp ? 0.06 : 0.035,
+      );
+      this.aura.setStrokeStyle(
+        surfing || this.health.protected || shielded ? 2.2 : 1.3,
+        surfing ? 0xcaffff : this.health.protected ? 0xffa18b : shielded ? 0x8ad8ff : lowHp ? 0xff8270 : SCHOOL_COLOR[this.school],
+        surfing ? 0.95 : this.health.protected ? 0.9 : shielded ? 0.65 : lowHp ? 0.6 : 0.35,
+      );
+    }
     this.figure.setAlpha(surfing ? 0.62 : this.health.protected && Math.floor(this.flashTime / 75) % 2 === 0 ? 0.4 : 1);
-    this.aura.setStrokeStyle(
-      surfing || this.health.protected || shielded ? 2.2 : 1.3,
-      surfing ? 0xcaffff : this.health.protected ? 0xffa18b : shielded ? 0x8ad8ff : lowHp ? 0xff8270 : SCHOOL_COLOR[this.school],
-      surfing ? 0.95 : this.health.protected ? 0.9 : shielded ? 0.65 : lowHp ? 0.6 : 0.35,
-    );
   }
 
   hurt(damage: number, sourceX: number, sourceY: number, hazardInterval?: number): boolean {

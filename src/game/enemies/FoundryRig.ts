@@ -17,6 +17,10 @@ export class FoundryRig {
   private idle = 0;
   private stride = 0;
   private enraged = false;
+  private tinted = false;
+  private fill = false;
+  private tint = 0xffffff;
+  private glowFlashed = false;
 
   constructor(scene: Phaser.Scene, private readonly enemy: Enemy) {
     this.scale = enemy.spec.radius / 54 * 0.5;
@@ -71,15 +75,25 @@ export class FoundryRig {
       .setScale(this.scale * (1 + pressure * 0.07 - firingPressure * 0.22), this.scale);
     this.glow.setY(64 + bounce).setAlpha(Math.min(1, (enraged ? 0.9 : 0.82) + pressure * 0.1 + firingPressure * 0.18));
     this.syncTint();
-    if (firingPressure > 0.72 && !this.enemy.body.isTinted) this.glow.setTint(0xffffd9);
+    const glowHot = firingPressure > 0.72 && !this.enemy.body.isTinted;
+    if (glowHot !== this.glowFlashed) {
+      this.glowFlashed = glowHot;
+      if (glowHot) this.glow.setTint(0xffffd9);
+      else if (!this.enemy.body.isTinted) this.glow.clearTint();
+    }
   }
 
   syncTint(): void {
-    const tint = this.enemy.body.tintTopLeft;
-    if (this.enemy.body.isTinted) {
+    const b = this.enemy.body;
+    if (this.tinted === b.isTinted && this.fill === b.tintFill && this.tint === b.tintTopLeft) return;
+    this.tinted = b.isTinted;
+    this.fill = b.tintFill;
+    this.tint = b.tintTopLeft;
+    this.glowFlashed = false;
+    if (b.isTinted) {
       for (const part of this.parts) {
-        if (this.enemy.body.tintFill) part.setTintFill(tint);
-        else part.setTint(tint);
+        if (b.tintFill) part.setTintFill(b.tintTopLeft);
+        else part.setTint(b.tintTopLeft);
       }
     } else {
       for (const part of this.parts) part.clearTint();

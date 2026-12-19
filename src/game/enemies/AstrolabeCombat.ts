@@ -7,6 +7,7 @@ import type { CombatEffects } from '../effects/CombatEffects';
 import type { Player } from '../entities/Player';
 import type { Enemy } from './EnemySystem';
 import { AstrolabeRig, type AstrolabePose } from './AstrolabeRig';
+import { SHARED_PIXEL_KEY } from '../art/SharedPrimitives';
 import { addSpriteImage } from '../art/SpriteAtlas';
 import {
   ASTROLABE,
@@ -62,8 +63,8 @@ interface PrismAnchor {
   maxHp: number;
   flash: number;
   view: Phaser.GameObjects.Image;
-  barBg: Phaser.GameObjects.Rectangle;
-  barFill: Phaser.GameObjects.Rectangle;
+  barBg: Phaser.GameObjects.Image;
+  barFill: Phaser.GameObjects.Image;
   rays: PrismRay[];
 }
 
@@ -213,7 +214,7 @@ export class AstrolabeCombat {
       this.shatterAnchor(anchor, effects);
       return { id, x, y, shattered: true };
     }
-    anchor.barFill.scaleX = anchor.hp / anchor.maxHp;
+    anchor.barFill.setDisplaySize(40 * (anchor.hp / anchor.maxHp), 3);
     anchor.view.setTintFill(0xffe1b6);
     anchor.flash = 100;
     return { id, x, y, shattered: false };
@@ -684,8 +685,8 @@ export class AstrolabeCombat {
     const view = addSpriteImage(this.scene, x, y - 4, f.enraged ? 'astro-anchor-enraged' : 'astro-anchor')
       .setDisplaySize(52, 52)
       .setDepth(9);
-    const barBg = this.scene.add.rectangle(x, y - 34, 42, 5, 0x1a1824).setStrokeStyle(1, 0x50615d).setDepth(11);
-    const barFill = this.scene.add.rectangle(x - 20, y - 34, 40, 3, f.enraged ? 0xff7c57 : 0x53f0c0).setOrigin(0, 0.5).setDepth(11);
+    const barBg = this.scene.add.image(x, y - 34, SHARED_PIXEL_KEY).setDisplaySize(42, 5).setTint(0x1a1824).setDepth(11);
+    const barFill = this.scene.add.image(x - 20, y - 34, SHARED_PIXEL_KEY).setDisplaySize(40, 3).setTint(f.enraged ? 0xff7c57 : 0x53f0c0).setOrigin(0, 0.5).setDepth(11);
     const anchor: PrismAnchor = { id, fight: f, x, y, endX: centerEnd.x, endY: centerEnd.y, hp: maxHp, maxHp, flash: 0, view, barBg, barFill, rays };
     f.anchors.push(anchor);
     this.anchorById.set(id, anchor);

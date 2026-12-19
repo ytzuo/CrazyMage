@@ -25,8 +25,9 @@ const BOSS_DEFEAT_COLOR: Readonly<Record<BossKind, number>> = {
   foundry: 0xffa552,
 };
 
-const isReducedMotion = (): boolean =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotionMedia =
+  typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null : null;
+const isReducedMotion = (): boolean => !!reducedMotionMedia?.matches;
 
 /** Purely cosmetic, bounded (<= 4 concurrent, <= 1100 ms active time) multi-part Boss defeat animations.
  * Reuses cached Boss Rig part textures and CombatEffects 96-mote budget; zero new textures or DOM nodes.

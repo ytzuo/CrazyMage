@@ -1,8 +1,9 @@
 import { audioFor } from '../audio/GameAudio';
 import type Phaser from 'phaser';
-import { pickVariantIndex, SPELL_VARIANTS } from '../art/SpellTextures';
-import type { EnemySystem } from '../enemies/EnemySystem';
+import { pickVariantIndex, prepareFireTextures, SPELL_VARIANTS } from '../art/SpellTextures';
+import type { Enemy, EnemySystem } from '../enemies/EnemySystem';
 import type { FireFieldSpec } from '../combat/BurnSpec';
+const ZERO_DIR = { x: 0, y: 0 } as const;
 interface Tongue {
   view:Phaser.GameObjects.Image;
   baseScale:number;
@@ -26,12 +27,15 @@ const TONGUE_LAYOUTS:readonly (readonly [number,number,number])[][]=[
 /** Bounded ground-fire fields (<= 18, upright flickering tongues over ember bed). Shared 300ms tick applies strongest overlap. */
 export class FireFields {
   private fields:Field[]=[];
+  private fieldSnap:Field[]=[];
+  private enemySnap:Enemy[]=[];
   private wait=300;
   private seed=0;
   private emberCursor=0;
   get count():number{return this.fields.length;}
   constructor(private scene:Phaser.Scene){}
   add(x:number,y:number,spec:FireFieldSpec):void {
+    prepareFireTextures(this.scene);
     audioFor(this.scene)?.play('fire_embers',{volume:0.18,gap:0.8,priority:0});
     if(this.fields.length>=18) this.fields.shift()!.view.destroy();
     const phase=++this.seed*1.618;
@@ -105,16 +109,28 @@ export class FireFields {
       if(f.remaining>400)enemies.effects.fieldEmber(f.x,f.y,f.spec.radius,++this.seed);
     }
     const cleared=enemies.waves.cleared;
-    const activeFields=[...this.fields];
-    for(const enemy of [...enemies.enemies]) {
+    const fCount=this.fields.length;
+    this.fieldSnap.length=fCount;
+    for(let i=0;i<fCount;i++)this.fieldSnap[i]=this.fields[i];
+    const eCount=enemies.enemies.length;
+    this.enemySnap.length=eCount;
+    for(let i=0;i<eCount;i++)this.enemySnap[i]=enemies.enemies[i];
+    for(let i=0;i<eCount;i++) {
+      const enemy=this.enemySnap[i];
       if(enemy.spawning>0||enemy.burrowed||enemy.health.dead)continue;
       let damage=0;
-      for(const field of activeFields) if((enemy.view.x-field.x)**2+(enemy.view.y-field.y)**2<=(field.spec.radius+enemy.spec.radius)**2) damage=Math.max(damage,field.spec.damage);
-      if(damage>0)enemies.hit(enemy,damage,{x:0,y:0},'spell',null,true);
-      if(enemies.waves.cleared!==cleared)return true;
+      const ex=enemy.view.x,ey=enemy.view.y,er=enemy.spec.radius;
+      for(let j=0;j<fCount;j++){
+        const field=this.fieldSnap[j];
+        const dx=ex-field.x,dy=ey-field.y,r=field.spec.radius+er;
+        if(dx*dx+dy*dy<=r*r && field.spec.damage>damage) damage=field.spec.damage;
+      }
+      if(damage>0)enemies.hit(enemy,damage,ZERO_DIR,'spell',null,true);
+      if(enemies.waves.cleared!==cleared){this.fieldSnap.length=0;this.enemySnap.length=0;return true;}
     }
-    if(enemies.anchorCount)for(const field of activeFields)enemies.damageAnchorsCircle(field.x,field.y,field.spec.radius,field.spec.damage);
+    if(enemies.anchorCount)for(let j=0;j<fCount;j++)enemies.damageAnchorsCircle(this.fieldSnap[j].x,this.fieldSnap[j].y,this.fieldSnap[j].spec.radius,this.fieldSnap[j].spec.damage);
+    this.fieldSnap.length=0;this.enemySnap.length=0;
     return false;
   }
-  reset():void{for(const field of this.fields)field.view.destroy();this.fields=[];this.wait=300;this.emberCursor=0;}
+  reset():void{for(const field of this.fields)field.view.destroy();this.fields.length=0;this.fieldSnap.length=0;this.enemySnap.length=0;this.wait=300;this.emberCursor=0;}
 }

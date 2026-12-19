@@ -12,6 +12,8 @@ interface Lance {view:Phaser.GameObjects.Image;aim:Direction;spec:IceSpec;distan
 export class IceSpell {
   private cooldown=0;
   private lances:Lance[]=[];
+  private viewPool:Phaser.GameObjects.Image[]=[];
+  private setPool:Set<number>[]=[];
   private hits:{enemy:Enemy;t:number}[]=[];
   private fields:IceLanceFields;
   private cleared=0;
@@ -20,6 +22,17 @@ export class IceSpell {
   get impactCount():number{return this.fields.count*2;}
   constructor(private scene:Phaser.Scene,private spec:IceSpec){prepareIceTextures(scene);this.fields=new IceLanceFields(scene);}
   configure(spec:IceSpec):void{this.cooldown=preserveCooldown(this.cooldown,this.spec.cooldown,spec.cooldown);this.spec=spec;}
+  private acquireView(x:number,y:number,angle:number,visible:boolean):Phaser.GameObjects.Image {
+    const recycled=this.viewPool.pop();
+    if(recycled) return recycled.setPosition(x,y).setRotation(angle).setDisplaySize(88,28).setVisible(visible).setActive(true);
+    return this.scene.add.image(x,y,'ice-lance-detail').setDepth(12).setRotation(angle).setDisplaySize(88,28).setVisible(visible);
+  }
+  private releaseLance(lance:Lance):void {
+    lance.hits.clear();
+    if(this.setPool.length<48)this.setPool.push(lance.hits);
+    if(this.viewPool.length<48)this.viewPool.push(lance.view.setVisible(false).setActive(false));
+    else lance.view.destroy();
+  }
   cast(x:number,y:number,direction:Direction,enemies:EnemySystem):boolean {
     const count=Math.min(4,this.spec.pulses);
     if(this.cooldown>0||this.lances.length+count>48)return false;
@@ -27,11 +40,13 @@ export class IceSpell {
     if(!aim.x&&!aim.y)aim.x=1;
     x=Math.max(ARENA.inset,Math.min(ARENA.width-ARENA.inset,x));
     y=Math.max(ARENA.inset,Math.min(ARENA.height-ARENA.inset,y));
+    const angle=Math.atan2(aim.y,aim.x);
     for(let i=0;i<count;i++){
       const range=(this.spec.reach??560)*(1-0.25*i);
       const end=skillEndpoint(x,y,aim,range),reach=Math.hypot(end.x-x,end.y-y);
-      const view=this.scene.add.image(x,y,'ice-lance-detail').setDepth(12).setRotation(Math.atan2(aim.y,aim.x)).setDisplaySize(88,28).setVisible(i===0);
-      this.lances.push({view,aim,spec:this.spec,distance:0,reach,range,delay:i*this.spec.echoDelay,hits:new Set<number>()});
+      const view=this.acquireView(x,y,angle,i===0);
+      const hits=this.setPool.pop() ?? new Set<number>();
+      this.lances.push({view,aim,spec:this.spec,distance:0,reach,range,delay:i*this.spec.echoDelay,hits});
     }
     this.cleared=enemies.waves.cleared;this.casts++;this.cooldown=this.spec.cooldown;return true;
   }
@@ -55,12 +70,16 @@ export class IceSpell {
       }
       const px=lance.view.x,py=lance.view.y,travel=Math.min(lance.reach-lance.distance,(lance.spec.speed??620)*step/1000);
       const x=px+lance.aim.x*travel,y=py+lance.aim.y*travel;
+      const minX=px<x?px:x,maxX=px>x?px:x,minY=py<y?py:y,maxY=py>y?py:y;
       this.hits.length=0;
       const hitRadius=lance.spec.hitRadius??16;
       for(let j=0;j<enemies.enemies.length;j++){
         const enemy=enemies.enemies[j];
         if(enemy.spawning>0||enemy.burrowed||enemy.health.dead||lance.hits.has(enemy.id))continue;
-        const t=segmentCircleHit(px,py,x,y,enemy.view.x,enemy.view.y,enemy.spec.radius+hitRadius);
+        const pad=enemy.spec.radius+hitRadius;
+        const ex=enemy.view.x,ey=enemy.view.y;
+        if(ex+pad<minX||ex-pad>maxX||ey+pad<minY||ey-pad>maxY)continue;
+        const t=segmentCircleHit(px,py,x,y,ex,ey,pad);
         if(t!==null)this.hits.push({enemy,t});
       }
       if(this.hits.length>1)this.hits.sort((a,b)=>a.t-b.t);
@@ -83,10 +102,15 @@ export class IceSpell {
       }
       lance.distance+=travel;lance.view.setPosition(x,y);
       if(lance.distance>=lance.reach){
-        this.fields.add(x,y,lance.spec);lance.view.destroy();this.lances.splice(i,1);
+        this.fields.add(x,y,lance.spec);this.releaseLance(lance);this.lances.splice(i,1);
       }
     }
   }
-  private clearObjects():void{for(const lance of this.lances)lance.view.destroy();this.lances.length=0;this.hits.length=0;this.fields.reset();}
+  private clearObjects():void{
+    for(const lance of this.lances)lance.view.destroy();this.lances.length=0;
+    for(const view of this.viewPool)view.destroy();this.viewPool.length=0;
+    this.setPool.length=0;
+    this.hits.length=0;this.fields.reset();
+  }
   reset(_runId=0):void{this.clearObjects();this.casts=this.cooldown=this.cleared=0;}
 }

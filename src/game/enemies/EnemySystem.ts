@@ -41,6 +41,8 @@ import { EnemyLocomotion } from './EnemyLocomotion';
 import { computeEnemyPose, createEnemyPoseOutput, type EnemyPoseInput } from './enemyAnimation';
 import { computeWormSegments, createWormPoseOutput, type WormBurrowPhase, type WormPoseInput } from './wormAnimation';
 
+const ZERO_DIR: Direction = { x: 0, y: 0 };
+
 interface Burning { spec:BurnSpec; remaining:number; wait:number; spread:boolean; view:Phaser.GameObjects.Image }
 export interface Enemy {
   burn: Burning | null;
@@ -147,7 +149,7 @@ export class EnemySystem {
     burrowPhase: 'surface', phaseProgress: 0, flash: 0, sizeScale: 1,
   };
 
-  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean, elite: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareSharedPrimitives(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.effects = new CombatEffects(scene); this.special = new SpecialEnemyCombat(scene); this.elites = new EliteCombat(scene, this.random); this.bosses = new BossCombat(scene, this.effects); this.areaAttacks = new AreaAttacks(scene, this.effects); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.hooks = new HookCombat(scene, this.effects); this.defeats = new BossDefeatEffects(scene, this.effects); }
+  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean, elite: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareSharedPrimitives(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.effects = new CombatEffects(scene); this.special = new SpecialEnemyCombat(scene); this.elites = new EliteCombat(scene, this.random); this.bosses = new BossCombat(scene, this.effects); this.areaAttacks = new AreaAttacks(scene, this.effects); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.hooks = new HookCombat(scene, this.effects); this.defeats = new BossDefeatEffects(scene, this.effects); }
 
   private interactables: ArenaInteractables | null = null;
   playerDamageScale = 1;
@@ -189,7 +191,11 @@ export class EnemySystem {
     const reserve = isBoss(kind) ? 0 : Math.max(1, bossSlots(bossDrawWave(this.mode, this.waveClock.wave + 1)));
     if (this.enemies.length >= this.capacity - reserve) return null;
     // A capped special slot becomes a chaser, retaining the registered wave size.
-    if (!eliteAffix && (kind === 'bomber' || kind === 'priest') && this.enemies.filter(enemy => enemy.spec.kind === kind).length >= SPECIAL_ENEMIES[kind].maximum) kind = 'chaser';
+    if (!eliteAffix && (kind === 'bomber' || kind === 'priest')) {
+      let specialCount = 0;
+      for (let i = 0; i < this.enemies.length; i++) if (this.enemies[i].spec.kind === kind) specialCount++;
+      if (specialCount >= SPECIAL_ENEMIES[kind].maximum) kind = 'chaser';
+    }
     const baseSpec = enemySpec(kind, wave, this.mode);
     const spec = eliteAffix ? eliteSpec(baseSpec) : baseSpec;
     const variant = isBoss(kind) || eliteAffix ? 'normal' : rollVariant(kind, this.random, wave);
@@ -519,8 +525,11 @@ export class EnemySystem {
       }
       enemy.flash = Math.max(0, enemy.flash - delta);
       if (enemy.flash === 0) {
-        if (enemy.slow.strength > 0) enemy.body.setTint(0x91dafa);
-        else if (enemy.body.isTinted || enemy.body.tintFill) enemy.body.clearTint();
+        if (enemy.slow.strength > 0) {
+          if (!enemy.body.isTinted || enemy.body.tintFill || enemy.body.tintTopLeft !== 0x91dafa) enemy.body.setTint(0x91dafa);
+        } else if (enemy.body.isTinted || enemy.body.tintFill) {
+          enemy.body.clearTint();
+        }
       }
       if (!isBoss(spec.kind)) enemy.cooldown = Math.max(0, enemy.cooldown - delta);
       enemy.blockCooldown = Math.max(0, enemy.blockCooldown - delta);
@@ -789,6 +798,7 @@ export class EnemySystem {
 
   private ignite(enemy: Enemy, spec: BurnSpec, spread: boolean): void {
     if(enemy.spawning>0 || enemy.burrowed || enemy.health.dead) return;
+    prepareFireTextures(this.scene);
     if(enemy.burn) {
       if(spec.damage > enemy.burn.spec.damage) enemy.burn.spec=spec;
       enemy.burn.remaining=Math.max(enemy.burn.remaining,spec.duration);
@@ -834,7 +844,7 @@ export class EnemySystem {
       burn.view.setAlpha(0.45 + 0.2 * Math.sin(burn.remaining / 110));
       if (burn.wait <= 0) {
         burn.wait += 500;
-        this.hit(enemy, burn.spec.damage, { x: 0, y: 0 }, 'spell', null, true, null, false, true, 'derived');
+        this.hit(enemy, burn.spec.damage, ZERO_DIR, 'spell', null, true, null, false, true, 'derived');
         if (this.clearedDuringUpdate) { active.length = 0; return; }
       }
       if (!enemy.health.dead && burn.remaining <= 0) {
