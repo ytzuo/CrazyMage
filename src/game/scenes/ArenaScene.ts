@@ -4,6 +4,7 @@ import { prepareFoundryTextures } from '../art/FoundryTextures';
 import { ArenaInteractables } from '../arena/ArenaInteractables';
 import { arenaFloorKey, arenaParapetHKey, arenaParapetVKey, arenaSigilKey, prepareArenaMapTextures } from '../arena/ArenaTextures';
 import { prepareSharedPrimitives, SHARED_PIXEL_KEY } from '../art/SharedPrimitives';
+import { exportSpriteDataUrl } from '../art/SpriteAtlas';
 import { ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../arena/maps';
 import { GameAudio, attachAudio, detachAudio } from '../audio/GameAudio';
 import { soundUrls, themeUrl, battleMusicUrl, bossMusicUrl } from '../audio/assets';
@@ -655,15 +656,15 @@ export class ArenaScene extends Phaser.Scene {
   schoolArtwork(gender: CharacterGender = 'male'): SchoolArtwork | null {
     if (!this.player) return null;
     return this.previewArt[gender] ??= Object.fromEntries(SCHOOLS.map(school => [school, {
-      body: this.textures.getBase64(mageBodyTexture(school,gender)),
-      staff: this.textures.getBase64(mageStaffTexture(school)),
+      body: exportSpriteDataUrl(this, mageBodyTexture(school, gender)),
+      staff: exportSpriteDataUrl(this, mageStaffTexture(school)),
     }])) as SchoolArtwork;
   }
 
   bossArtwork(): BossArtwork | null {
     if (!this.enemies) return null;
     if (this.bossArt) return this.bossArt;
-    const read = (key: string): string => (this.textures.exists(key) ? this.textures.getBase64(key) : '');
+    const read = (key: string): string => exportSpriteDataUrl(this, key);
     let foundryNormal = '', foundryEnraged = '';
     this.bossArt = {
       boss: {

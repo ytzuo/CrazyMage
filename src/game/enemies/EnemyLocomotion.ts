@@ -10,6 +10,7 @@ import {
 } from '../art/EnemyLegTextures';
 import { computeEnemyPose, type EnemyPoseOutput } from './enemyAnimation';
 import { computeWormSegments, type WormPoseOutput } from './wormAnimation';
+import { addSpriteImage, hasSpriteKey, setSpriteKey, spriteKeyOf } from '../art/SpriteAtlas';
 import type { EnemyKind } from './roster';
 import type { EnemyVariant } from './variants';
 
@@ -56,14 +57,14 @@ export class EnemyLocomotion {
     this.layout = enemyLegLayout(kind);
     this.armLayout = enemyArmLayout(kind);
     this.focusLayout = enemyFocusLayout(kind, variant);
-    const key = body.texture.key;
-    if (kind === 'burrower' && scene.textures.exists(`${key}-worm-head`)) {
-      const hole = scene.add.image(0, 10, 'enemy-worm-hole').setVisible(false);
+    const key = spriteKeyOf(body);
+    if (kind === 'burrower' && hasSpriteKey(scene, `${key}-worm-head`)) {
+      const hole = addSpriteImage(scene, 0, 10, 'enemy-worm-hole').setVisible(false);
       this.wormHole = hole;
       // Create 5 segments ordered [0=head, 1..3=seg, 4=tail]; add tail -> head in container so head overlaps cleanly on top!
       const partNames = ['head', 'seg', 'seg', 'seg', 'tail'] as const;
       for (const part of partNames) {
-        this.wormSegments.push(scene.add.image(0, 0, `${key}-worm-${part}`));
+        this.wormSegments.push(addSpriteImage(scene, 0, 0, `${key}-worm-${part}`));
       }
       const bodyIndex = view.getIndex(body);
       view.addAt([hole, ...[...this.wormSegments].reverse()], bodyIndex);
@@ -85,18 +86,18 @@ export class EnemyLocomotion {
       return;
     }
     if (this.layout) {
-      for (const side of ['left', 'right']) this.legs.push(scene.add.image(0, 0, `${key}-${side}`).setOrigin(0, 0));
+      for (const side of ['left', 'right']) this.legs.push(addSpriteImage(scene, 0, 0, `${key}-${side}`).setOrigin(0, 0));
       view.addAt(this.legs, view.getIndex(body));
-      body.setTexture(`${key}-torso`);
+      setSpriteKey(body, `${key}-torso`);
     }
-    if (this.armLayout && scene.textures.exists(`${key}-arm-left`) && scene.textures.exists(`${key}-arm-right`)) {
-      for (const side of ['left', 'right']) this.arms.push(scene.add.image(0, 0, `${key}-arm-${side}`));
+    if (this.armLayout && hasSpriteKey(scene, `${key}-arm-left`) && hasSpriteKey(scene, `${key}-arm-right`)) {
+      for (const side of ['left', 'right']) this.arms.push(addSpriteImage(scene, 0, 0, `${key}-arm-${side}`));
       view.addAt(this.arms, view.getIndex(body) + 1);
-    } else if (!this.layout && this.focusLayout && scene.textures.exists(`${key}-torso`) && scene.textures.exists(`${key}-focus`)) {
-      const focusImg = scene.add.image(0, 0, `${key}-focus`);
+    } else if (!this.layout && this.focusLayout && hasSpriteKey(scene, `${key}-torso`) && hasSpriteKey(scene, `${key}-focus`)) {
+      const focusImg = addSpriteImage(scene, 0, 0, `${key}-focus`);
       const bodyIndex = view.getIndex(body);
       view.addAt(focusImg, this.focusLayout.behind ? bodyIndex : bodyIndex + 1);
-      body.setTexture(`${key}-torso`);
+      setSpriteKey(body, `${key}-torso`);
       this.focus = focusImg;
     }
     this.applyPose(

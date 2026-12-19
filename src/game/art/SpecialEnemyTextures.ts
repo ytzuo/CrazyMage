@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { ENEMY_ART_RES } from './EnemyLegTextures';
+import { hasSpriteKey } from './SpriteAtlas';
 
 type Ctx = CanvasRenderingContext2D;
 const INK = '#191624';
@@ -408,7 +409,7 @@ export function prepareSpecialEnemyTextures(scene: Phaser.Scene): void {
   const size = 128 * ENEMY_ART_RES;
   for (const [kind, variant] of [['bomber', 'normal'], ['bomber', 'chain'], ['priest', 'normal'], ['priest', 'ward']] as const) {
     const key = `enemy-${kind}-detail${variant === 'normal' ? '' : `-${variant}`}`;
-    if (scene.textures.exists(key)) continue;
+    if (hasSpriteKey(scene, key)) continue;
     const tex = scene.textures.createCanvas(key, size, size)!;
     tex.context.save();
     tex.context.scale(ENEMY_ART_RES, ENEMY_ART_RES);

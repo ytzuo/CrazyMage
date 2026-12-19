@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { Enemy } from './EnemySystem';
 import type { AstrolabeMove } from './AstrolabeRules';
+import { addSpriteImage, setSpriteKey, spriteKeyOf } from '../art/SpriteAtlas';
 
 export interface AstrolabePose {
   move: AstrolabeMove | null;
@@ -26,11 +27,11 @@ export class AstrolabeRig {
 
   constructor(scene: Phaser.Scene, private enemy: Enemy) {
     // Order: [0] outerTop, [1] outerBottom, [2] innerRing, [3] core, [4..7] needles
-    const outerTop = scene.add.image(0, 0, 'astro-outer-top').setOrigin(0.5, 1);
-    const outerBottom = scene.add.image(0, 0, 'astro-outer-bottom').setOrigin(0.5, 0);
-    const innerRing = scene.add.image(0, 0, 'astro-inner');
-    const core = scene.add.image(0, 0, 'astro-core');
-    const needles = [0, 1, 2, 3].map(() => scene.add.image(0, 0, 'astro-needle'));
+    const outerTop = addSpriteImage(scene, 0, 0, 'astro-outer-top').setOrigin(0.5, 1);
+    const outerBottom = addSpriteImage(scene, 0, 0, 'astro-outer-bottom').setOrigin(0.5, 0);
+    const innerRing = addSpriteImage(scene, 0, 0, 'astro-inner');
+    const core = addSpriteImage(scene, 0, 0, 'astro-core');
+    const needles = [0, 1, 2, 3].map(() => addSpriteImage(scene, 0, 0, 'astro-needle'));
     this.parts.push(outerTop, outerBottom, innerRing, core, ...needles);
     const bodyIndex = enemy.view.getIndex(enemy.body);
     // Rings sit behind torso; core and needles sit above torso.
@@ -51,15 +52,15 @@ export class AstrolabeRig {
     const t = this.time / 1000;
     const bob = Math.sin(t * 2.4) * 3.5;
 
-    if (this.enraged !== state.enraged || !e.body.texture.key.startsWith('astro-torso')) {
+    if (this.enraged !== state.enraged || !spriteKeyOf(e.body).startsWith('astro-torso')) {
       this.enraged = state.enraged;
       const suf = state.enraged ? '-enraged' : '';
-      e.body.setTexture(`astro-torso${suf}`);
-      this.parts[0].setTexture(`astro-outer-top${suf}`);
-      this.parts[1].setTexture(`astro-outer-bottom${suf}`);
-      this.parts[2].setTexture(`astro-inner${suf}`);
-      this.parts[3].setTexture(`astro-core${suf}`);
-      for (let i = 4; i < 8; i++) this.parts[i].setTexture(`astro-needle${suf}`);
+      setSpriteKey(e.body, `astro-torso${suf}`);
+      setSpriteKey(this.parts[0], `astro-outer-top${suf}`);
+      setSpriteKey(this.parts[1], `astro-outer-bottom${suf}`);
+      setSpriteKey(this.parts[2], `astro-inner${suf}`);
+      setSpriteKey(this.parts[3], `astro-core${suf}`);
+      for (let i = 4; i < 8; i++) setSpriteKey(this.parts[i], `astro-needle${suf}`);
     }
 
     let outerRot = t * (state.enraged ? 0.55 : 0.35);
@@ -155,13 +156,13 @@ export class AstrolabeRig {
   entrance(progress: number): void {
     const e = this.enemy;
     const scale = e.spec.radius / 64;
-    if (!e.body.texture.key.startsWith('astro-torso')) {
-      e.body.setTexture('astro-torso');
-      this.parts[0].setTexture('astro-outer-top');
-      this.parts[1].setTexture('astro-outer-bottom');
-      this.parts[2].setTexture('astro-inner');
-      this.parts[3].setTexture('astro-core');
-      for (let i = 4; i < 8; i++) this.parts[i].setTexture('astro-needle');
+    if (!spriteKeyOf(e.body).startsWith('astro-torso')) {
+      setSpriteKey(e.body, 'astro-torso');
+      setSpriteKey(this.parts[0], 'astro-outer-top');
+      setSpriteKey(this.parts[1], 'astro-outer-bottom');
+      setSpriteKey(this.parts[2], 'astro-inner');
+      setSpriteKey(this.parts[3], 'astro-core');
+      for (let i = 4; i < 8; i++) setSpriteKey(this.parts[i], 'astro-needle');
     }
     let splitGap = 0, needleDist = 66, outerRot = 0, innerRot = 0, coreScale = 1, alpha = 1;
     if (progress < 0) {

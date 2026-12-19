@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { FOUNDRY_ART } from '../art/FoundryTextures';
 import { enemyArtScale } from '../art/CharacterTextures';
+import { addSpriteImage } from '../art/SpriteAtlas';
 import { audioFor } from '../audio/GameAudio';
 import type { CombatEffects } from '../effects/CombatEffects';
 import { BOSS_DEFEAT, BossDefeatTimeline } from './BossDefeat';
@@ -121,7 +122,7 @@ export class BossDefeatEffects {
   }
 
   private buildParts(kind: BossKind, view: Phaser.GameObjects.Container): Phaser.GameObjects.Image[] {
-    const make = (key: string) => this.scene.add.image(0, 0, key);
+    const make = (key: string) => addSpriteImage(this.scene, 0, 0, key);
     let parts: Phaser.GameObjects.Image[];
     if (kind === 'boss') {
       parts = [

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { enemyArtScale } from '../art/CharacterTextures';
+import { addSpriteImage, setSpriteKey, spriteKeyOf } from '../art/SpriteAtlas';
 import type { Enemy } from './EnemySystem';
 import type { GuardianMove } from './GuardianRules';
 export interface GuardianPose {move:GuardianMove|null;charge:number;dashing:boolean;exposed:boolean;enraged:boolean;secondSweep:boolean}
@@ -12,10 +13,10 @@ export class GuardianRig {
   private scale=1;private flip=1;private bob=0;
   private tinted=false;private fill=false;private tint=0xffffff;
   constructor(scene:Phaser.Scene,private enemy:Enemy) {
-    const make=(key:string)=>{const view=scene.add.image(0,0,key);this.parts.push(view);return view;};
+    const make=(key:string)=>{const view=addSpriteImage(scene,0,0,key);this.parts.push(view);return view;};
     const limbs=['guardian-leg-left','guardian-leg-right','guardian-arm-left','guardian-arm-right'].map(make);
     enemy.view.addAt(limbs,enemy.view.getIndex(enemy.body));
-    enemy.body.setTexture('guardian-torso');
+    setSpriteKey(enemy.body,'guardian-torso');
     enemy.view.addAt(['guardian-core','guardian-plate-left','guardian-plate-right'].map(make),enemy.view.getIndex(enemy.body)+1);
   }
   advance(delta:number,dx:number,dy:number):void {
@@ -32,8 +33,8 @@ export class GuardianRig {
     const strike=Math.sin(Math.PI*(1-enemy.attackTime/230))*Number(enemy.attackTime>0);
     const lean=state.dashing?.17:state.exposed?.035:state.move==='sweep'?-.13*state.charge:.045*stride;
     const torso=state.enraged?'guardian-torso-enraged':'guardian-torso';
-    if(enemy.body.texture.key!==torso)enemy.body.setTexture(torso);
-    for(let i=2;i<4;i++){const key=`guardian-arm-${i===2?'left':'right'}${state.enraged?'-enraged':''}`;if(this.parts[i].texture.key!==key)this.parts[i].setTexture(key);}
+    if(spriteKeyOf(enemy.body)!==torso)setSpriteKey(enemy.body,torso);
+    for(let i=2;i<4;i++){const key=`guardian-arm-${i===2?'left':'right'}${state.enraged?'-enraged':''}`;if(spriteKeyOf(this.parts[i])!==key)setSpriteKey(this.parts[i],key);}
     enemy.body.setVisible(true).setAlpha(1).setFlipX(flip<0)
       .setPosition(0,-3-bob+4*this.aperture).setScale(base*(1+strike*.05),base*(1-state.charge*.05)).setRotation(lean*flip);
     for(const part of this.parts)part.setVisible(true);
@@ -75,7 +76,7 @@ export class GuardianRig {
       const openCurve=p<0.35?1-(1-p/0.35)**3:p<0.68?1:1-(p-0.68)/0.32;
       plateOpen=openCurve*20;corePulse=openCurve;armLift=-openCurve*0.35;
     }
-    enemy.body.setTexture('guardian-torso').setFlipX(false).setPosition(0,-3+dropY).setScale(base*scaleX,base*scaleY).setRotation(0);
+    setSpriteKey(enemy.body,'guardian-torso').setFlipX(false).setPosition(0,-3+dropY).setScale(base*scaleX,base*scaleY).setRotation(0);
     this.bob=-dropY;
     this.place(0,-21,16,0,.5,0);this.place(1,21,16,0,.5,0);
     this.place(2,-42,-25,armLift,.5,.125);this.place(3,43,-23,-armLift,.5,.125);

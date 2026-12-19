@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { hasSpriteKey } from './SpriteAtlas';
 
 type Palette = { light: number; dark: number; trim: number };
 const INK = '#1d202c';
@@ -90,7 +91,7 @@ export function prepareMageLegTextures(scene: Phaser.Scene, bodyKey: string, p: 
   const res = MAGE_LEGS.res;
   for (const [side, x, sourceX] of [['left', MAGE_LEGS.left, 42], ['right', MAGE_LEGS.right, 67]] as const) {
     const key = `${bodyKey}-${side}`;
-    if (scene.textures.exists(key)) continue;
+    if (hasSpriteKey(scene, key)) continue;
     const t = scene.textures.createCanvas(key, MAGE_LEGS.width * res, MAGE_LEGS.height * res)!;
     t.context.save();
     t.context.scale(res, res);

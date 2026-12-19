@@ -7,6 +7,7 @@ import type { CombatEffects } from '../effects/CombatEffects';
 import type { Player } from '../entities/Player';
 import type { Enemy } from './EnemySystem';
 import { AstrolabeRig, type AstrolabePose } from './AstrolabeRig';
+import { addSpriteImage } from '../art/SpriteAtlas';
 import {
   ASTROLABE,
   astrolabeAnchorHealth,
@@ -680,7 +681,7 @@ export class AstrolabeCombat {
         .setAlpha(0.4);
       rays.push({ endX: end.x, endY: end.y, view: beam });
     }
-    const view = this.scene.add.image(x, y - 4, f.enraged ? 'astro-anchor-enraged' : 'astro-anchor')
+    const view = addSpriteImage(this.scene, x, y - 4, f.enraged ? 'astro-anchor-enraged' : 'astro-anchor')
       .setDisplaySize(52, 52)
       .setDepth(9);
     const barBg = this.scene.add.rectangle(x, y - 34, 42, 5, 0x1a1824).setStrokeStyle(1, 0x50615d).setDepth(11);

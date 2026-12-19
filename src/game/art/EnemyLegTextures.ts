@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { EnemyKind } from '../enemies/roster';
 import type { EnemyVariant } from '../enemies/variants';
+import { hasSpriteKey } from './SpriteAtlas';
 import {
   ENEMY_ARMS,
   ENEMY_ART_RES,
@@ -49,7 +50,7 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
   ];
   for (const [kind, variant] of meleeForms) {
     const key = `enemy-${kind}-detail${variant === 'normal' ? '' : `-${variant}`}`;
-    if (scene.textures.exists(`${key}-torso`)) continue;
+    if (hasSpriteKey(scene, `${key}-torso`)) continue;
     const layout = enemyLegLayout(kind)!;
 
     // Paint armless body + legs onto torso canvas, then slice legs out cleanly (zero arm/shield overlap!)
@@ -91,7 +92,7 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
   // 2. Bomber / Chain Bomber: torso + 2 boiler legs
   for (const variant of ['normal', 'chain'] as const) {
     const key = `enemy-bomber-detail${variant === 'normal' ? '' : `-${variant}`}`;
-    if (scene.textures.exists(`${key}-torso`)) continue;
+    if (hasSpriteKey(scene, `${key}-torso`)) continue;
     const layout = enemyLegLayout('bomber')!;
     const source = scene.textures.get(key).getSourceImage() as HTMLCanvasElement;
     const torso = scene.textures.createCanvas(`${key}-torso`, full, full)!;
@@ -123,7 +124,7 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
   ];
   for (const [kind, variant] of casterForms) {
     const key = `enemy-${kind}-detail${variant === 'normal' ? '' : `-${variant}`}`;
-    if (scene.textures.exists(`${key}-torso`)) continue;
+    if (hasSpriteKey(scene, `${key}-torso`)) continue;
 
     const torso = scene.textures.createCanvas(`${key}-torso`, full, full)!;
     torso.context.save();
@@ -153,7 +154,7 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
   }
 
   // 4. Multi-segment horizontal crawling sandworm parts (head, ring seg, tail) + shared burrow hole
-  if (!scene.textures.exists('enemy-worm-hole')) {
+  if (!hasSpriteKey(scene, 'enemy-worm-hole')) {
     const hole = scene.textures.createCanvas('enemy-worm-hole', 96 * S, 48 * S)!;
     hole.context.save();
     hole.context.scale(S, S);
@@ -166,7 +167,7 @@ export function prepareEnemyLegTextures(scene: Phaser.Scene): void {
     const baseKey = `enemy-burrower-detail${variant === 'normal' ? '' : `-${variant}`}`;
     for (const part of ['head', 'seg', 'tail'] as const) {
       const partKey = `${baseKey}-worm-${part}`;
-      if (scene.textures.exists(partKey)) continue;
+      if (hasSpriteKey(scene, partKey)) continue;
       const tex = scene.textures.createCanvas(partKey, segSize, segSize)!;
       tex.context.save();
       tex.context.scale(S, S);

@@ -11,6 +11,7 @@ import type { FoundryMove } from '../game/enemies/FoundryRules';
 import { prepareFoundryTextures } from '../game/art/FoundryTextures';
 import { BOSS_PORTRAIT_KEYS } from '../game/enemies/bossHud';
 import { enemyTexture } from '../game/art/CharacterTextures';
+import { drawSpriteToCanvas, exportSpriteDataUrl } from '../game/art/SpriteAtlas';
 import type { AstrolabeMove } from '../game/enemies/AstrolabeRules';
 import type { BossCombat } from '../game/enemies/BossCombat';
 import type { GuardianMove } from '../game/enemies/GuardianRules';
@@ -63,12 +64,12 @@ export class PreviewScene extends Phaser.Scene {
   get hasActor(): boolean { return !!this.primary && !this.primary.health.dead; }
   private get access(): PreviewAccess { return this.system as unknown as PreviewAccess; }
 
-  private compositeElitePortrait(baseCanvas: HTMLCanvasElement, colorHex: string): string {
+  private compositeElitePortrait(spriteKey: string, colorHex: string): string {
     const out = document.createElement('canvas');
     out.width = 128;
     out.height = 128;
     const c = out.getContext('2d')!;
-    c.drawImage(baseCanvas, 0, 0, 128, 128);
+    drawSpriteToCanvas(this, spriteKey, c, 0, 0, 128, 128);
     // Crisp diamond crown badge in top-right corner
     c.save();
     c.translate(100, 26);
@@ -127,8 +128,9 @@ export class PreviewScene extends Phaser.Scene {
         const key = form.half && isBoss(entry.kind)
           ? BOSS_PORTRAIT_KEYS[entry.kind].enraged
           : enemyTexture(hull, form.variant);
-        const source = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
-        const url = form.elite ? this.compositeElitePortrait(source, form.accentHex ?? ELITE_AFFIX_SPECS[form.elite].hex) : source.toDataURL();
+        const url = form.elite
+          ? this.compositeElitePortrait(key, form.accentHex ?? ELITE_AFFIX_SPECS[form.elite].hex)
+          : exportSpriteDataUrl(this, key);
         portraits.set(entry.name + ':' + form.name, url);
       }
     }

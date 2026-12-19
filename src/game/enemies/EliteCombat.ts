@@ -3,6 +3,7 @@ import { audioFor } from '../audio/GameAudio';
 import { ARENA, PLAYER } from '../config';
 import { prepareEliteTextures } from '../art/EliteTextures';
 import { prepareSharedPrimitives, SHARED_PIXEL_KEY } from '../art/SharedPrimitives';
+import { addSpriteImage } from '../art/SpriteAtlas';
 import type { Player } from '../entities/Player';
 import { syncEnemyHealthBar, type Enemy, type EnemySystem } from './EnemySystem';
 import {
@@ -100,7 +101,7 @@ export class EliteCombat {
     enemy.barWidth = eliteBarW;
     enemy.barBg.setDisplaySize(eliteBarW + 3, 7).setTint(spec.color);
     enemy.bar.setPosition(-r * 1.15, enemy.bar.y).setDisplaySize(eliteBarW, 4).setTint(0xf5c469);
-    const crown = this.scene.add.image(0, -r - 36, 'elite-crown').setDisplaySize(22, 22).setTint(spec.color);
+    const crown = addSpriteImage(this.scene, 0, -r - 36, 'elite-crown').setDisplaySize(22, 22).setTint(spec.color);
     enemy.view.add(crown);
 
     // Subtle ground affix aura ring (wide radius for haste/vital, tight glowing seal for others)

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { fillOrganicAnnulus, fillOrganicRibbon, hash, paintOrganicPuffs } from './OrganicVfx';
+import { hasSpriteKey } from './SpriteAtlas';
 type Context = CanvasRenderingContext2D;
 
 function poly(c: Context, pts: number[], fill: string, stroke = '#201f2d', lw = 2): void {
@@ -18,7 +19,7 @@ function poly(c: Context, pts: number[], fill: string, stroke = '#201f2d', lw = 
 /** Shared Astrolabe textures are rasterized once at scene prepare; combat only transforms cached images. */
 export function prepareAstrolabeTextures(scene: Phaser.Scene): void {
   const make = (key: string, w: number, h: number, paint: (c: Context) => void): void => {
-    if (scene.textures.exists(key)) return;
+    if (hasSpriteKey(scene, key)) return;
     const t = scene.textures.createCanvas(key, w, h)!;
     paint(t.context);
     t.refresh();

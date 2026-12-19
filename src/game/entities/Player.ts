@@ -7,6 +7,7 @@ import { SCHOOL_COLOR } from '../effects/CombatEffects';
 import type { School } from '../upgrades/definitions';
 import { MAGE_ART, prepareMageTextures, mageBodyTexture, mageStaffTexture, type CharacterGender } from '../art/CharacterTextures';
 import { prepareSharedPrimitives, SHARED_SHADOW_KEY } from '../art/SharedPrimitives';
+import { addSpriteImage, setSpriteKey } from '../art/SpriteAtlas';
 import { MAGE_LEGS } from '../art/MageLegTextures';
 
 export type CastKind = 'basic' | 'skill' | 'ultimate';
@@ -99,17 +100,17 @@ export class Player {
     const s = MAGE_ART.scale;
     const { cape, torso, head, leftArm } = MAGE_ART.pivots;
 
-    this.cape = scene.add.image((cape.x - 64) * 0.5, (cape.y - 128) * 0.5, `${bodyKey}-cape`)
+    this.cape = addSpriteImage(scene, (cape.x - 64) * 0.5, (cape.y - 128) * 0.5, `${bodyKey}-cape`)
       .setOrigin(cape.x / MAGE_ART.width, cape.y / MAGE_ART.height).setScale(s);
-    this.leftLeg = scene.add.image(-6, 19.5, `${bodyKey}-left`)
+    this.leftLeg = addSpriteImage(scene, -6, 19.5, `${bodyKey}-left`)
       .setOrigin(0.5, MAGE_LEGS.overlap / MAGE_LEGS.height).setScale(s);
-    this.rightLeg = scene.add.image(6.5, 19.5, `${bodyKey}-right`)
+    this.rightLeg = addSpriteImage(scene, 6.5, 19.5, `${bodyKey}-right`)
       .setOrigin(0.5, MAGE_LEGS.overlap / MAGE_LEGS.height).setScale(s);
-    this.mage = scene.add.image((torso.x - 64) * 0.5, (torso.y - 128) * 0.5, `${bodyKey}-torso`)
+    this.mage = addSpriteImage(scene, (torso.x - 64) * 0.5, (torso.y - 128) * 0.5, `${bodyKey}-torso`)
       .setOrigin(torso.x / MAGE_ART.width, torso.y / MAGE_ART.height).setScale(s);
-    this.head = scene.add.image((head.x - 64) * 0.5, (head.y - 128) * 0.5, `${bodyKey}-head`)
+    this.head = addSpriteImage(scene, (head.x - 64) * 0.5, (head.y - 128) * 0.5, `${bodyKey}-head`)
       .setOrigin(head.x / MAGE_ART.width, head.y / MAGE_ART.height).setScale(s);
-    this.leftArm = scene.add.image((leftArm.x - 64) * 0.5, (leftArm.y - 128) * 0.5, `${bodyKey}-arm`)
+    this.leftArm = addSpriteImage(scene, (leftArm.x - 64) * 0.5, (leftArm.y - 128) * 0.5, `${bodyKey}-arm`)
       .setOrigin(leftArm.x / MAGE_ART.width, leftArm.y / MAGE_ART.height).setScale(s);
     this.handGlow = scene.add.circle(-14, 9, 6.5, SCHOOL_COLOR[this.school], 0)
       .setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
@@ -119,7 +120,7 @@ export class Player {
     this.wandGlow = scene.add.circle(8, -19, 10, SCHOOL_COLOR[this.school], 0.28).setBlendMode(Phaser.BlendModes.ADD);
     this.castRing = scene.add.circle(8, -19, 8, SCHOOL_COLOR[this.school], 0)
       .setStrokeStyle(1.6, 0xfff4d6, 0.9).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
-    this.staff = scene.add.image(0, 0, mageStaffTexture(this.school)).setScale(s);
+    this.staff = addSpriteImage(scene, 0, 0, mageStaffTexture(this.school)).setScale(s);
     this.wand.add([this.wandGlow, this.castRing, this.staff]);
 
     this.figure.add([this.cape, this.leftLeg, this.rightLeg, this.sleeve, this.mage, this.head, this.leftArm, this.handGlow, this.wand]);
@@ -136,7 +137,7 @@ export class Player {
     if (this.school !== school) {
       this.school = school;
       this.refreshLimbs();
-      this.staff.setTexture(mageStaffTexture(school));
+      setSpriteKey(this.staff, mageStaffTexture(school));
     }
     const color = SCHOOL_COLOR[school];
     this.wandGlow.setFillStyle(color);
@@ -256,12 +257,12 @@ export class Player {
 
   private refreshLimbs(): void {
     const key = mageBodyTexture(this.school, this.gender);
-    this.cape.setTexture(`${key}-cape`);
-    this.mage.setTexture(`${key}-torso`);
-    this.head.setTexture(`${key}-head`);
-    this.leftArm.setTexture(`${key}-arm`);
-    this.leftLeg.setTexture(`${key}-left`);
-    this.rightLeg.setTexture(`${key}-right`);
+    setSpriteKey(this.cape, `${key}-cape`);
+    setSpriteKey(this.mage, `${key}-torso`);
+    setSpriteKey(this.head, `${key}-head`);
+    setSpriteKey(this.leftArm, `${key}-arm`);
+    setSpriteKey(this.leftLeg, `${key}-left`);
+    setSpriteKey(this.rightLeg, `${key}-right`);
   }
 
   /** Successful casts animate the articulated body, arm, cape, and hinged staff; never delay damage. */

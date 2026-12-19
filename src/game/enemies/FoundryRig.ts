@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { FOUNDRY_ART, FOUNDRY_FEET } from '../art/FoundryTextures';
+import { addSpriteImage, setSpriteKey } from '../art/SpriteAtlas';
 import type { Enemy } from './EnemySystem';
 
 /** Shared arena rig: source textures are 2×, while dimensions here are in world units. */
@@ -20,7 +21,7 @@ export class FoundryRig {
   constructor(scene: Phaser.Scene, private readonly enemy: Enemy) {
     this.scale = enemy.spec.radius / 54 * 0.5;
     this.view = scene.add.container(0, -3).setRotation(-Math.PI / 4);
-    const image = (x: number, y: number, key: string) => scene.add.image(x, y, key).setScale(this.scale);
+    const image = (x: number, y: number, key: string) => addSpriteImage(scene, x, y, key).setScale(this.scale);
     this.feet = FOUNDRY_FEET.map(({ x, y }) => image(x, y, FOUNDRY_ART.foot));
     this.hull = image(0, 0, FOUNDRY_ART.hull);
     this.leftBellows = image(-55, -10, FOUNDRY_ART.bellows);
@@ -49,7 +50,7 @@ export class FoundryRig {
     const enraged = this.enemy.health.current <= this.enemy.health.maximum / 2;
     if (enraged !== this.enraged) {
       this.enraged = enraged;
-      this.leftBellows.setTexture(enraged ? FOUNDRY_ART.brokenBellows : FOUNDRY_ART.bellows);
+      setSpriteKey(this.leftBellows, enraged ? FOUNDRY_ART.brokenBellows : FOUNDRY_ART.bellows);
     }
     this.enemy.body.setVisible(false);
     const lift = Math.sin(stomp * Math.PI / 2);

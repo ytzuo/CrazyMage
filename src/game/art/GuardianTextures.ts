@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { GUARDIAN } from '../enemies/GuardianRules';
 import { fillOrganicRibbon, fillOrganicSector, hash, paintOrganicPuffs, periodicNoise } from './OrganicVfx';
+import { hasSpriteKey } from './SpriteAtlas';
 type Context = CanvasRenderingContext2D;
 
 function plate(c: Context, points: number[], fill: string, stroke = '#1b1926', lw = 2): void {
@@ -71,7 +72,7 @@ function magmaCrack(c: Context, pts: number[]): void {
 /** Layered war-golem armour is rasterized once. Full artwork and live rig share the same parts. */
 export function prepareGuardianTextures(scene: Phaser.Scene): void {
   const make = (key: string, w: number, h: number, draw: (c: Context) => void): void => {
-    if (scene.textures.exists(key)) return;
+    if (hasSpriteKey(scene, key)) return;
     const t = scene.textures.createCanvas(key, w, h)!;
     draw(t.context);
     t.refresh();

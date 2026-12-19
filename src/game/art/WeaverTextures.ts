@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { fillOrganicAura, fillOrganicRibbon, hash, paintOrganicPuffs } from './OrganicVfx';
+import { hasSpriteKey } from './SpriteAtlas';
 type Context = CanvasRenderingContext2D;
 
 const INK = '#1c182a';
@@ -39,7 +40,7 @@ function riftCrack(c: Context, pts: number[], outer: string, mid: string): void 
 /** Shared Rift Weaver textures are rasterized once; combat only transforms cached images. */
 export function prepareWeaverTextures(scene: Phaser.Scene): void {
   const make = (key: string, w: number, h: number, paint: (c: Context) => void) => {
-    if (scene.textures.exists(key)) return;
+    if (hasSpriteKey(scene, key)) return;
     const t = scene.textures.createCanvas(key, w, h)!;
     paint(t.context);
     t.refresh();

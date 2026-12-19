@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { SCHOOLS, type School } from '../upgrades/definitions';
 import { paintMageLegCanvas, prepareMageLegTextures } from './MageLegTextures';
+import { hasSpriteKey } from './SpriteAtlas';
 
 type Ctx = CanvasRenderingContext2D;
 const INK = '#1d202c';
@@ -780,7 +781,7 @@ export function paintMageStaffCanvas(c: Ctx, school: School): void {
 export function prepareMageTextures(scene: Phaser.Scene): void {
   const res = MAGE_ART.res;
   const make = (key: string, w: number, h: number, paint: (c: Ctx) => void): void => {
-    if (scene.textures.exists(key)) return;
+    if (hasSpriteKey(scene, key)) return;
     const t = scene.textures.createCanvas(key, w * res, h * res)!;
     t.context.save();
     t.context.scale(res, res);

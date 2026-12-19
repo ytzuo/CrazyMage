@@ -4,6 +4,7 @@ import { prepareGuardianTextures } from './GuardianTextures';
 import { paintCoreEnemyCanvas, paintTripleArtilleryCanvas, paintVariantDetails } from './EnemyModelDetails';
 import { prepareSpecialEnemyTextures } from './SpecialEnemyTextures';
 import { ENEMY_ART_RES, prepareEnemyLegTextures } from './EnemyLegTextures';
+import { hasSpriteKey } from './SpriteAtlas';
 import { enemyArtScale } from '../enemies/enemyAnimation';
 import type Phaser from 'phaser';
 import type { EnemyKind } from '../enemies/roster';
@@ -37,7 +38,7 @@ export function prepareEnemyTextures(scene: Phaser.Scene): void {
   prepareAstrolabeTextures(scene);
   const size = 128 * ENEMY_ART_RES;
   const canvasTex = (key: string, paint: (ctx: Ctx) => void): void => {
-    if (scene.textures.exists(key)) return;
+    if (hasSpriteKey(scene, key)) return;
     const art = scene.textures.createCanvas(key, size, size)!;
     art.context.save();
     art.context.scale(ENEMY_ART_RES, ENEMY_ART_RES);
@@ -62,7 +63,7 @@ export function prepareEnemyTextures(scene: Phaser.Scene): void {
   ];
   for (const [kind, variant] of variants) {
     const key = enemyTexture(kind, variant);
-    if (scene.textures.exists(key)) continue;
+    if (hasSpriteKey(scene, key)) continue;
     const art = scene.textures.createCanvas(key, size, size)!;
     art.context.drawImage(scene.textures.get(enemyTexture(kind)).getSourceImage() as HTMLCanvasElement, 0, 0);
     art.context.save();

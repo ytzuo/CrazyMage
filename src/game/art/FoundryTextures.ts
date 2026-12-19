@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { hasSpriteKey } from './SpriteAtlas.ts';
 
 type Context = CanvasRenderingContext2D;
 
@@ -144,7 +145,7 @@ export const FOUNDRY_FEET = [
 
 export function prepareFoundryTextures(scene: Phaser.Scene): void {
   const create = (key: string, width: number, height: number, paint: (ctx: Context) => void): void => {
-    if (scene.textures.exists(key)) return;
+    if (hasSpriteKey(scene, key)) return;
     const texture = scene.textures.createCanvas(key, width * 2, height * 2)!;
     const ctx = texture.context;
     ctx.save();

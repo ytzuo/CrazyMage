@@ -37,6 +37,7 @@ import type { DamageSource } from '../ultimates/UltimateCharge';
 import { CombatEffects } from '../effects/CombatEffects';
 import { prepareEnemyTextures, enemyTexture, enemyArtScale } from '../art/CharacterTextures';
 import { prepareSharedPrimitives, SHARED_PIXEL_KEY, SHARED_SHADOW_KEY } from '../art/SharedPrimitives';
+import { addSpriteImage } from '../art/SpriteAtlas';
 import { EnemyLocomotion } from './EnemyLocomotion';
 import { computeEnemyPose, createEnemyPoseOutput, type EnemyPoseInput } from './enemyAnimation';
 import { computeWormSegments, createWormPoseOutput, type WormBurrowPhase, type WormPoseInput } from './wormAnimation';
@@ -213,7 +214,7 @@ export class EnemySystem {
     const view = this.scene.add.container(x, y).setDepth(9);
     const shadow = this.scene.add.image(0, 12, SHARED_SHADOW_KEY).setDisplaySize(spec.radius * 2.2, spec.radius * 0.8).setTint(0x000000).setAlpha(0.3);
     const warning = this.scene.add.image(0, 0, 'enemy-range-melee').setDisplaySize((spec.radius + 8) * 2, (spec.radius + 8) * 2);
-    const body = this.scene.add.image(0, -3, enemyTexture(spec.kind, variant)).setScale(enemyArtScale(spec.kind, spec.radius));
+    const body = addSpriteImage(this.scene, 0, -3, enemyTexture(spec.kind, variant)).setScale(enemyArtScale(spec.kind, spec.radius));
     const aimLine = this.scene.add.image(0, 0, 'enemy-aim-detail').setTint(0xd9a8ff).setOrigin(0, 0.5).setVisible(false);
     const barWidth = spec.radius * 2;
     const background = this.scene.add.image(0, -spec.radius - 18, SHARED_PIXEL_KEY).setDisplaySize(barWidth + 2, 6).setTint(0x211d26);

@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { Enemy } from './EnemySystem';
 import { computeWeaverPose, type WeaverPose } from './weaverAnimation';
+import { addSpriteImage, setSpriteKey, spriteKeyOf } from '../art/SpriteAtlas';
 
 export type { WeaverPose } from './weaverAnimation';
 
@@ -11,7 +12,7 @@ export class WeaverRig {
   private target=0;
   private time=0;private drift=0;private tinted=false;private fill=false;private tint=0xffffff;
   constructor(scene:Phaser.Scene,private enemy:Enemy) {
-    for(let i=0;i<10;i++)this.parts.push(scene.add.image(0,0,i<6?'weaver-arm':i<9?'weaver-fragment':'weaver-core'));
+    for(let i=0;i<10;i++)this.parts.push(addSpriteImage(scene,0,0,i<6?'weaver-arm':i<9?'weaver-fragment':'weaver-core'));
     enemy.view.addAt(this.parts.slice(0,9),enemy.view.getIndex(enemy.body));
     enemy.view.addAt(this.parts[9],enemy.view.getIndex(enemy.body)+1);
   }
@@ -25,7 +26,7 @@ export class WeaverRig {
       ? {phase:input>0?'lines':'idle',charge:input,actionProgress:0,linesActive:false,orbStage:'out',enraged}
       : input;
     const out=computeWeaverPose(poseInput,this.time,this.drift,scale);
-    const key=poseInput.enraged?'weaver-torso-enraged':'weaver-torso';if(e.body.texture.key!==key)e.body.setTexture(key);
+    const key=poseInput.enraged?'weaver-torso-enraged':'weaver-torso';if(spriteKeyOf(e.body)!==key)setSpriteKey(e.body,key);
     e.body.setVisible(true).setAlpha(out.torsoAlpha).setPosition(out.torsoX,out.torsoY).setScale(out.torsoScaleX,out.torsoScaleY).setRotation(out.torsoRotation);
     for(let i=0;i<6;i++) {
       const side=i%2===0?-1:1,arm=out.arms[i],a=this.parts[i];
@@ -46,12 +47,12 @@ export class WeaverRig {
   entrance(progress:number):void {
     const e=this.enemy,scale=e.spec.radius/40;
     if(progress<0){
-      e.body.setVisible(true).setTexture('weaver-torso').setPosition(0,-15).setScale(scale*0.08,scale).setRotation(0).setAlpha(0.35);
+      setSpriteKey(e.body,'weaver-torso').setVisible(true).setPosition(0,-15).setScale(scale*0.08,scale).setRotation(0).setAlpha(0.35);
       for(let i=0;i<9;i++)this.parts[i].setVisible(false);
       this.parts[9].setVisible(true).setPosition(0,-6).setScale(scale*0.45).setAlpha(0.5);
       return;
     }
-    e.body.setVisible(true).setAlpha(1).setTexture('weaver-torso');
+    setSpriteKey(e.body,'weaver-torso').setVisible(true).setAlpha(1);
     for(let i=0;i<10;i++)this.parts[i].setVisible(i<4||i>=6);
     let sx=1,armSpread=0,fragSpread=0;
     if(progress<0.28){

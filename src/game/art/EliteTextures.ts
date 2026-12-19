@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { hasSpriteKey } from './SpriteAtlas';
 
 function makeTex(
   scene: Phaser.Scene,
@@ -7,7 +8,7 @@ function makeTex(
   height: number,
   paint: (c: CanvasRenderingContext2D) => void,
 ): void {
-  if (scene.textures.exists(key)) return;
+  if (hasSpriteKey(scene, key)) return;
   const tex = scene.textures.createCanvas(key, width, height)!;
   paint(tex.context);
   tex.refresh();
