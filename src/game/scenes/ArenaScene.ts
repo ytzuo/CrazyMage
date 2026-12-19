@@ -82,7 +82,7 @@ export class ArenaScene extends Phaser.Scene {
   create(): void {
     installInkbook(this);
     if (!ensureInkbookArt(this)) return;
-    this.audio = new GameAudio(soundUrls, themeUrl, battleMusicUrl, bossMusicUrl, { lazySchools: true });
+    this.audio = new GameAudio(soundUrls, themeUrl, battleMusicUrl, bossMusicUrl, { lazySchools: true, deferContext: true });
     this.audio.setHomeMusic(true);
     attachAudio(this, this.audio);
     const disposeAudio = () => {
@@ -678,34 +678,39 @@ export class ArenaScene extends Phaser.Scene {
 
   schoolArtwork(gender: CharacterGender = 'male'): SchoolArtwork | null {
     if (!this.player) return null;
-    return this.previewArt[gender] ??= Object.fromEntries(SCHOOLS.map(school => [school, {
-      body: exportSpriteDataUrl(this, mageBodyTexture(school, gender)),
-      staff: exportSpriteDataUrl(this, mageStaffTexture(school)),
-    }])) as SchoolArtwork;
+    const cached = this.previewArt[gender];
+    if (cached) return cached;
+    const art = {} as SchoolArtwork;
+    for (const school of SCHOOLS) {
+      let entry: { body: string; staff: string } | null = null;
+      Object.defineProperty(art, school, {
+        enumerable: true,
+        get: () => entry ??= {
+          body: exportSpriteDataUrl(this, mageBodyTexture(school, gender)),
+          staff: exportSpriteDataUrl(this, mageStaffTexture(school)),
+        },
+      });
+    }
+    this.previewArt[gender] = art;
+    return art;
   }
 
   bossArtwork(): BossArtwork | null {
     if (!this.enemies) return null;
     if (this.bossArt) return this.bossArt;
-    const read = (key: string): string => exportSpriteDataUrl(this, key);
-    let foundryNormal = '', foundryEnraged = '';
+    const lazyPair = (normalKey: string, enragedKey: string) => {
+      let normal = '', enraged = '';
+      return {
+        get normal() { return normal ||= exportSpriteDataUrl(scene, normalKey); },
+        get enraged() { return enraged ||= exportSpriteDataUrl(scene, enragedKey); },
+      };
+    };
+    const scene = this;
     this.bossArt = {
-      boss: {
-        normal: read(BOSS_PORTRAIT_KEYS.boss.normal),
-        enraged: read(BOSS_PORTRAIT_KEYS.boss.enraged),
-      },
-      weaver: {
-        normal: read(BOSS_PORTRAIT_KEYS.weaver.normal),
-        enraged: read(BOSS_PORTRAIT_KEYS.weaver.enraged),
-      },
-      astrolabe: {
-        normal: read(BOSS_PORTRAIT_KEYS.astrolabe.normal),
-        enraged: read(BOSS_PORTRAIT_KEYS.astrolabe.enraged),
-      },
-      foundry: {
-        get normal() { return foundryNormal ||= read(BOSS_PORTRAIT_KEYS.foundry.normal); },
-        get enraged() { return foundryEnraged ||= read(BOSS_PORTRAIT_KEYS.foundry.enraged); },
-      },
+      boss: lazyPair(BOSS_PORTRAIT_KEYS.boss.normal, BOSS_PORTRAIT_KEYS.boss.enraged),
+      weaver: lazyPair(BOSS_PORTRAIT_KEYS.weaver.normal, BOSS_PORTRAIT_KEYS.weaver.enraged),
+      astrolabe: lazyPair(BOSS_PORTRAIT_KEYS.astrolabe.normal, BOSS_PORTRAIT_KEYS.astrolabe.enraged),
+      foundry: lazyPair(BOSS_PORTRAIT_KEYS.foundry.normal, BOSS_PORTRAIT_KEYS.foundry.enraged),
     };
     return this.bossArt;
   }

@@ -254,3 +254,49 @@ test('GameAudio with lazySchools defers school SFX until loadSchool and deduplic
     globalThis.localStorage = prevStorage;
   }
 });
+
+test('GameAudio with deferContext avoids AudioContext creation until unlock and decodes buffered audio', async () => {
+  const prevWindow = globalThis.window;
+  const prevDoc = globalThis.document;
+  const prevCtx = globalThis.AudioContext;
+  const prevFetch = globalThis.fetch;
+  const prevStorage = globalThis.localStorage;
+  let constructed = 0;
+
+  class FakeAudioContext {
+    state = 'suspended';
+    destination = {};
+    constructor() { constructed++; }
+    createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; }
+    async resume() { this.state = 'running'; }
+    async decodeAudioData() { return { duration: 0.25 }; }
+    async close() {}
+  }
+
+  globalThis.window = { addEventListener() {} };
+  globalThis.document = { hidden: false, addEventListener() {} };
+  globalThis.AudioContext = FakeAudioContext;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  globalThis.fetch = async () => ({ ok: true, async arrayBuffer() { return new ArrayBuffer(8); } });
+
+  try {
+    const audio = new GameAudio({ ui_select: '/ui_select.m4a' }, undefined, undefined, undefined, { deferContext: true });
+    await audio.ready;
+    assert.equal(constructed, 0);
+    assert.equal(audio.status.loaded, 0);
+
+    audio.unlock();
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(constructed, 1);
+    assert.equal(audio.status.loaded, 1);
+    assert.equal(audio.status.state, 'running');
+
+    audio.destroy();
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDoc;
+    globalThis.AudioContext = prevCtx;
+    globalThis.fetch = prevFetch;
+    globalThis.localStorage = prevStorage;
+  }
+});

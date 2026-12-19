@@ -18,14 +18,16 @@ const IMPACT_IDS: Readonly<Record<School, readonly string[]>> = {
 
 type Voice = { source: AudioBufferSourceNode; gain: GainNode; priority: number; combat: boolean };
 export interface CueOptions { volume?: number; priority?: number; combat?: boolean; gap?: number; duration?: number; group?: string }
-export interface GameAudioOptions { lazySchools?: boolean }
+export interface GameAudioOptions { lazySchools?: boolean; deferContext?: boolean }
 /** One scene owns one mixer. No deferred cues: unavailable/paused sounds are discarded. */
 export class GameAudio {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private urls: Record<string, string>;
   private buffers = new Map<string, AudioBuffer>();
+  private rawBuffers = new Map<string, ArrayBuffer>();
   private loading = new Set<string>();
+  private decoding = new Set<string>();
   private loadedSchools = new Set<School>();
   private voices = new Set<Voice>();
   private last = new Map<string, number>();
@@ -53,12 +55,7 @@ export class GameAudio {
     } catch { /* Private browsing may disallow storage. */ }
     this.bgm = readVolume(AUDIO_STORAGE_KEYS.bgm, 1);
     this.sfx = readVolume(AUDIO_STORAGE_KEYS.sfx, 1);
-    try {
-      this.context = new AudioContext();
-      this.master = this.context.createGain();
-      this.master.gain.value = effectiveSfxGain(this.sfx, this.muted);
-      this.master.connect(this.context.destination);
-    } catch { /* Audio is optional on unsupported devices. */ }
+    if (!options?.deferContext) this.ensureContext();
     if (homeMusicUrl) {
       this.homeMusic = new Audio();
       this.homeMusic.preload = 'none';
@@ -96,10 +93,37 @@ export class GameAudio {
       this.ready = this.loadCues(Object.keys(urls));
     }
   }
+  private ensureContext(): AudioContext | null {
+    if (this.context || this.disposed) return this.context;
+    try {
+      this.context = new AudioContext();
+      this.master = this.context.createGain();
+      this.master.gain.value = effectiveSfxGain(this.sfx, this.muted);
+      this.master.connect(this.context.destination);
+      if (this.rawBuffers.size > 0) void this.decodePendingRaw();
+    } catch { /* Audio is optional on unsupported devices. */ }
+    return this.context;
+  }
+  private async decodePendingRaw(): Promise<void> {
+    const context = this.context;
+    if (!context || this.disposed || this.rawBuffers.size === 0) return;
+    const entries = [...this.rawBuffers.entries()];
+    this.rawBuffers.clear();
+    await Promise.all(entries.map(async ([id, data]) => {
+      if (this.buffers.has(id) || this.decoding.has(id)) return;
+      this.decoding.add(id);
+      try {
+        const buffer = await context.decodeAudioData(data);
+        if (!this.disposed) this.buffers.set(id, buffer);
+      } catch { /* Missing/invalid audio must never break gameplay. */ }
+      finally { this.decoding.delete(id); }
+    }));
+  }
   unlock(): void {
     if (this.disposed) return;
-    if (this.context?.state === 'suspended') {
-      void this.context.resume().then(() => {
+    const context = this.ensureContext();
+    if (context?.state === 'suspended') {
+      void context.resume().then(() => {
         this.startHomeMusic();
         this.startCombatMusic();
       }).catch(() => {});
@@ -114,20 +138,26 @@ export class GameAudio {
     const prefix = `${school}_`;
     return this.loadCues(Object.keys(this.urls).filter(id => id.startsWith(prefix)));
   }
-  /** Lazily fetch & decode a specific set of cue IDs (idempotent). */
+  /** Lazily fetch (and decode once AudioContext is available) a specific set of cue IDs (idempotent). */
   async loadCues(ids: readonly string[]): Promise<void> {
-    const context = this.context;
-    if (!context) return;
+    if (typeof AudioContext === 'undefined') return;
     await Promise.all(ids.map(async (id) => {
-      if (this.buffers.has(id) || this.loading.has(id)) return;
+      if (this.buffers.has(id) || this.rawBuffers.has(id) || this.loading.has(id)) return;
       const url = this.urls[id];
       if (!url) return;
       this.loading.add(id);
       try {
         const response = await fetch(url, { signal: this.listeners.signal });
         if (!response.ok) return;
-        const buffer = await context.decodeAudioData(await response.arrayBuffer());
-        if (!this.disposed) this.buffers.set(id, buffer);
+        const data = await response.arrayBuffer();
+        if (this.disposed) return;
+        const context = this.context;
+        if (context) {
+          const buffer = await context.decodeAudioData(data);
+          if (!this.disposed) this.buffers.set(id, buffer);
+        } else {
+          this.rawBuffers.set(id, data);
+        }
       } catch { /* Missing audio must never prevent starting a run. */ }
       finally { this.loading.delete(id); }
     }));
@@ -292,7 +322,7 @@ export class GameAudio {
   reset(): void { this.stop(); this.last.clear(); this.variants.clear(); this.setBattleMusic(false); }
   destroy(): void {
     if (this.disposed) return;
-    this.disposed = true; this.listeners.abort(); this.reset(); this.buffers.clear();
+    this.disposed = true; this.listeners.abort(); this.reset(); this.buffers.clear(); this.rawBuffers.clear();
     this.homeMusicActive = false; this.pauseHomeMusic(true);
     if (this.homeMusic) { this.homeMusic.removeAttribute('src'); this.homeMusic.load(); this.homeMusic = null; }
     this.homeMusicUrl = '';
