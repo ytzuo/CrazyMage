@@ -1,4 +1,5 @@
 import { drawTidalWhale } from '../effects/TidalWhale.ts';
+import { prepareTempleTextures, WATER_ART } from '../art/WaterTextures.ts';
 import type Phaser from 'phaser';
 import { ARENA, PLAYER, type Direction } from '../config.ts';
 import type { Player } from '../entities/Player';
@@ -14,8 +15,18 @@ const track=(x:number,side:number)=>900+side*(350+115*Math.sin(x/310));
 export class TempleWater {
   time=0;
   private springs:(Direction & {life:number;tick:number})[]=[];
-  private ink?:Ink;
-  reset(){this.time=0;this.springs.length=0;this.ink?.destroy();this.ink=undefined;}
+  private lanesBuilt=false;
+  private laneView?:Ink;
+  private bubbles:Phaser.GameObjects.Image[]=[];
+  private chevrons:Phaser.GameObjects.Image[]=[];
+  private springViews:Phaser.GameObjects.Image[]=[];
+  reset(){
+    this.time=0;this.springs.length=0;
+    this.laneView?.destroy();this.laneView=undefined;this.lanesBuilt=false;
+    for(const b of this.bubbles)b.destroy();this.bubbles.length=0;
+    for(const c of this.chevrons)c.destroy();this.chevrons.length=0;
+    for(const s of this.springViews)s.destroy();this.springViews.length=0;
+  }
   spring(x:number,y:number){
     if(this.springs.length>=6)this.springs.shift();
     this.springs.push({x,y,life:5000,tick:1000});
@@ -27,38 +38,81 @@ export class TempleWater {
     const dot=(dir.x+dir.y*side*115/310*Math.cos(p.x/310))*side*this.flow;
     return dot===0?1:1+(dot>0?.35:-.2)*Math.abs(this.flow);
   }
+  private ensureSprites(scene:Phaser.Scene):void {
+    if(this.lanesBuilt)return;
+    this.lanesBuilt=true;
+    prepareTempleTextures(scene);
+    // Paint static sinusoidal current corridors once; never clear/redraw per frame.
+    const lanes=scene.add.graphics().setDepth(3);
+    for(const side of [-1,1]){
+      lanes.lineStyle(132,0x31bebe,.15).beginPath().moveTo(inset,track(inset,side));
+      for(let x=inset+32;x<W-inset;x+=32)lanes.lineTo(x,track(x,side));
+      lanes.strokePath();
+    }
+    this.laneView=lanes;
+    for(let i=0;i<24;i++){
+      const r=2+i%5;
+      this.bubbles.push(scene.add.image(0,0,WATER_ART.templeBubble).setDisplaySize(r*2.4,r*2.4).setAlpha(0.32).setDepth(3));
+    }
+    for(let i=0;i<36;i++){
+      this.chevrons.push(scene.add.image(0,0,WATER_ART.templeChevron).setDisplaySize(22,22).setAlpha(0.65).setDepth(3.1));
+    }
+    for(let i=0;i<6;i++){
+      this.springViews.push(scene.add.image(0,0,WATER_ART.templeSpring).setDisplaySize(224,224).setDepth(3.2).setVisible(false));
+    }
+  }
   update(scene:Phaser.Scene,dt:number,player:Player,paused:boolean,healing:number){
-    const g=(this.ink??=scene.add.graphics().setDepth(3)).clear();
-    for(let i=0;i<30;i++){
-      const x=140+i*619%2100, y=150+i*383%1500;
-      const phase=this.time*.001+i;
-      g.lineStyle(2,0x7ef3ec,.085).beginPath().moveTo(x-40,y)
-        .lineTo(x,y+9*Math.sin(phase)).lineTo(x+48,y-9).strokePath();
-      g.lineStyle(1,0x96ebef,.24).strokeCircle(x,y-(this.time*.027+i*23)%175,2+i%5);
-    }
-    if(!paused){
-      this.time+=dt;
-      for(const side of [-1,1]){
-        g.lineStyle(132,0x31bebe,.15).beginPath().moveTo(inset,track(inset,side));
-        for(let x=inset+32;x<W-inset;x+=32)g.lineTo(x,track(x,side));
-        g.strokePath();
-        const dir=side*Math.sign(this.flow),warn=this.time%15000>=13000;
-        for(let i=0;i<18;i++){
-          const x=inset+((i*122+2208+dir*(this.time%15000)*.12)%2208),y=track(x,side);
-          g.lineStyle(3,warn?0xffda85:0x79f7ed,.65).beginPath().moveTo(x-dir*16,y-11).lineTo(x,y).lineTo(x-dir*16,y+11).strokePath();
-        }
-      }
-    }
+    if(!paused) this.time+=dt;
     for(let i=this.springs.length-1;i>=0;i--){
       const p=this.springs[i];p.life-=dt;p.tick-=dt;
       if(p.tick<=0){
         p.tick+=1000;
         if(Math.hypot(player.view.x-p.x,player.view.y-p.y)<=102)player.health.heal(3*healing);
       }
-      g.fillStyle(0x40eeaa,.25).fillCircle(p.x,p.y,102);
-      g.lineStyle(3,0x88ffbd,.8).strokeCircle(p.x,p.y,102);
-      g.fillStyle(0xcaffdd,.96).fillRect(p.x-15,p.y-4,30,8).fillRect(p.x-4,p.y-15,8,30);
       if(p.life<=0)this.springs.splice(i,1);
+    }
+    if(!scene.textures || typeof scene.add.image!=='function') return;
+    this.ensureSprites(scene);
+    const cam=scene.cameras?.main?.worldView;
+    const cull=!!cam&&cam.width>0&&cam.height>0;
+    const minX=cull?cam.x-120:-Infinity,maxX=cull?cam.right+120:Infinity;
+    const minY=cull?cam.y-120:-Infinity,maxY=cull?cam.bottom+120:Infinity;
+
+    for(let i=0;i<this.bubbles.length;i++){
+      const bx=140+(i*619)%2100;
+      const by=150+(i*383)%1500-((this.time*.027+i*23)%175);
+      const b=this.bubbles[i];
+      const vis=bx>=minX&&bx<=maxX&&by>=minY&&by<=maxY;
+      b.setVisible(vis);
+      if(vis)b.setPosition(bx,by);
+    }
+    if(this.laneView)this.laneView.setVisible(!paused);
+    const warn=this.time%15000>=13000;
+    const tint=warn?0xffda85:0x79f7ed;
+    const flowSign=Math.sign(this.flow);
+    const shift=(this.time%15000)*.12;
+    let ci=0;
+    for(const side of [-1,1]){
+      const dir=side*flowSign;
+      const rot=dir<0?Math.PI:0;
+      for(let i=0;i<18;i++){
+        const ch=this.chevrons[ci++];
+        if(paused){ch.setVisible(false);continue;}
+        const x=inset+((i*122+2208+dir*shift)%2208);
+        const y=track(x,side);
+        const vis=x>=minX&&x<=maxX&&y>=minY&&y<=maxY;
+        ch.setVisible(vis);
+        if(vis)ch.setPosition(x,y).setRotation(rot).setTint(tint);
+      }
+    }
+    for(let i=0;i<this.springViews.length;i++){
+      const sv=this.springViews[i];
+      if(i<this.springs.length){
+        const p=this.springs[i];
+        sv.setPosition(p.x,p.y).setAlpha(Math.min(1,p.life/500)).setVisible(true);
+      }else{
+        sv.setVisible(false);
+      }
     }
   }
 }

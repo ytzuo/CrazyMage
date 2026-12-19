@@ -1,5 +1,6 @@
 import { LightningFlash, lightningFrame, lightningShapes } from '../effects/LightningFlash.ts';
-import { FireWall, fireFront, FIRE_HALF_ANGLE } from '../effects/FireWall.ts';
+import { fireFront, FIRE_HALF_ANGLE } from '../effects/FireWall.ts';
+import { FIRE_WALL_FRAMES, FIRE_WALL_TEX, prepareFireWallTexture } from '../art/WaterTextures';
 import { audioFor } from '../audio/GameAudio';
 import { IceZone } from '../spells/IceZone';
 import type { LightningChargeHit } from '../combat/LightningChargeHit';
@@ -11,12 +12,11 @@ import type { School } from '../upgrades/definitions';
 import { UltimateCharge } from './UltimateCharge';
 import { ultimateSpec, type UltimateSpec } from './definitions';
 interface Sequence { spec:UltimateSpec; x:number; y:number; enemies:EnemySystem; elapsed:number; next:number; aim:Direction; fireHits:number[][]; fireBlastHits:Set<number>[] }
-interface WallView { view: Phaser.GameObjects.Graphics; age: number; life: number; range: number; round: number }
+interface WallView { view: Phaser.GameObjects.Image; age: number; life: number; range: number; round: number; frameIndex: number }
 interface Visual {flash?:LightningFlash; view:Phaser.GameObjects.Image; age:number; life:number; size:number; ring:boolean }
 /** One bounded sequence at a time; snapshots and timers advance only with active game time. */
 export class UltimateSpell {
   readonly charge = new UltimateCharge();
-  private readonly flames = new FireWall();
   private wall?: WallView;
   private visuals:Visual[]=[];
   private sequence:Sequence|null=null;
@@ -25,7 +25,7 @@ export class UltimateSpell {
   casts=0;
   get effectCount():number{return this.visuals.length+Number(!!this.wall)+Number(!!this.iceZone)+Number(!!this.runner?.water?.surging);}
   constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit,private runner?:import('../spells/SpellRunner').SpellRunner){
-    prepareFireTextures(scene);prepareLightningTextures(scene);prepareIceTextures(scene);
+    prepareFireTextures(scene);prepareFireWallTexture(scene);prepareLightningTextures(scene);prepareIceTextures(scene);
   }
   configure(school:School | UltimateSpec,level=1):void{
     this.spec=typeof school==='string'?ultimateSpec(school,level):school;
@@ -97,11 +97,15 @@ export class UltimateSpell {
     if(spec.school==='lightning'&&enemies.anchorCount)enemies.damageAnchorsCircle(x,y,spec.radius,spec.damage);
     if(spec.school==='fire'){
       const round = seq.next - 1;
-      const view = this.wall?.view ?? this.scene.add.graphics().setDepth(8);
+      const frameIndex = round % FIRE_WALL_FRAMES.length;
+      const view = this.wall?.view ?? this.scene.add.image(x, y, FIRE_WALL_TEX, FIRE_WALL_FRAMES[frameIndex])
+        .setOrigin(42 / 384, 0.5)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(8);
       if (this.visuals.length >= 40) this.visuals.shift()!.view.destroy();
-      view.setPosition(x, y).setRotation(Math.atan2(seq.aim.y, seq.aim.x));
-      this.wall = { view, age: 0, life: spec.interval, range: spec.radius, round };
-      if (!round) this.flames.draw(view.clear(), fireFront(spec.radius, 0), 0, round);
+      view.setPosition(x, y).setRotation(Math.atan2(seq.aim.y, seq.aim.x)).setFlipY(round % 2 === 1);
+      this.wall = { view, age: 0, life: spec.interval, range: spec.radius, round, frameIndex };
+      if (!round) this.poseFireWall(this.wall, 0);
     }
     // Do not carry an old damage sequence into a newly spawned wave after clearing.
     if(!enemies.enemies.length)this.sequence=null;
@@ -165,6 +169,17 @@ export class UltimateSpell {
     }
     this.updateVisuals(delta);
   }
+  private poseFireWall(wall: WallView, progress: number): void {
+    const front = fireFront(wall.range, progress);
+    const scale = front / 290;
+    const frameIndex = (wall.round + Math.floor(wall.age / 65)) % FIRE_WALL_FRAMES.length;
+    if (frameIndex !== wall.frameIndex) {
+      wall.frameIndex = frameIndex;
+      wall.view.setFrame(FIRE_WALL_FRAMES[frameIndex]);
+    }
+    const alpha = Math.min(1, (1 - progress) * 8);
+    wall.view.setScale(scale, scale).setAlpha(alpha);
+  }
   updateVisuals(delta:number):void {
     const wall = this.wall;
     if (wall) {
@@ -176,7 +191,7 @@ export class UltimateSpell {
         wall.view.destroy();
         this.wall = undefined;
       } else {
-        this.flames.draw(wall.view.clear(), fireFront(wall.range, progress), progress, wall.round);
+        this.poseFireWall(wall, progress);
       }
     }
     for(let i=this.visuals.length-1;i>=0;i--){

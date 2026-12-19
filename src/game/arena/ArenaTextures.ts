@@ -10,6 +10,14 @@ export function arenaSigilKey(mapId: ArenaMapId): string {
   return `arena-sigil-${mapId}`;
 }
 
+export function arenaParapetHKey(mapId: ArenaMapId): string {
+  return `arena-parapet-h-${mapId}`;
+}
+
+export function arenaParapetVKey(mapId: ArenaMapId): string {
+  return `arena-parapet-v-${mapId}`;
+}
+
 export function crystalBaseKey(mapId: ArenaMapId): string {
   return `arena-crystal-base-${mapId}`;
 }
@@ -495,10 +503,23 @@ export function prepareArenaMapTextures(scene: Phaser.Scene, mapId: ArenaMapId):
   const size = ARENA.tile * 5;
   makeCanvas(scene, arenaFloorKey(mapId), size, size, c => paintPaperFloor(c, size, mapId));
   makeCanvas(scene, arenaSigilKey(mapId), 384, 384, c => paintBookplate(c, mapId));
+  const spec = ARENA_MAP_SPECS[mapId];
+  const parapetHex = '#' + spec.parapetColor.toString(16).padStart(6, '0');
+  makeCanvas(scene, arenaParapetHKey(mapId), 80, 18, c => {
+    c.strokeStyle = parapetHex;
+    c.globalAlpha = 0.28;
+    c.lineWidth = 1;
+    c.strokeRect(2.5, 2.5, 75, 13);
+  });
+  makeCanvas(scene, arenaParapetVKey(mapId), 18, 80, c => {
+    c.strokeStyle = parapetHex;
+    c.globalAlpha = 0.28;
+    c.lineWidth = 1;
+    c.strokeRect(2.5, 2.5, 13, 75);
+  });
 
   makeCanvas(scene, crystalBaseKey(mapId), 80, 96, c => paintCrystalBase(c, mapId));
 
-  const spec = ARENA_MAP_SPECS[mapId];
   for (const crystal of spec.crystals) {
     makeCanvas(scene, crystalSpireKey(mapId, crystal.color), 80, 96, c =>
       paintCrystalSpire(c, mapId, crystal.color),

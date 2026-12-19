@@ -1,4 +1,5 @@
-import { drawTidalWhale } from '../effects/TidalWhale.ts';
+import { prepareWaterTextures, WATER_ART } from '../art/WaterTextures.ts';
+import { prepareSharedPrimitives, SHARED_PIXEL_KEY } from '../art/SharedPrimitives.ts';
 import type Phaser from 'phaser';
 import { ARENA, PLAYER, type Direction as Point } from '../config.ts';
 import { isBoss } from '../enemies/roster.ts';
@@ -210,9 +211,14 @@ export class WaterSpell {
   private splashes: SplashFx[] = [];
   private surf: SurfState | null = null;
   private whale: WhaleUltimate | null = null;
-  private floor?: Phaser.GameObjects.Graphics;
-  private spray?: Phaser.GameObjects.Graphics;
-  private whaleFx?: Phaser.GameObjects.Graphics;
+  private readonly useSprites: boolean;
+  private floorPool: Phaser.GameObjects.Image[] = [];
+  private sprayPool: Phaser.GameObjects.Image[] = [];
+  private whalePool: Phaser.GameObjects.Image[] = [];
+  private floorUsed = 0;
+  private sprayUsed = 0;
+  private whaleUsed = 0;
+  private enemyBuf: Enemy[] = [];
   private scene: Phaser.Scene;
   private spec: WaterSpec;
 
@@ -222,6 +228,52 @@ export class WaterSpell {
     this.cue = cue;
     this.scene = scene;
     this.spec = spec;
+    this.useSprites = !!scene.textures && typeof scene.add?.image === 'function';
+    if (this.useSprites) {
+      prepareSharedPrimitives(scene);
+      prepareWaterTextures(scene);
+    }
+  }
+
+  private emitSprite(
+    layer: 'floor' | 'spray' | 'whale',
+    key: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    alpha: number,
+    rotation = 0,
+    tint?: number,
+    ox = 0.5,
+    oy = 0.5,
+  ): void {
+    const pool = layer === 'floor' ? this.floorPool : layer === 'spray' ? this.sprayPool : this.whalePool;
+    const idx = layer === 'floor' ? this.floorUsed++ : layer === 'spray' ? this.sprayUsed++ : this.whaleUsed++;
+    let img = pool[idx];
+    if (!img) {
+      const depth = layer === 'floor' ? 3.5 : layer === 'spray' ? 11 : 13.5;
+      img = this.scene.add.image(x, y, key).setDepth(depth);
+      pool.push(img);
+    } else if (img.texture.key !== key) {
+      img.setTexture(key);
+    }
+    img.setOrigin(ox, oy).setPosition(x, y).setDisplaySize(w, h).setRotation(rotation).setAlpha(alpha).setVisible(true);
+    if (tint !== undefined) img.setTint(tint);
+    else if (img.isTinted) img.clearTint();
+  }
+
+  private flushPools(): void {
+    for (let i = this.floorUsed; i < this.floorPool.length; i++) this.floorPool[i].setVisible(false);
+    for (let i = this.sprayUsed; i < this.sprayPool.length; i++) this.sprayPool[i].setVisible(false);
+    for (let i = this.whaleUsed; i < this.whalePool.length; i++) this.whalePool[i].setVisible(false);
+  }
+
+  private snapshotEnemies(sys: EnemySystem): Enemy[] {
+    const src = sys.enemies;
+    this.enemyBuf.length = src.length;
+    for (let i = 0; i < src.length; i++) this.enemyBuf[i] = src[i];
+    return this.enemyBuf;
   }
 
   get projectileCount(): number { return this.waves.length + this.droplets.length + this.pendingFollows.length; }
@@ -381,7 +433,9 @@ export class WaterSpell {
     pushOut = 0,
   ): void {
     if (sys.anchorCount) sys.damageAnchorsCircle(p.x, p.y, r, damage);
-    for (const e of [...sys.enemies]) {
+    const list = this.snapshotEnemies(sys);
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
       if (!live(e)) continue;
       const dx = e.view.x - p.x, dy = e.view.y - p.y, d = Math.hypot(dx, dy);
       if (d > r + e.spec.radius) continue;
@@ -624,7 +678,9 @@ export class WaterSpell {
       const gy = w.sy + (w.ty - w.sy) * u;
       const hitRadius = 96 * w.whaleScale;
       if (sys.anchorCount) sys.damageAnchorsCircle(gx, gy, hitRadius, w.spec.leapDamage);
-      for (const e of [...sys.enemies]) {
+      const list = this.snapshotEnemies(sys);
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
         if (!live(e) || w.leapHits.has(e.id)) continue;
         if (Math.hypot(e.view.x - gx, e.view.y - gy) > hitRadius + e.spec.radius) continue;
         w.leapHits.add(e.id);
@@ -653,7 +709,9 @@ export class WaterSpell {
       w.ringAge += dt;
       const progress = clamp(w.ringAge / w.ringDuration, 0, 1);
       const ringR = 40 + (w.ringMaxRadius - 40) * progress;
-      for (const e of [...sys.enemies]) {
+      const list = this.snapshotEnemies(sys);
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
         if (!live(e) || w.ringHits.has(e.id)) continue;
         const dx = e.view.x - w.tx, dy = e.view.y - w.ty, d = Math.hypot(dx, dy);
         if (Math.abs(d - ringR) > 46 + e.spec.radius) continue;
@@ -667,18 +725,28 @@ export class WaterSpell {
 
     // Phase 4 (2800..2800 + duration): dense-cluster targeting rainstorm every 0.3s, laying puddles.
     const stormRadius = Math.min(680, w.spec.radius * 1.45);
+    const stormR2 = stormRadius * stormRadius;
+    const clusterR2 = 115 * 115;
     while (w.age >= w.nextRainAge && w.nextRainAge < w.rainEndAge) {
       w.nextRainAge += w.spec.interval;
       const drops = w.spec.rainDrops;
       const candidates: { x: number; y: number; density: number }[] = [];
-      for (const e of sys.enemies) {
+      const enemies = sys.enemies;
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
         if (!live(e)) continue;
-        if (Math.hypot(e.view.x - w.tx, e.view.y - w.ty) > stormRadius) continue;
+        const edx = e.view.x - w.tx, edy = e.view.y - w.ty;
+        if (edx * edx + edy * edy > stormR2) continue;
         let density = 1;
-        for (const other of sys.enemies) {
-          if (other !== e && live(other) && distance(e.view, other.view) <= 115) density++;
+        const ex = e.view.x, ey = e.view.y;
+        for (let j = 0; j < enemies.length; j++) {
+          if (i === j) continue;
+          const other = enemies[j];
+          if (!live(other)) continue;
+          const ox = ex - other.view.x, oy = ey - other.view.y;
+          if (ox * ox + oy * oy <= clusterR2) density++;
         }
-        candidates.push({ x: e.view.x, y: e.view.y, density });
+        candidates.push({ x: ex, y: ey, density });
       }
       candidates.sort((a, b) => b.density - a.density);
       for (let i = 0; i < drops; i++) {
@@ -704,210 +772,94 @@ export class WaterSpell {
     }
   }
 
-  private drawWave(fx: Phaser.GameObjects.Graphics, w: TidalWave): void {
+  private drawWave(w: TidalWave): void {
     const progress = clamp(w.distance / Math.max(1, w.range), 0, 1);
     const width = (w.startWidth + (w.maxWidth - w.startWidth) * progress) * w.widthBoost;
-    const halfW = width * 0.5;
     const fade = progress > 0.85 ? (1 - progress) / 0.15 : 1;
-    const curve = Math.min(30, width * 0.17);
-    const thickness = Math.min(34, 14 + width * 0.11);
-    const boosted = w.boosted;
-
-    fx.save().translateCanvas(w.x, w.y).rotateCanvas(w.angle);
-
-    // Trailing dissipating water streaks behind the wave.
-    const trailLen = 36 + progress * 32;
-    for (let s = -2; s <= 2; s++) {
-      const y = (s / 2.4) * halfW;
-      const tailX = -curve * (s / 2.4) ** 2 - thickness * 0.7;
-      const wobble = Math.sin(this.time * 0.018 + s * 1.7) * 4;
-      fx.lineStyle(boosted ? 4.5 : 3.2, boosted ? 0x3ef0f5 : 0x1fc4db, 0.34 * fade);
-      fx.beginPath()
-        .moveTo(tailX, y)
-        .lineTo(tailX - trailLen * 0.55, y + wobble)
-        .lineTo(tailX - trailLen, y * 0.88 - wobble * 0.5)
-        .strokePath();
-    }
-
-    // Translucent cyan-blue rolling water body (curved arc band via polygon).
-    const segs = 14;
-    // Sample the same travelling crest for the body, inner lip and whitecap.
-    const phase = this.time * 0.012 + w.distance * 0.016;
-    const crest = (u: number) => 10 - curve * u * u +
-      (boosted ? 4 : 2.6) * Math.sin(10 * u - phase) * Math.cos(4 * u + phase * 0.45);
-    fx.fillStyle(boosted ? 0x1ee3e8 : 0x14b4d1, (boosted ? 0.68 : 0.56) * fade);
-    fx.beginPath();
-    for (let i = 0; i <= segs; i++) {
-      const u = -1 + (2 * i) / segs;
-      const x = crest(u);
-      const y = u * halfW;
-      if (i === 0) fx.moveTo(x, y);
-      else fx.lineTo(x, y);
-    }
-    for (let i = segs; i >= 0; i--) {
-      const u = -1 + (2 * i) / segs;
-      const backThick = thickness * (1 - 0.55 * u * u);
-      const x = crest(u) - backThick;
-      const y = u * halfW * 0.94;
-      fx.lineTo(x, y);
-    }
-    fx.closePath().fillPath();
-
-    // Inner bright turquoise sheen along the crest curl.
-    fx.lineStyle(boosted ? 6.5 : 5, boosted ? 0x7efffa : 0x5ae7f2, 0.65 * fade);
-    fx.beginPath();
-    for (let i = 0; i <= segs; i++) {
-      const u = -1 + (2 * i) / segs;
-      const x = crest(u) - 6;
-      const y = u * halfW * 0.94;
-      if (i === 0) fx.moveTo(x, y);
-      else fx.lineTo(x, y);
-    }
-    fx.strokePath();
-
-    // Leading curved white foam crest + froth beads flying off the tips.
-    fx.lineStyle(boosted ? 4.5 : 3.6, 0xefffff, 0.96 * fade);
-    fx.beginPath();
-    for (let i = 0; i <= segs; i++) {
-      const u = -1 + (2 * i) / segs;
-      const x = crest(u);
-      const y = u * halfW;
-      if (i === 0) fx.moveTo(x, y);
-      else fx.lineTo(x, y);
-    }
-    fx.strokePath();
-
-    // Flying water droplets peeling off the wave crest and wing tips.
-    fx.fillStyle(0xdcffff, 0.88 * fade);
-    for (let d = 0; d < 5; d++) {
-      const phase = ((this.time * 0.008 + d * 0.37) % 1);
-      const side = d % 2 === 0 ? 1 : -1;
-      const u = side * (0.45 + 0.52 * ((d * 0.29) % 1));
-      const bx = crest(u) - phase * 30 + 8 * Math.sin(phase * Math.PI);
-      const by = u * halfW + side * phase * 18;
-      fx.fillCircle(bx, by, (2.2 + (d % 3) * 0.9) * (1 - phase * 0.5));
-    }
-    fx.restore();
+    const depthLen = Math.max(64, Math.min(130, 68 + width * 0.34));
+    this.emitSprite(
+      'spray',
+      w.boosted ? WATER_ART.waveBoost : WATER_ART.wave,
+      w.x,
+      w.y,
+      depthLen,
+      width * 1.14,
+      fade,
+      w.angle,
+      undefined,
+      84 / 128,
+      0.5,
+    );
   }
 
-  private drawSurf(g: Phaser.GameObjects.Graphics, fx: Phaser.GameObjects.Graphics, surf: SurfState): void {
+  private drawSurf(surf: SurfState): void {
     const x = surf.phase === 'dashing' ? surf.x : surf.wx;
     const y = surf.phase === 'dashing' ? surf.y : surf.wy;
     const halfW = surf.width * 0.55;
     const boostGlow = surf.consumed > 0;
-
-    // Continuous glowing wake beneath the wave.
-    g.save().translateCanvas(x, y).rotateCanvas(surf.angle);
-    g.fillStyle(0x0ea9c9, 0.35).fillEllipse(-26, 0, 96, halfW * 1.45);
-    // Two diverging wakes. Length grows with travel, so the trail starts at the caster.
-    const wake = Math.min(surf.traveled, 132 + surf.consumed * 18);
-    for (let side = -1; side <= 1; side += 2) {
-      for (let j = 0; j < 8; j++) {
-        const t = j / 8, end = t + 0.125;
-        const lift = Math.sin(this.time * 0.022 - t * 8) * t * 5;
-        const y0 = side * (halfW * 0.52 + wake * t * 0.37);
-        g.lineStyle((9 + surf.consumed * 2) * (1 - t), boostGlow ? 0x64ffeb : 0x55ddff, 0.78 * (1 - t))
-          .lineBetween(-wake * t, y0, -wake * end, y0 + side * wake * 0.047);
-        fx.fillStyle(0xeaffff, 0.9 * (1 - t))
-          .fillCircle(x - surf.dx * wake * t - surf.dy * (y0 + lift), y - surf.dy * wake * t + surf.dx * (y0 + lift), 3.5 * (1 - t));
-      }
-    }
-    g.restore();
-
-    // Surging crest wave wrapping around the surfer.
-    fx.save().translateCanvas(x, y).rotateCanvas(surf.angle);
-    const curve = halfW * 0.45;
-    fx.fillStyle(boostGlow ? 0x26ecEE : 0x16bed9, 0.62);
-    fx.beginPath();
-    for (let i = 0; i <= 10; i++) {
-      const u = -1 + (2 * i) / 10;
-      const px = 26 - curve * u * u;
-      const py = u * halfW;
-      if (i === 0) fx.moveTo(px, py); else fx.lineTo(px, py);
-    }
-    for (let i = 10; i >= 0; i--) {
-      const u = -1 + (2 * i) / 10;
-      const px = 26 - curve * u * u - 30 * (1 - 0.5 * u * u);
-      const py = u * halfW * 0.92;
-      fx.lineTo(px, py);
-    }
-    fx.closePath().fillPath();
-    fx.lineStyle(5, 0xe8ffff, 0.96).beginPath();
-    for (let i = 0; i <= 10; i++) {
-      const u = -1 + (2 * i) / 10;
-      const px = 26 - curve * u * u;
-      const py = u * halfW;
-      if (i === 0) fx.moveTo(px, py); else fx.lineTo(px, py);
-    }
-    fx.strokePath();
-
-    // Surf foam beads along flanks.
-    fx.fillStyle(0xffffff, 0.85);
-    for (let i = 0; i < 6; i++) {
-      const side = i % 2 === 0 ? 1 : -1;
-      const t = ((this.time * 0.011 + i * 0.21) % 1);
-      fx.fillCircle(14 - t * 62, side * (halfW * (0.45 + t * 0.55)), 4.5 * (1 - t * 0.55));
-    }
-    fx.restore();
+    this.emitSprite(
+      'floor',
+      WATER_ART.pool,
+      x - surf.dx * 22,
+      y - surf.dy * 22,
+      110,
+      halfW * 1.65,
+      0.45,
+      surf.angle,
+      boostGlow ? 0x64ffeb : 0x55ddff,
+    );
+    this.emitSprite(
+      'spray',
+      boostGlow ? WATER_ART.waveBoost : WATER_ART.wave,
+      x + surf.dx * 12,
+      y + surf.dy * 12,
+      96,
+      halfW * 2.2,
+      0.95,
+      surf.angle,
+      undefined,
+      84 / 128,
+      0.5,
+    );
   }
 
-  private drawWhaleUltimate(
-    g: Phaser.GameObjects.Graphics,
-    fx: Phaser.GameObjects.Graphics,
-    wfx: Phaser.GameObjects.Graphics,
-    w: WhaleUltimate,
-  ): void {
-    // Deep-sea blue scene darkening overlay (fades in Phase 1, stays through Phase 3, fades out in Phase 4).
+  private drawWhaleUltimate(w: WhaleUltimate): void {
     const shadeAlpha = w.age < PHASE1_END
       ? 0.34 * (w.age / PHASE1_END)
       : w.age < PHASE3_END
         ? 0.34
         : 0.34 * Math.max(0, 1 - (w.age - PHASE3_END) / Math.max(800, w.spec.duration));
     if (shadeAlpha > 0.005) {
-      g.fillStyle(0x031a33, shadeAlpha).fillRect(0, 0, ARENA.width, ARENA.height);
+      this.emitSprite('floor', SHARED_PIXEL_KEY, ARENA.width / 2, ARENA.height / 2, ARENA.width, ARENA.height, shadeAlpha, 0, 0x031a33);
     }
 
-    // Phase 1: Deep-sea arrival (0..1000ms)
     if (w.age < PHASE1_END) {
       const p = w.age / PHASE1_END;
-      // Expanding huge water ripples around player & landing zone
       for (let i = 0; i < 3; i++) {
         const rp = (p + i * 0.33) % 1;
-        g.lineStyle(4, 0x7efeff, (1 - rp) * 0.8).strokeCircle(w.x, w.y, 45 + rp * 340);
+        const d = (45 + rp * 340) * 2;
+        this.emitSprite('floor', WATER_ART.ring, w.x, w.y, d, d, (1 - rp) * 0.8, 0, 0x7efeff);
       }
-      // Target impact rune ring telegraph
-      g.lineStyle(3, 0x52ebff, 0.55 * p).strokeCircle(w.tx, w.ty, w.spec.radius * (0.4 + 0.6 * p));
+      const td = w.spec.radius * (0.4 + 0.6 * p) * 2;
+      this.emitSprite('floor', WATER_ART.ring, w.tx, w.ty, td, td, 0.55 * p, 0, 0x52ebff);
 
-      // All field pools converging into the summon zone
-      for (const dp of w.draining) {
-        const ease = p * p;
+      const ease = p * p;
+      for (let i = 0; i < w.draining.length; i++) {
+        const dp = w.draining[i];
         const cx = dp.x + (w.x - dp.x) * ease;
         const cy = dp.y + (w.y - dp.y) * ease;
-        const cr = dp.radius * (1 - 0.72 * ease);
-        g.lineStyle(Math.max(4, cr * 0.28), 0x2fd9e8, 0.45 * (1 - ease * 0.4)).lineBetween(dp.x, dp.y, cx, cy);
-        g.fillStyle(0x16b7d4, 0.42 * (1 - ease * 0.4)).fillCircle(cx, cy, cr);
-        g.lineStyle(2, 0xa8ffff, 0.7 * (1 - ease * 0.3)).strokeCircle(cx, cy, cr);
+        const d = dp.radius * (1 - 0.72 * ease) * 2;
+        this.emitSprite('floor', WATER_ART.pool, cx, cy, d, d, 0.65 * (1 - ease * 0.4));
       }
 
-      // Fast-swimming giant whale shadow beneath the arena floor
-      const swimT = p;
       const px = -w.dy, py = w.dx;
-      const sway = Math.sin(swimT * Math.PI * 2) * 85;
-      const shx = w.sx - w.dx * 220 + (w.x - w.sx + w.dx * 160) * swimT + px * sway;
-      const shy = w.sy - w.dy * 220 + (w.y - w.sy + w.dy * 160) * swimT + py * sway;
-      drawTidalWhale(g, shx, shy, w.angle + Math.cos(swimT * Math.PI * 2) * 0.25, w.whaleLength * 0.92, 0.62 * Math.sin(swimT * Math.PI), true, w.age);
-
-      // Rising bubbles from the floor
-      for (let i = 0; i < 28; i++) {
-        const a = (i * 2.399) % tau;
-        const rad = 35 + ((i * 53) % Math.round(w.spec.radius));
-        const bx = w.x + Math.cos(a) * rad + (w.tx - w.x) * 0.45;
-        const by = w.y + Math.sin(a) * rad + (w.ty - w.y) * 0.45 - p * (110 + (i % 5) * 28);
-        fx.lineStyle(2, 0xb8ffff, 0.75 * (1 - p * 0.5)).strokeCircle(bx, by, 3 + (i % 6));
-      }
+      const sway = Math.sin(p * Math.PI * 2) * 85;
+      const shx = w.sx - w.dx * 220 + (w.x - w.sx + w.dx * 160) * p + px * sway;
+      const shy = w.sy - w.dy * 220 + (w.y - w.sy + w.dy * 160) * p + py * sway;
+      const wLen = w.whaleLength * 0.92;
+      this.emitSprite('floor', WATER_ART.whaleShadow, shx, shy, wLen * 1.28, wLen * 0.64, 0.62 * Math.sin(p * Math.PI), w.angle + Math.cos(p * Math.PI * 2) * 0.25);
     }
 
-    // Phase 2 (1000..2200ms) & Dive of Phase 3 (2200..2420ms)
     if (w.age >= PHASE1_END && w.age < SLAM_AT) {
       const isDive = w.age >= PHASE2_END;
       const t2 = clamp((w.age - PHASE1_END) / (PHASE2_END - PHASE1_END), 0, 1);
@@ -917,62 +869,47 @@ export class WaterSpell {
       const gy = w.sy + (w.ty - w.sy) * u;
       const height = isDive ? Math.sin(Math.PI * 0.86) * 215 * (1 - tDive * tDive) : Math.sin(t2 * Math.PI * 0.86) * 215;
 
-      // Ground shadow under breaching whale
-      drawTidalWhale(g, gx, gy + 14, w.angle, w.whaleLength * (0.9 - height * 0.0012), 0.42, true, w.age);
-      // Landing target warning ring brightening before slam
-      g.lineStyle(4, 0x7ffeff, isDive ? 0.95 : 0.45 + 0.3 * t2).strokeCircle(w.tx, w.ty, w.spec.radius);
-      g.fillStyle(0x16a8d4, isDive ? 0.22 : 0.08 * t2).fillCircle(w.tx, w.ty, w.spec.radius);
+      const sLen = w.whaleLength * (0.9 - height * 0.0012);
+      this.emitSprite('floor', WATER_ART.whaleShadow, gx, gy + 14, sLen * 1.28, sLen * 0.64, 0.42, w.angle);
+      this.emitSprite('floor', WATER_ART.pool, w.tx, w.ty, w.spec.radius * 2, w.spec.radius * 2, isDive ? 0.5 : 0.22 * t2);
+      this.emitSprite('floor', WATER_ART.ring, w.tx, w.ty, w.spec.radius * 2, w.spec.radius * 2, isDive ? 0.95 : 0.45 + 0.3 * t2, 0, 0x7ffeff);
 
-      // Breaching base foam collar at start
-      if (t2 < 0.35) {
-        const bp = t2 / 0.35;
-        fx.lineStyle(6, 0xdfffff, 1 - bp).strokeEllipse(w.sx + w.dx * 30, w.sy + w.dy * 30, 180 * (0.4 + bp), 90 * (0.4 + bp));
-      }
-
-      // Giant water whale arching in the sky!
       const pitchOffset = isDive ? 0.225 + 0.55 * tDive * tDive : (0.5 - t2) * -0.45;
       const visualAngle = w.angle + (w.dx >= 0 ? pitchOffset : -pitchOffset);
-      drawTidalWhale(wfx, gx, gy - height, visualAngle, w.whaleLength, 0.96, false, w.age);
+      this.emitSprite('whale', WATER_ART.whale, gx, gy - height, w.whaleLength * 1.28, w.whaleLength * 0.64, 0.96, visualAngle);
     }
 
-    // Phase 3 shatter spray right after slam (2420..2950ms)
     if (w.slammed && w.age < SLAM_AT + 560) {
       const st = clamp((w.age - SLAM_AT) / 560, 0, 1);
-      wfx.fillStyle(0x3adcf0, 0.44 * (1 - st)).fillCircle(w.tx, w.ty, w.spec.radius * (0.45 + 0.65 * st));
-      for (let i = 0; i < 24; i++) {
-        // Stagger the crown jets and draw each tail along its ballistic path.
+      const burstD = w.spec.radius * (0.45 + 0.65 * st) * 2;
+      this.emitSprite('whale', WATER_ART.pool, w.tx, w.ty, burstD, burstD, 0.55 * (1 - st), 0, 0x3adcf0);
+      for (let i = 0; i < 16; i++) {
         const t = st * (1 + (i % 5) * 0.065) - (i % 3) * 0.038;
         if (t < 0 || t >= 1) continue;
         const angle = i * 2.39996;
         const reach = w.spec.radius * (0.64 + (i % 7) * 0.072);
         const vx = Math.cos(angle) * reach, vy = Math.sin(angle) * reach * 0.73;
         const h = 105 + (i % 4) * 47;
-        const tail = Math.max(0, t - 0.135);
         const x = w.tx + vx * t, y = w.ty + vy * t - 4 * h * t * (1 - t);
-        const r = (5 + i % 6) * (1 - t * 0.6);
-        wfx.lineStyle(1.6 * r, 0x47e4ff, 0.66 * (1 - t))
-          .lineBetween(w.tx + vx * tail, w.ty + vy * tail - 4 * h * tail * (1 - tail), x, y);
-        wfx.fillStyle(0xeaffff, 0.95 * (1 - t)).fillCircle(x, y, r);
+        const sz = (14 + (i % 6) * 2.5) * (1 - t * 0.55);
+        this.emitSprite('whale', WATER_ART.droplet, x, y, sz, sz, 0.95 * (1 - t));
       }
     }
 
-    // Expanding tsunami ring
     if (w.ringAge >= 0 && w.ringAge < w.ringDuration) {
       const rp = clamp(w.ringAge / w.ringDuration, 0, 1);
-      const r = 40 + (w.ringMaxRadius - 40) * rp;
+      const d = (40 + (w.ringMaxRadius - 40) * rp) * 2;
       const a = 1 - rp * 0.82;
-      g.lineStyle(42 * (1 - rp * 0.4), 0x16a8da, 0.46 * a).strokeCircle(w.tx, w.ty, r);
-      fx.lineStyle(7, 0xd8ffff, 0.95 * a).strokeCircle(w.tx, w.ty, r);
+      this.emitSprite('floor', WATER_ART.ring, w.tx, w.ty, d, d, 0.92 * a, 0, 0xd8ffff);
     }
   }
 
   update(dt: number, sys: EnemySystem, origin: Point = { x: 1200, y: 900 }, rate = 1, player?: SurfRider): void {
     this.time += dt;
     this.cooldown = Math.max(0, this.cooldown - dt * rate);
-
-    const g = (this.floor ??= this.scene.add.graphics().setDepth(3.5)).clear();
-    const fx = (this.spray ??= this.scene.add.graphics().setDepth(11)).clear();
-    const wfx = (this.whaleFx ??= this.scene.add.graphics().setDepth(13.5)).clear();
+    this.floorUsed = 0;
+    this.sprayUsed = 0;
+    this.whaleUsed = 0;
 
     // Pending follow-up waves (双重浪涌)
     for (let i = this.pendingFollows.length - 1; i >= 0; i--) {
@@ -989,12 +926,13 @@ export class WaterSpell {
       const p = this.pools[i], s = p.spec;
       p.life -= dt;
       p.tick -= dt;
-      const alpha = Math.min(1, Math.max(0, p.life / 600));
-      g.fillStyle(0x069ab2, 0.32 * alpha).fillCircle(p.x, p.y, p.radius);
-      g.lineStyle(2, 0x6bffdf, 0.65 * alpha).strokeCircle(p.x, p.y, p.radius);
-      const ripple = ((this.time + p.id * 317) % 1600) / 1600;
-      g.lineStyle(1.8, 0xcaffff, 0.55 * alpha * Math.sin(Math.PI * ripple))
-        .strokeCircle(p.x, p.y, p.radius * ripple);
+      if (this.useSprites) {
+        const alpha = Math.min(1, Math.max(0, p.life / 600));
+        this.emitSprite('floor', WATER_ART.pool, p.x, p.y, p.radius * 2, p.radius * 2, alpha);
+        const ripple = ((this.time + p.id * 317) % 1600) / 1600;
+        const rd = p.radius * ripple * 2;
+        if (rd > 6) this.emitSprite('floor', WATER_ART.ring, p.x, p.y, rd, rd, 0.42 * alpha * Math.sin(Math.PI * ripple), 0, 0xcaffff);
+      }
       if (s.pull > 0) {
         for (const e of sys.enemies) {
           if (live(e) && distance(p, e.view) < p.radius + 65) this.pull(e, p, (s.pull * dt) / 1000);
@@ -1003,7 +941,7 @@ export class WaterSpell {
       if (p.tick <= 0) {
         p.tick += 500;
         this.area(sys, p, p.radius, s.tick, 'derived');
-        if (sys.combatStopped) return;
+        if (sys.combatStopped) { if (this.useSprites) this.flushPools(); return; }
       }
       if (p.life <= 0) this.pools.splice(i, 1);
     }
@@ -1012,8 +950,8 @@ export class WaterSpell {
     for (let i = this.waves.length - 1; i >= 0; i--) {
       const w = this.waves[i];
       if (!this.stepWave(w, dt, sys)) this.waves.splice(i, 1);
-      else this.drawWave(fx, w);
-      if (sys.combatStopped) return;
+      else if (this.useSprites) this.drawWave(w);
+      if (sys.combatStopped) { if (this.useSprites) this.flushPools(); return; }
     }
 
     // Advance splash droplets (飞溅)
@@ -1030,30 +968,28 @@ export class WaterSpell {
         if (distance(d, e.view) > e.spec.radius + 10) continue;
         hit = true;
         sys.hit(e, d.damage, { x: d.dx, y: d.dy }, 'spell', null, true, null, false, false, 'derived');
-        if (sys.combatStopped) return;
+        if (sys.combatStopped) { if (this.useSprites) this.flushPools(); return; }
         break;
       }
       if (hit || d.life <= 0) {
         this.droplets.splice(i, 1);
-      } else {
-        const a = d.life / d.maxLife;
-        fx.fillStyle(0x62f2ff, 0.85 * a).fillCircle(d.x, d.y, 5.5);
-        fx.fillStyle(0xffffff, 0.95 * a).fillCircle(d.x + d.dx * 2, d.y + d.dy * 2, 2.5);
+      } else if (this.useSprites) {
+        this.emitSprite('spray', WATER_ART.droplet, d.x, d.y, 15, 15, 0.9 * (d.life / d.maxLife));
       }
     }
 
     // Advance E skill surf dash (踏浪而行)
     if (this.surf) {
       this.stepSurf(dt, sys, player);
-      if (this.surf) this.drawSurf(g, fx, this.surf);
-      if (sys.combatStopped) return;
+      if (this.surf && this.useSprites) this.drawSurf(this.surf);
+      if (sys.combatStopped) { if (this.useSprites) this.flushPools(); return; }
     }
 
     // Advance Q ultimate whale (海神降临)
     if (this.whale) {
       this.stepWhale(dt, sys);
-      if (this.whale) this.drawWhaleUltimate(g, fx, wfx, this.whale);
-      if (sys.combatStopped) return;
+      if (this.whale && this.useSprites) this.drawWhaleUltimate(this.whale);
+      if (sys.combatStopped) { if (this.useSprites) this.flushPools(); return; }
     }
 
     // Advance falling raindrops (暴雨 & Q Phase 4 storm)
@@ -1066,20 +1002,21 @@ export class WaterSpell {
         this.addSplash(r.x, r.y, r.radius * 0.85, 240, 'drop');
         if (r.makePool) deposit(this.pools, r, r.spec);
         this.area(sys, r, r.radius, r.damage, r.channel, r.source);
-        if (sys.combatStopped) return;
-      } else {
+        if (sys.combatStopped) { if (this.useSprites) this.flushPools(); return; }
+      } else if (this.useSprites) {
         const dropY = r.y - (1 - p) * 240;
-        g.lineStyle(2, 0x7efeff, 0.55 * p).strokeCircle(r.x, r.y, r.radius * (0.35 + 0.65 * p));
-        fx.lineStyle(4, 0x3adff5, 0.78).lineBetween(r.x, dropY - 26, r.x, dropY);
-        fx.fillStyle(0xe8ffff, 0.95).fillCircle(r.x, dropY, 5.5);
+        const rd = r.radius * (0.35 + 0.65 * p) * 2;
+        this.emitSprite('floor', WATER_ART.ring, r.x, r.y, rd, rd, 0.55 * p, 0, 0x7efeff);
+        this.emitSprite('spray', WATER_ART.rainLine, r.x, dropY - 12, 16, 40, 0.9);
       }
     }
 
     // Advance splash visual decay
-    this.stepSplashes(dt, g, fx);
+    this.stepSplashes(dt);
+    if (this.useSprites) this.flushPools();
   }
 
-  private stepSplashes(dt: number, g: Phaser.GameObjects.Graphics, fx: Phaser.GameObjects.Graphics): void {
+  private stepSplashes(dt: number): void {
     for (let i = this.splashes.length - 1; i >= 0; i--) {
       const sp = this.splashes[i];
       sp.age += dt;
@@ -1087,33 +1024,30 @@ export class WaterSpell {
         this.splashes.splice(i, 1);
         continue;
       }
+      if (!this.useSprites) continue;
       const t = sp.age / sp.life;
       const a = 1 - t;
       if (sp.kind === 'break') {
-        // Wave breaks to both flanks into spraying water droplets
         const px = -Math.sin(sp.angle), py = Math.cos(sp.angle);
         const dx = Math.cos(sp.angle), dy = Math.sin(sp.angle);
-        for (let k = -4; k <= 4; k++) {
+        for (let k = -3; k <= 3; k++) {
           if (k === 0) continue;
           const side = Math.sign(k);
-          const spread = (Math.abs(k) / 4) * sp.radius * (0.7 + 0.75 * t);
-          const fwd = (1 - Math.abs(k) / 5) * 26 * t;
-          const sx = sp.x + px * side * spread + dx * fwd;
-          const sy = sp.y + py * side * spread + dy * fwd;
-          fx.fillStyle(k % 2 === 0 ? 0xdfffff : 0x3ce8f5, 0.9 * a).fillCircle(sx, sy, (6.5 - Math.abs(k) * 0.7) * a);
+          const spread = (Math.abs(k) / 3) * sp.radius * (0.7 + 0.75 * t);
+          const fwd = (1 - Math.abs(k) / 4) * 26 * t;
+          const sz = (14 - Math.abs(k) * 1.4) * a;
+          this.emitSprite('spray', WATER_ART.droplet, sp.x + px * side * spread + dx * fwd, sp.y + py * side * spread + dy * fwd, sz, sz, 0.9 * a);
         }
       } else if (sp.kind === 'ring') {
-        g.lineStyle(5, 0xa8ffff, 0.88 * a).strokeCircle(sp.x, sp.y, sp.radius * (0.45 + 0.65 * t));
+        const d = sp.radius * (0.45 + 0.65 * t) * 2;
+        this.emitSprite('floor', WATER_ART.ring, sp.x, sp.y, d, d, 0.88 * a, 0, 0xa8ffff);
       } else if (sp.kind === 'burst') {
-        g.fillStyle(0x22cde0, 0.28 * a).fillCircle(sp.x, sp.y, sp.radius * (0.55 + 0.5 * t));
-        fx.lineStyle(6, 0xd8ffff, 0.95 * a).strokeCircle(sp.x, sp.y, sp.radius * (0.4 + 0.68 * t));
-        for (let k = 0; k < 12; k++) {
-          const ang = (tau * k) / 12 + sp.angle;
-          const d = sp.radius * (0.3 + 0.85 * t);
-          fx.fillStyle(0xe8ffff, 0.9 * a).fillCircle(sp.x + Math.cos(ang) * d, sp.y + Math.sin(ang) * d, 5.5 * a);
-        }
+        const d = sp.radius * (0.5 + 0.55 * t) * 2;
+        this.emitSprite('floor', WATER_ART.pool, sp.x, sp.y, d, d, 0.45 * a, 0, 0x22cde0);
+        this.emitSprite('spray', WATER_ART.ring, sp.x, sp.y, d, d, 0.95 * a, 0, 0xd8ffff);
       } else {
-        g.lineStyle(3, 0xb6ffff, 0.85 * a).strokeCircle(sp.x, sp.y, sp.radius * (0.3 + 0.8 * t));
+        const d = sp.radius * (0.3 + 0.8 * t) * 2;
+        this.emitSprite('floor', WATER_ART.ring, sp.x, sp.y, d, d, 0.85 * a, 0, 0xb6ffff);
       }
     }
   }
@@ -1121,24 +1055,29 @@ export class WaterSpell {
   updateVisuals(delta: number): void {
     if (this.surf?.player) this.surf.player.invulnerable = false;
     this.surf = null;
-    if (!this.floor || !this.spray) return;
-    this.floor.clear();
-    this.spray.clear();
-    this.whaleFx?.clear();
+    if (!this.useSprites) {
+      this.stepSplashes(delta);
+      return;
+    }
+    this.floorUsed = 0;
+    this.sprayUsed = 0;
+    this.whaleUsed = 0;
     for (const p of this.pools) {
       const alpha = Math.min(1, Math.max(0, p.life / 600));
-      this.floor.fillStyle(0x069ab2, 0.32 * alpha).fillCircle(p.x, p.y, p.radius);
-      this.floor.lineStyle(2, 0x6bffdf, 0.65 * alpha).strokeCircle(p.x, p.y, p.radius);
+      this.emitSprite('floor', WATER_ART.pool, p.x, p.y, p.radius * 2, p.radius * 2, alpha);
     }
-    this.stepSplashes(delta, this.floor, this.spray);
+    this.stepSplashes(delta);
+    this.flushPools();
   }
 
   reset(): void {
     this.endSurf();
-    this.floor?.destroy();
-    this.spray?.destroy();
-    this.whaleFx?.destroy();
-    this.floor = this.spray = this.whaleFx = undefined;
+    for (const img of this.floorPool) img.destroy();
+    for (const img of this.sprayPool) img.destroy();
+    for (const img of this.whalePool) img.destroy();
+    this.floorPool.length = this.sprayPool.length = this.whalePool.length = 0;
+    this.floorUsed = this.sprayUsed = this.whaleUsed = 0;
+    this.enemyBuf.length = 0;
     this.waves.length = 0;
     this.pools.length = 0;
     this.pendingFollows.length = 0;

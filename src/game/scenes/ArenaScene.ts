@@ -2,7 +2,8 @@ import { preloadInkbook, installInkbook } from '../../../assets/inkbook/install'
 import { prepareFoundryAttackTextures } from '../art/FoundryAttackTextures';
 import { prepareFoundryTextures } from '../art/FoundryTextures';
 import { ArenaInteractables } from '../arena/ArenaInteractables';
-import { arenaFloorKey, arenaSigilKey, prepareArenaMapTextures } from '../arena/ArenaTextures';
+import { arenaFloorKey, arenaParapetHKey, arenaParapetVKey, arenaSigilKey, prepareArenaMapTextures } from '../arena/ArenaTextures';
+import { prepareSharedPrimitives, SHARED_PIXEL_KEY } from '../art/SharedPrimitives';
 import { ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../arena/maps';
 import { GameAudio, attachAudio, detachAudio } from '../audio/GameAudio';
 import { soundUrls, themeUrl, battleMusicUrl, bossMusicUrl } from '../audio/assets';
@@ -47,7 +48,9 @@ export class ArenaScene extends Phaser.Scene {
   private gender: CharacterGender = 'male';
   private floorTile: Phaser.GameObjects.TileSprite | null = null;
   private sigilImage: Phaser.GameObjects.Image | null = null;
-  private perimeterGraphics: Phaser.GameObjects.Graphics | null = null;
+  private outerShades: Phaser.GameObjects.Image[] = [];
+  private parapetTiles: Phaser.GameObjects.TileSprite[] = [];
+  private borderLines: Phaser.GameObjects.Image[] = [];
   private interactables!: ArenaInteractables;
   private hudElapsed = 0;
   private enemies!: EnemySystem;
@@ -283,12 +286,17 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private drawArena(mapId: ArenaMapId): void {
+    prepareSharedPrimitives(this);
     prepareArenaMapTextures(this, mapId);
     const spec = ARENA_MAP_SPECS[mapId];
     const floorKey = arenaFloorKey(mapId);
     const sigilKey = arenaSigilKey(mapId);
+    const parapetHKey = arenaParapetHKey(mapId);
+    const parapetVKey = arenaParapetVKey(mapId);
     const centerX = ARENA.width / 2;
     const centerY = ARENA.height / 2;
+    const innerW = ARENA.width - ARENA.inset * 2;
+    const innerH = ARENA.height - ARENA.inset * 2;
 
     if (!this.floorTile) {
       this.floorTile = this.add.tileSprite(0, 0, ARENA.width, ARENA.height, floorKey).setOrigin(0).setDepth(0);
@@ -302,29 +310,50 @@ export class ArenaScene extends Phaser.Scene {
       this.sigilImage.setTexture(sigilKey).clearTint().setAlpha(1);
     }
 
-    // Arena boundary stone parapet & arcane ward perimeter
-    if (!this.perimeterGraphics) {
-      this.perimeterGraphics = this.add.graphics().setDepth(2);
+    // Arena boundary stone parapet & arcane ward perimeter built from cached textures instead of a persistent Graphics command buffer.
+    if (this.outerShades.length === 0) {
+      const shadeSpecs: [number, number, number, number][] = [
+        [0, 0, ARENA.width, ARENA.inset],
+        [0, ARENA.height - ARENA.inset, ARENA.width, ARENA.inset],
+        [0, ARENA.inset, ARENA.inset, innerH],
+        [ARENA.width - ARENA.inset, ARENA.inset, ARENA.inset, innerH],
+      ];
+      for (const [x, y, w, h] of shadeSpecs) {
+        this.outerShades.push(
+          this.add.image(x, y, SHARED_PIXEL_KEY).setOrigin(0).setDisplaySize(w, h).setAlpha(0.8).setDepth(2),
+        );
+      }
+      this.parapetTiles.push(
+        this.add.tileSprite(ARENA.inset, ARENA.inset - 20, innerW, 18, parapetHKey).setOrigin(0).setDepth(2),
+        this.add.tileSprite(ARENA.inset, ARENA.height - ARENA.inset + 2, innerW, 18, parapetHKey).setOrigin(0).setDepth(2),
+        this.add.tileSprite(ARENA.inset - 20, ARENA.inset, 18, innerH, parapetVKey).setOrigin(0).setDepth(2),
+        this.add.tileSprite(ARENA.width - ARENA.inset + 2, ARENA.inset, 18, innerH, parapetVKey).setOrigin(0).setDepth(2),
+      );
+      const borderSpecs: [number, number, number, number, number, number][] = [
+        [ARENA.inset, ARENA.inset, innerW, 3, 0.56, 0],
+        [ARENA.inset, ARENA.height - ARENA.inset - 3, innerW, 3, 0.56, 0],
+        [ARENA.inset, ARENA.inset, 3, innerH, 0.56, 0],
+        [ARENA.width - ARENA.inset - 3, ARENA.inset, 3, innerH, 0.56, 0],
+        [ARENA.inset + 6, ARENA.inset + 6, innerW - 12, 1, 0.26, 1],
+        [ARENA.inset + 6, ARENA.height - ARENA.inset - 7, innerW - 12, 1, 0.26, 1],
+        [ARENA.inset + 6, ARENA.inset + 6, 1, innerH - 12, 0.26, 1],
+        [ARENA.width - ARENA.inset - 7, ARENA.inset + 6, 1, innerH - 12, 0.26, 1],
+      ];
+      for (const [x, y, w, h, alpha] of borderSpecs) {
+        this.borderLines.push(
+          this.add.image(x, y, SHARED_PIXEL_KEY).setOrigin(0).setDisplaySize(w, h).setAlpha(alpha).setDepth(2),
+        );
+      }
     } else {
-      this.perimeterGraphics.clear();
+      this.parapetTiles[0].setTexture(parapetHKey);
+      this.parapetTiles[1].setTexture(parapetHKey);
+      this.parapetTiles[2].setTexture(parapetVKey);
+      this.parapetTiles[3].setTexture(parapetVKey);
     }
-    const ground = this.perimeterGraphics;
-    ground.fillStyle(spec.outerShadeColor, 0.8)
-      .fillRect(0, 0, ARENA.width, ARENA.inset)
-      .fillRect(0, ARENA.height - ARENA.inset, ARENA.width, ARENA.inset)
-      .fillRect(0, 0, ARENA.inset, ARENA.height)
-      .fillRect(ARENA.width - ARENA.inset, 0, ARENA.inset, ARENA.height);
-    ground.lineStyle(1, spec.parapetColor, 0.28);
-    for (let x = ARENA.inset; x < ARENA.width - ARENA.inset; x += 80) {
-      ground.strokeRect(x + 2, ARENA.inset - 18, 76, 14);
-      ground.strokeRect(x + 2, ARENA.height - ARENA.inset + 4, 76, 14);
+    for (const shade of this.outerShades) shade.setTint(spec.outerShadeColor);
+    for (let i = 0; i < this.borderLines.length; i++) {
+      this.borderLines[i].setTint(i < 4 ? spec.borderColor : spec.innerBorderColor);
     }
-    for (let y = ARENA.inset; y < ARENA.height - ARENA.inset; y += 80) {
-      ground.strokeRect(ARENA.inset - 18, y + 2, 14, 76);
-      ground.strokeRect(ARENA.width - ARENA.inset + 4, y + 2, 14, 76);
-    }
-    ground.lineStyle(3, spec.borderColor, 0.56).strokeRect(ARENA.inset, ARENA.inset, ARENA.width - ARENA.inset * 2, ARENA.height - ARENA.inset * 2);
-    ground.lineStyle(1, spec.innerBorderColor, 0.26).strokeRect(ARENA.inset + 6, ARENA.inset + 6, ARENA.width - (ARENA.inset + 6) * 2, ARENA.height - (ARENA.inset + 6) * 2);
     this.cameras?.main?.setBackgroundColor(spec.bgHex);
   }
 
