@@ -26,6 +26,12 @@ export class EnemyLocomotion {
   facing = 1;
   private dx = 1;
   private dy = 0;
+  private lastFlipX: boolean | null = null;
+  private lastTintMode = -1;
+  private lastTintTL = 0;
+  private lastTintTR = 0;
+  private lastTintBL = 0;
+  private lastTintBR = 0;
   private readonly layout;
   private readonly armLayout: EnemyArmLayout | null;
   private readonly focusLayout: EnemyFocusLayout | null;
@@ -201,6 +207,9 @@ export class EnemyLocomotion {
     const logicalScaleX = pose.scaleX * ENEMY_ART_RES;
     const logicalScaleY = pose.scaleY * ENEMY_ART_RES;
 
+    const flipChanged = pose.flipX !== this.lastFlipX;
+    this.lastFlipX = pose.flipX;
+
     if (this.layout) {
       const { layout } = this;
       const activeWalk = pose.legsLocked ? 0 : this.amount;
@@ -212,10 +221,13 @@ export class EnemyLocomotion {
         const spread = (i === 0 ? -1 : 1) * pose.legSpread;
         const x = (pivot - 64 + spread) * flip * logicalScaleX + step * activeWalk * this.dx * pose.legStrideX;
         const y = (layout.y - 64) * logicalScaleY + step * activeWalk * this.dy * pose.legStrideY - lift * pose.legLiftScale;
-        const origin = (pivot - (i === 0 ? layout.left : layout.right)) / layout.width;
-        leg.setOrigin(pose.flipX ? 1 - origin : origin, (LEG_OVERLAP * ENEMY_ART_RES) / leg.height);
+        if (flipChanged) {
+          const origin = (pivot - (i === 0 ? layout.left : layout.right)) / layout.width;
+          leg.setOrigin(pose.flipX ? 1 - origin : origin, (LEG_OVERLAP * ENEMY_ART_RES) / leg.height);
+          leg.setFlipX(pose.flipX);
+        }
         leg.setPosition(body.x + x * cos - y * sin, body.y + x * sin + y * cos + pose.bob);
-        leg.setScale(body.scaleX, body.scaleY).setFlipX(pose.flipX);
+        leg.setScale(body.scaleX, body.scaleY);
         leg.setRotation(pose.legsLocked ? body.rotation : body.rotation + step * activeWalk * pose.legSwingScale * flip);
       }
     }
@@ -227,26 +239,32 @@ export class EnemyLocomotion {
         const isLeft = i === 0;
         const px = isLeft ? al.leftPivotX : al.rightPivotX;
         const py = isLeft ? al.leftPivotY : al.rightPivotY;
-        const ox = px / 128;
-        const oy = py / 128;
         const ax = (px - 64 + (isLeft ? pose.leftArmX : pose.rightArmX)) * flip * logicalScaleX;
         const ay = (py - 64 + (isLeft ? pose.leftArmY : pose.rightArmY)) * logicalScaleY;
         const armRot = (isLeft ? pose.leftArmRotation : pose.rightArmRotation) * flip;
-        arm.setOrigin(pose.flipX ? 1 - ox : ox, oy);
+        if (flipChanged) {
+          const ox = px / 128;
+          const oy = py / 128;
+          arm.setOrigin(pose.flipX ? 1 - ox : ox, oy);
+          arm.setFlipX(pose.flipX);
+        }
         arm.setPosition(body.x + ax * cos - ay * sin, body.y + ax * sin + ay * cos);
-        arm.setScale(body.scaleX * pose.armScaleX, body.scaleY * pose.armScaleY).setFlipX(pose.flipX);
+        arm.setScale(body.scaleX * pose.armScaleX, body.scaleY * pose.armScaleY);
         arm.setRotation(body.rotation + armRot);
       }
     }
 
     if (this.focus && this.focusLayout) {
-      const ox = this.focusLayout.pivotX / 128;
-      const oy = this.focusLayout.pivotY / 128;
       const lx = (this.focusLayout.pivotX - 64) * flip * logicalScaleX;
       const ly = (this.focusLayout.pivotY - 64) * logicalScaleY;
-      this.focus.setOrigin(pose.flipX ? 1 - ox : ox, oy);
+      if (flipChanged) {
+        const ox = this.focusLayout.pivotX / 128;
+        const oy = this.focusLayout.pivotY / 128;
+        this.focus.setOrigin(pose.flipX ? 1 - ox : ox, oy);
+        this.focus.setFlipX(pose.flipX);
+      }
       this.focus.setPosition(body.x + lx * cos - ly * sin + pose.focusX, body.y + lx * sin + ly * cos + pose.focusY);
-      this.focus.setScale(body.scaleX * pose.focusScaleX, body.scaleY * pose.focusScaleY).setFlipX(pose.flipX);
+      this.focus.setScale(body.scaleX * pose.focusScaleX, body.scaleY * pose.focusScaleY);
       this.focus.setRotation(body.rotation + pose.focusRotation);
     }
 
@@ -254,15 +272,23 @@ export class EnemyLocomotion {
     this.syncTint(body);
   }
 
+  private applyPartTint(img: Phaser.GameObjects.Image, mode: number, tl: number, tr: number, bl: number, br: number): void {
+    if (mode === 2) img.setTintFill(tl, tr, bl, br);
+    else if (mode === 1) img.setTint(tl, tr, bl, br);
+    else img.clearTint();
+  }
+
   syncTint(body: Phaser.GameObjects.Image): void {
-    const sync = (img: Phaser.GameObjects.Image): void => {
-      if (body.tintFill) img.setTintFill(body.tintTopLeft, body.tintTopRight, body.tintBottomLeft, body.tintBottomRight);
-      else if (body.isTinted) img.setTint(body.tintTopLeft, body.tintTopRight, body.tintBottomLeft, body.tintBottomRight);
-      else img.clearTint();
-    };
-    for (const leg of this.legs) sync(leg);
-    for (const arm of this.arms) sync(arm);
-    for (const seg of this.wormSegments) sync(seg);
-    if (this.focus) sync(this.focus);
+    const mode = body.tintFill ? 2 : body.isTinted ? 1 : 0;
+    const tl = body.tintTopLeft, tr = body.tintTopRight, bl = body.tintBottomLeft, br = body.tintBottomRight;
+    if (mode === this.lastTintMode && (mode === 0 || (tl === this.lastTintTL && tr === this.lastTintTR && bl === this.lastTintBL && br === this.lastTintBR))) {
+      return;
+    }
+    this.lastTintMode = mode;
+    this.lastTintTL = tl; this.lastTintTR = tr; this.lastTintBL = bl; this.lastTintBR = br;
+    for (let i = 0; i < this.legs.length; i++) this.applyPartTint(this.legs[i], mode, tl, tr, bl, br);
+    for (let i = 0; i < this.arms.length; i++) this.applyPartTint(this.arms[i], mode, tl, tr, bl, br);
+    for (let i = 0; i < this.wormSegments.length; i++) this.applyPartTint(this.wormSegments[i], mode, tl, tr, bl, br);
+    if (this.focus) this.applyPartTint(this.focus, mode, tl, tr, bl, br);
   }
 }

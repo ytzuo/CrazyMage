@@ -9,6 +9,7 @@ import type { EnemyVariant } from '../enemies/variants';
 import type { School } from '../upgrades/definitions';
 interface Mote { view:Phaser.GameObjects.Image; age:number; life:number; vx:number; vy:number; size:number; grow:number; spin:number }
 export const SCHOOL_COLOR:Record<School,number>={fire:0xffb36a,ice:0xa4eaff,lightning:0xeee3a0,water:0x56efdc};
+const reducedMotionMedia = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null : null;
 /** Cosmetic only: at most 96 images, lifetime ≤650 ms, active game time. */
 export class CombatEffects {
   static readonly limit=96;
@@ -372,7 +373,7 @@ export class CombatEffects {
   }
   /** Ultra-brief camera micro-shake; respects system reduced-motion preference and scene pause clock. */
   shake(duration:number,intensity:number):void {
-    if(typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    if(reducedMotionMedia?.matches)return;
     this.scene.cameras?.main?.shake(duration,intensity,false);
   }
   update(delta:number):void{

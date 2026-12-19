@@ -57,88 +57,88 @@ interface PathSample {
   shrink: number;
 }
 
+const sampleBuf: PathSample = { x: 0, y: 0, angle: 0, visible: false, shrink: 0 };
+const rawXBuf = new Float64Array(WORM_SEGMENT_COUNT);
+const rawYBuf = new Float64Array(WORM_SEGMENT_COUNT);
+const stretchBuf = new Float64Array(WORM_SEGMENT_COUNT);
+
+export function createWormPoseOutput(): WormPoseOutput {
+  const seg = (): WormSegmentTransform => ({ visible: false, x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, flipY: false });
+  return {
+    holeVisible: false, holeX: 0, holeY: 0, holeScale: 0,
+    shadowVisible: true, shadowScaleX: 1, shadowScaleY: 1,
+    segments: [seg(), seg(), seg(), seg(), seg()],
+  };
+}
+
 /** Smooth flat-ground -> 90° downward arc -> vertical tunnel path for HEAD-FIRST burrowing. */
-function sampleDivePath(u: number, dir: 1 | -1, holeX: number, holeY: number): PathSample {
+function sampleDivePath(u: number, dir: 1 | -1, holeX: number, holeY: number, out: PathSample): PathSample {
   const R = 10;
   const arcLen = (Math.PI / 2) * R;
   const cx = holeX - dir * R;
   if (u <= 0) {
-    // Flat crawling approach lifting slightly only right at the rim before plunging head-first
     const rimLift = Math.exp(u / 14) * 5;
-    return {
-      x: cx + dir * u,
-      y: GROUND_Y - rimLift,
-      angle: dir > 0 ? 0 : Math.PI,
-      visible: true,
-      shrink: 1,
-    };
+    out.x = cx + dir * u;
+    out.y = GROUND_Y - rimLift;
+    out.angle = dir > 0 ? 0 : Math.PI;
+    out.visible = true;
+    out.shrink = 1;
+    return out;
   }
   if (u <= arcLen) {
     const theta = (u / arcLen) * (Math.PI / 2);
-    return {
-      x: cx + dir * Math.sin(theta) * R,
-      y: (holeY - R) + (1 - Math.cos(theta)) * R,
-      angle: dir > 0 ? theta : Math.PI - theta,
-      visible: true,
-      shrink: 1,
-    };
+    out.x = cx + dir * Math.sin(theta) * R;
+    out.y = (holeY - R) + (1 - Math.cos(theta)) * R;
+    out.angle = dir > 0 ? theta : Math.PI - theta;
+    out.visible = true;
+    out.shrink = 1;
+    return out;
   }
-  // Vertical straight down underground into the burrow hole
   const depth = u - arcLen;
   const shrink = Math.max(0, 1 - Math.max(0, depth - 1) / 8.5);
-  return {
-    x: holeX,
-    y: holeY + depth * 0.65,
-    angle: Math.PI / 2,
-    visible: shrink > 0.04,
-    shrink,
-  };
+  out.x = holeX;
+  out.y = holeY + depth * 0.65;
+  out.angle = Math.PI / 2;
+  out.visible = shrink > 0.04;
+  out.shrink = shrink;
+  return out;
 }
 
 /** Smooth vertical eruption -> forward arc -> flat ground landing path for HEAD-FIRST emergence. */
-function sampleEmergePath(u: number, dir: 1 | -1, holeX: number, holeY: number): PathSample {
+function sampleEmergePath(u: number, dir: 1 | -1, holeX: number, holeY: number, out: PathSample): PathSample {
   if (u <= 0) {
-    return { x: holeX, y: holeY + 6, angle: -Math.PI / 2, visible: false, shrink: 0 };
+    out.x = holeX; out.y = holeY + 6; out.angle = -Math.PI / 2; out.visible = false; out.shrink = 0;
+    return out;
   }
   const riseLen = 17;
   const R = 12;
   const arcLen = (Math.PI / 2) * R;
   if (u <= riseLen) {
     const pop = Math.min(1, u / 6);
-    return {
-      x: holeX,
-      y: holeY - u,
-      angle: -Math.PI / 2,
-      visible: true,
-      shrink: 0.48 + 0.52 * pop,
-    };
+    out.x = holeX; out.y = holeY - u; out.angle = -Math.PI / 2; out.visible = true; out.shrink = 0.48 + 0.52 * pop;
+    return out;
   }
   if (u <= riseLen + arcLen) {
     const theta = ((u - riseLen) / arcLen) * (Math.PI / 2);
     const cx = holeX + dir * R;
     const cy = holeY - riseLen;
-    return {
-      x: cx - dir * Math.cos(theta) * R,
-      y: cy - Math.sin(theta) * R,
-      angle: dir > 0 ? -Math.PI / 2 + theta : -Math.PI / 2 - theta,
-      visible: true,
-      shrink: 1,
-    };
+    out.x = cx - dir * Math.cos(theta) * R;
+    out.y = cy - Math.sin(theta) * R;
+    out.angle = dir > 0 ? -Math.PI / 2 + theta : -Math.PI / 2 - theta;
+    out.visible = true; out.shrink = 1;
+    return out;
   }
-  // Glide down smoothly to lie flat on the ground (y = GROUND_Y)
   const d = u - (riseLen + arcLen);
   const peakY = holeY - riseLen - R;
   const settle = Math.min(1, d / 32);
   const eased = settle * settle * (3 - 2 * settle);
   const y = peakY + (GROUND_Y - peakY) * eased;
   const slopeAngle = Math.atan2((GROUND_Y - peakY) * (1 - settle) * 0.055, dir * 1.4);
-  return {
-    x: holeX + dir * (R + d),
-    y,
-    angle: settle >= 0.96 ? (dir > 0 ? 0 : Math.PI) : slopeAngle,
-    visible: true,
-    shrink: 1,
-  };
+  out.x = holeX + dir * (R + d);
+  out.y = y;
+  out.angle = settle >= 0.96 ? (dir > 0 ? 0 : Math.PI) : slopeAngle;
+  out.visible = true; out.shrink = 1;
+  return out;
 }
 
 /**
@@ -147,8 +147,10 @@ function sampleEmergePath(u: number, dir: 1 | -1, holeX: number, holeY: number):
  * - Diving: HEAD plunges vertically first into burrow hole while trailing body feeds in behind it.
  * - Emerging: HEAD bursts vertically first out of burrow hole while trailing body pulls out last.
  */
-export function computeWormSegments(input: WormPoseInput): WormPoseOutput {
+export function computeWormSegments(input: WormPoseInput, out?: WormPoseOutput): WormPoseOutput {
   const { facing, aimX, idlePhase, walkPhase, walkAmount, burrowPhase, phaseProgress, flash, sizeScale } = input;
+  const res = out ?? createWormPoseOutput();
+  const segs = res.segments;
   const p = clamp01(phaseProgress);
   const useAim = burrowPhase !== 'surface';
   const dir: 1 | -1 = (useAim ? aimX : facing) < 0 ? -1 : 1;
@@ -156,25 +158,15 @@ export function computeWormSegments(input: WormPoseInput): WormPoseOutput {
   const flinch = flash > 0 ? Math.min(1, flash) : 0;
 
   if (burrowPhase === 'under' || burrowPhase === 'emerging') {
-    const hiddenSeg = (): WormSegmentTransform => ({
-      visible: false,
-      x: 0,
-      y: 8,
-      rotation: Math.PI / 2,
-      scaleX: 0,
-      scaleY: 0,
-      flipY,
-    });
-    return {
-      holeVisible: burrowPhase === 'emerging',
-      holeX: 0,
-      holeY: 6,
-      holeScale: burrowPhase === 'emerging' ? (0.55 + 0.45 * p) * sizeScale : 0,
-      shadowVisible: false,
-      shadowScaleX: 0.6,
-      shadowScaleY: 0.6,
-      segments: [hiddenSeg(), hiddenSeg(), hiddenSeg(), hiddenSeg(), hiddenSeg()],
-    };
+    for (let i = 0; i < WORM_SEGMENT_COUNT; i++) {
+      const s = segs[i];
+      s.visible = false; s.x = 0; s.y = 8; s.rotation = Math.PI / 2; s.scaleX = 0; s.scaleY = 0; s.flipY = flipY;
+    }
+    res.holeVisible = burrowPhase === 'emerging';
+    res.holeX = 0; res.holeY = 6;
+    res.holeScale = burrowPhase === 'emerging' ? (0.55 + 0.45 * p) * sizeScale : 0;
+    res.shadowVisible = false; res.shadowScaleX = 0.6; res.shadowScaleY = 0.6;
+    return res;
   }
 
   if (burrowPhase === 'diving') {
@@ -184,30 +176,26 @@ export function computeWormSegments(input: WormPoseInput): WormPoseOutput {
     const arcLen = (Math.PI / 2) * R;
     const totalPath = arcLen + (WORM_SEGMENT_COUNT - 1) * SPACING + 16;
     const headU = -3 + p * totalPath;
-    const segs = Array.from({ length: WORM_SEGMENT_COUNT }, (_, i): WormSegmentTransform => {
-      const sample = sampleDivePath(headU - i * SPACING, dir, holeX / sizeScale, holeY / sizeScale);
+    const invScale = 1 / sizeScale;
+    for (let i = 0; i < WORM_SEGMENT_COUNT; i++) {
+      const sample = sampleDivePath(headU - i * SPACING, dir, holeX * invScale, holeY * invScale, sampleBuf);
       const base = SEG_BASE_SCALE[i] * sizeScale * sample.shrink;
       const drillVib = i === 0 ? Math.sin(p * Math.PI * 14) * 0.08 : 0;
-      return {
-        visible: sample.visible,
-        x: sample.x * sizeScale,
-        y: sample.y * sizeScale,
-        rotation: sample.angle + drillVib,
-        scaleX: base * (1 + flinch * 0.1),
-        scaleY: base * (1 - flinch * 0.08),
-        flipY,
-      };
-    }) as WormPoseOutput['segments'];
-    return {
-      holeVisible: true,
-      holeX,
-      holeY,
-      holeScale: Math.min(1, 0.25 + p * 2.2) * sizeScale,
-      shadowVisible: p < 0.85,
-      shadowScaleX: Math.max(0.2, 1 - p * 0.75),
-      shadowScaleY: Math.max(0.2, 1 - p * 0.75),
-      segments: segs,
-    };
+      const s = segs[i];
+      s.visible = sample.visible;
+      s.x = sample.x * sizeScale;
+      s.y = sample.y * sizeScale;
+      s.rotation = sample.angle + drillVib;
+      s.scaleX = base * (1 + flinch * 0.1);
+      s.scaleY = base * (1 - flinch * 0.08);
+      s.flipY = flipY;
+    }
+    res.holeVisible = true; res.holeX = holeX; res.holeY = holeY;
+    res.holeScale = Math.min(1, 0.25 + p * 2.2) * sizeScale;
+    res.shadowVisible = p < 0.85;
+    res.shadowScaleX = Math.max(0.2, 1 - p * 0.75);
+    res.shadowScaleY = Math.max(0.2, 1 - p * 0.75);
+    return res;
   }
 
   if (burrowPhase === 'emerge') {
@@ -220,40 +208,32 @@ export function computeWormSegments(input: WormPoseInput): WormPoseOutput {
     const headEnd = riseLen + arcLen + (WORM_SEGMENT_COUNT - 1) * SPACING + 4;
     const headU = headStart + p * (headEnd - headStart);
     const mawFlare = Math.sin(Math.min(1, p * 2.1) * Math.PI) * 0.26;
-    const segs = Array.from({ length: WORM_SEGMENT_COUNT }, (_, i): WormSegmentTransform => {
-      const sample = sampleEmergePath(headU - i * SPACING, dir, holeX / sizeScale, holeY / sizeScale);
+    const invScale = 1 / sizeScale;
+    for (let i = 0; i < WORM_SEGMENT_COUNT; i++) {
+      const sample = sampleEmergePath(headU - i * SPACING, dir, holeX * invScale, holeY * invScale, sampleBuf);
       const base = SEG_BASE_SCALE[i] * sizeScale * sample.shrink;
       const flare = i === 0 ? 1 + mawFlare : 1;
-      return {
-        visible: sample.visible,
-        x: sample.x * sizeScale,
-        y: sample.y * sizeScale,
-        rotation: sample.angle,
-        scaleX: base * flare * (1 + flinch * 0.1),
-        scaleY: base * flare * (1 - flinch * 0.08),
-        flipY,
-      };
-    }) as WormPoseOutput['segments'];
+      const s = segs[i];
+      s.visible = sample.visible;
+      s.x = sample.x * sizeScale;
+      s.y = sample.y * sizeScale;
+      s.rotation = sample.angle;
+      s.scaleX = base * flare * (1 + flinch * 0.1);
+      s.scaleY = base * flare * (1 - flinch * 0.08);
+      s.flipY = flipY;
+    }
     const holeFade = p < 0.65 ? 1 : Math.max(0, 1 - (p - 0.65) / 0.35);
-    return {
-      holeVisible: holeFade > 0.02,
-      holeX,
-      holeY,
-      holeScale: holeFade * sizeScale,
-      shadowVisible: p > 0.3,
-      shadowScaleX: 0.4 + Math.min(1, p) * 0.65,
-      shadowScaleY: 0.4 + Math.min(1, p) * 0.65,
-      segments: segs,
-    };
+    res.holeVisible = holeFade > 0.02; res.holeX = holeX; res.holeY = holeY;
+    res.holeScale = holeFade * sizeScale;
+    res.shadowVisible = p > 0.3;
+    res.shadowScaleX = 0.4 + Math.min(1, p) * 0.65;
+    res.shadowScaleY = 0.4 + Math.min(1, p) * 0.65;
+    return res;
   }
 
   // Surface: flat ground-hugging peristaltic earthworm crawl (趴在地上爬行)!
   const w = clamp01(walkAmount);
-  const rawX: number[] = [];
-  const rawY: number[] = [];
-  const stretch: number[] = [];
   for (let i = 0; i < WORM_SEGMENT_COUNT; i++) {
-    // Peristaltic contraction wave travels from tail (i=4) forward to head (i=0) along the ground!
     const phi = walkPhase - (WORM_SEGMENT_COUNT - 1 - i) * 0.9;
     const crest = Math.max(0, Math.sin(phi));
     const env = i === 0 ? 0.2 : i === 4 ? 0.1 : 1.0;
@@ -262,44 +242,37 @@ export function computeWormSegments(input: WormPoseInput): WormPoseOutput {
     const bunch = Math.cos(phi) * 4.4 * w;
     const headReach = i === 0 ? Math.max(0, Math.cos(walkPhase)) * 4.8 * w : 0;
     const baseOffset = (2 - i) * SPACING;
-    rawX.push(dir * (baseOffset + bunch + headReach));
-    // Lift the head to look around while the tail remains planted.
+    rawXBuf[i] = dir * (baseOffset + bunch + headReach);
     const peek = Math.max(0, Math.sin(idlePhase * 1.5)) * (1 - w) * Math.max(0, 2 - i);
-    rawY.push(GROUND_Y - lowArch - idleRipple - peek * 1.4);
-    stretch.push(1 + Math.cos(phi) * 0.16 * w + (1 - w) * Math.sin(idlePhase * 2.2 - i * 0.5) * 0.035);
+    rawYBuf[i] = GROUND_Y - lowArch - idleRipple - peek * 1.4;
+    stretchBuf[i] = 1 + Math.cos(phi) * 0.16 * w + (1 - w) * Math.sin(idlePhase * 2.2 - i * 0.5) * 0.035;
   }
 
-  const segs = Array.from({ length: WORM_SEGMENT_COUNT }, (_, i): WormSegmentTransform => {
+  for (let i = 0; i < WORM_SEGMENT_COUNT; i++) {
     const prev = i > 0 ? i - 1 : 0;
     const next = i < WORM_SEGMENT_COUNT - 1 ? i + 1 : WORM_SEGMENT_COUNT - 1;
-    const tx = rawX[prev] - rawX[next];
-    const ty = rawY[prev] - rawY[next];
+    const tx = rawXBuf[prev] - rawXBuf[next];
+    const ty = rawYBuf[prev] - rawYBuf[next];
     let angle = Math.hypot(tx, ty) > 1e-4 ? Math.atan2(ty, tx) : (dir > 0 ? 0 : Math.PI);
     if (i === 0 && w < 0.2) {
       angle += dir * Math.sin(idlePhase * 2.2) * 0.05 * (1 - w);
     }
     const base = SEG_BASE_SCALE[i] * sizeScale;
-    const sx = stretch[i];
+    const sx = stretchBuf[i];
     const sy = 1 / Math.sqrt(sx);
-    return {
-      visible: true,
-      x: rawX[i] * sizeScale,
-      y: rawY[i] * sizeScale,
-      rotation: angle,
-      scaleX: base * sx * (1 + flinch * 0.12),
-      scaleY: base * sy * (1 - flinch * 0.1),
-      flipY,
-    };
-  }) as WormPoseOutput['segments'];
+    const s = segs[i];
+    s.visible = true;
+    s.x = rawXBuf[i] * sizeScale;
+    s.y = rawYBuf[i] * sizeScale;
+    s.rotation = angle;
+    s.scaleX = base * sx * (1 + flinch * 0.12);
+    s.scaleY = base * sy * (1 - flinch * 0.1);
+    s.flipY = flipY;
+  }
 
-  return {
-    holeVisible: false,
-    holeX: 0,
-    holeY: (GROUND_Y + 4) * sizeScale,
-    holeScale: 0,
-    shadowVisible: true,
-    shadowScaleX: 1.4 - w * Math.max(0, Math.sin(walkPhase - 1.7)) * 0.14,
-    shadowScaleY: 0.72,
-    segments: segs,
-  };
+  res.holeVisible = false; res.holeX = 0; res.holeY = (GROUND_Y + 4) * sizeScale; res.holeScale = 0;
+  res.shadowVisible = true;
+  res.shadowScaleX = 1.4 - w * Math.max(0, Math.sin(walkPhase - 1.7)) * 0.14;
+  res.shadowScaleY = 0.72;
+  return res;
 }

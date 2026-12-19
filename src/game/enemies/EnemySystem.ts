@@ -37,8 +37,8 @@ import type { DamageSource } from '../ultimates/UltimateCharge';
 import { CombatEffects } from '../effects/CombatEffects';
 import { prepareEnemyTextures, enemyTexture, enemyArtScale } from '../art/CharacterTextures';
 import { EnemyLocomotion } from './EnemyLocomotion';
-import { computeEnemyPose } from './enemyAnimation';
-import { computeWormSegments, type WormBurrowPhase } from './wormAnimation';
+import { computeEnemyPose, createEnemyPoseOutput, type EnemyPoseInput } from './enemyAnimation';
+import { computeWormSegments, createWormPoseOutput, type WormBurrowPhase, type WormPoseInput } from './wormAnimation';
 
 interface Burning { spec:BurnSpec; remaining:number; wait:number; spread:boolean; view:Phaser.GameObjects.Image }
 export interface Enemy {
@@ -126,6 +126,19 @@ export class EnemySystem {
   private nextId = 0;
   private clearedDuringUpdate = false;
   private entranceTriggered = false;
+  private readonly flowDir = { x: 0, y: 0 };
+  private readonly poseOut = createEnemyPoseOutput();
+  private readonly wormOut = createWormPoseOutput();
+  private readonly poseIn: EnemyPoseInput = {
+    kind: 'chaser', variant: 'normal', baseScale: 1, facing: 1, aimX: 1, aimY: 0,
+    idlePhase: 0, walkPhase: 0, walkAmount: 0, moveDx: 0, moveDy: 0,
+    charge: 0, strike: 0, dashing: false, spinning: false, spinPhase: 0,
+    burrowPhase: 'surface', burrowProgress: 0, flash: 0, windupMs: 0,
+  };
+  private readonly wormIn: WormPoseInput = {
+    facing: 1, aimX: 1, idlePhase: 0, walkPhase: 0, walkAmount: 0,
+    burrowPhase: 'surface', phaseProgress: 0, flash: 0, sizeScale: 1,
+  };
 
   constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean, elite: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.effects = new CombatEffects(scene); this.special = new SpecialEnemyCombat(scene); this.elites = new EliteCombat(scene, this.random); this.bosses = new BossCombat(scene, this.effects); this.areaAttacks = new AreaAttacks(scene, this.effects); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.hooks = new HookCombat(scene, this.effects); this.defeats = new BossDefeatEffects(scene, this.effects); }
 
@@ -468,6 +481,13 @@ export class EnemySystem {
     if (this.entranceTriggered) return;
     this.areaAttacks.update(delta, player);
     if (player.health.dead) return;
+    const knockbackDecay = Math.exp(-delta / 100);
+    const camView = this.scene.cameras?.main?.worldView;
+    const cullAnim = !!camView && camView.width > 0 && camView.height > 0;
+    const visMinX = cullAnim ? camView.x - 160 : -Infinity;
+    const visMaxX = cullAnim ? camView.right + 160 : Infinity;
+    const visMinY = cullAnim ? camView.y - 160 : -Infinity;
+    const visMaxY = cullAnim ? camView.bottom + 160 : Infinity;
     for (let index = this.enemies.length - 1; index >= 0; index--) {
       const enemy = this.enemies[index];
       const spec = enemy.spec;
@@ -491,7 +511,10 @@ export class EnemySystem {
         if (enemy.frozen > 0) { enemy.icePrison?.setAlpha(Math.min(1,enemy.frozen/250)); enemy.knockback.x = enemy.knockback.y = 0; enemy.body.setTint(0x80dfff); enemy.motion.syncTint(enemy.body); this.bosses.syncTint(enemy); continue; }
       }
       enemy.flash = Math.max(0, enemy.flash - delta);
-      if (enemy.flash === 0) { if(enemy.slow.strength>0) enemy.body.setTint(0x91dafa); else enemy.body.clearTint(); }
+      if (enemy.flash === 0) {
+        if (enemy.slow.strength > 0) enemy.body.setTint(0x91dafa);
+        else if (enemy.body.isTinted || enemy.body.tintFill) enemy.body.clearTint();
+      }
       if (!isBoss(spec.kind)) enemy.cooldown = Math.max(0, enemy.cooldown - delta);
       enemy.blockCooldown = Math.max(0, enemy.blockCooldown - delta);
       enemy.attackTime = Math.max(0, enemy.attackTime - delta);
@@ -631,7 +654,9 @@ export class EnemySystem {
       }
       const margin = ARENA.inset + spec.radius;
       if(this.mapId==='temple' && this.interactables && !dashing && !enemy.burrowed){
-        const flow=this.interactables.flowAt(enemy.view,{x:enemy.view.x-oldX,y:enemy.view.y-oldY});
+        this.flowDir.x = enemy.view.x - oldX;
+        this.flowDir.y = enemy.view.y - oldY;
+        const flow=this.interactables.flowAt(enemy.view, this.flowDir);
         enemy.view.x=oldX+(enemy.view.x-oldX)*flow;
         enemy.view.y=oldY+(enemy.view.y-oldY)*flow;
       }
@@ -642,10 +667,11 @@ export class EnemySystem {
       enemy.motion.advance(actionDelta, walking ? travelX : 0, walking ? travelY : 0);
       enemy.view.x = Phaser.Math.Clamp(enemy.view.x + enemy.knockback.x * delta / 1000, margin, ARENA.width - margin);
       enemy.view.y = Phaser.Math.Clamp(enemy.view.y + enemy.knockback.y * delta / 1000, margin, ARENA.height - margin);
-      const decay = Math.exp(-delta / 100);
-      enemy.knockback.x *= decay;
-      enemy.knockback.y *= decay;
-      this.animate(enemy);
+      enemy.knockback.x *= knockbackDecay;
+      enemy.knockback.y *= knockbackDecay;
+      if (!cullAnim || (enemy.view.x >= visMinX && enemy.view.x <= visMaxX && enemy.view.y >= visMinY && enemy.view.y <= visMaxY)) {
+        this.animate(enemy);
+      }
     }
     this.special.flushFriendly(this);
     if (!player.health.dead && !this.clearedDuringUpdate) {
@@ -669,48 +695,44 @@ export class EnemySystem {
         burrowPhase = 'emerge';
         phaseProgress = 1 - enemy.burrowEmergeTime / BURROWER.emergeDuration;
       }
-      enemy.motion.applyWormPose(
-        body,
-        computeWormSegments({
-          facing: enemy.motion.facing,
-          aimX: aim.x,
-          idlePhase: enemy.motion.idlePhase,
-          walkPhase: enemy.motion.phase,
-          walkAmount: enemy.motion.amount,
-          burrowPhase,
-          phaseProgress,
-          flash: enemy.flash > 0 ? Math.min(1, enemy.flash / 110) : 0,
-          sizeScale: spec.radius / 19,
-        }),
-      );
+      const wi = this.wormIn;
+      wi.facing = enemy.motion.facing;
+      wi.aimX = aim.x;
+      wi.idlePhase = enemy.motion.idlePhase;
+      wi.walkPhase = enemy.motion.phase;
+      wi.walkAmount = enemy.motion.amount;
+      wi.burrowPhase = burrowPhase;
+      wi.phaseProgress = phaseProgress;
+      wi.flash = enemy.flash > 0 ? Math.min(1, enemy.flash / 110) : 0;
+      wi.sizeScale = spec.radius / 19;
+      enemy.motion.applyWormPose(body, computeWormSegments(wi, this.wormOut));
       return;
     }
     const base = enemyArtScale(spec.kind, spec.radius);
     const charge = enemy.windup > 0 ? 1 - enemy.windup / this.attackWindup(enemy) : 0;
     const strike = enemy.attackTime > 0 ? Math.sin((1 - enemy.attackTime / 230) * Math.PI) : 0;
-    const pose = computeEnemyPose({
-      kind: spec.kind,
-      variant: enemy.variant,
-      baseScale: base,
-      facing: enemy.motion.facing,
-      aimX: aim.x,
-      aimY: aim.y,
-      idlePhase: enemy.motion.idlePhase,
-      walkPhase: enemy.motion.phase,
-      walkAmount: enemy.motion.amount,
-      moveDx: enemy.motion.moveDx,
-      moveDy: enemy.motion.moveDy,
-      charge,
-      strike,
-      dashing: enemy.dashTime > 0,
-      spinning: enemy.spinTime > 0,
-      spinPhase: enemy.spinPhase,
-      burrowPhase: enemy.burrowState,
-      burrowProgress: enemy.burrowState === 'diving' ? 1 - enemy.burrowTime / BURROWER.diveDuration : 0,
-      flash: enemy.flash > 0 ? Math.min(1, enemy.flash / 110) : 0,
-      windupMs: enemy.windup,
-    });
-    enemy.motion.applyPose(body, pose);
+    const pi = this.poseIn;
+    pi.kind = spec.kind;
+    pi.variant = enemy.variant;
+    pi.baseScale = base;
+    pi.facing = enemy.motion.facing;
+    pi.aimX = aim.x;
+    pi.aimY = aim.y;
+    pi.idlePhase = enemy.motion.idlePhase;
+    pi.walkPhase = enemy.motion.phase;
+    pi.walkAmount = enemy.motion.amount;
+    pi.moveDx = enemy.motion.moveDx;
+    pi.moveDy = enemy.motion.moveDy;
+    pi.charge = charge;
+    pi.strike = strike;
+    pi.dashing = enemy.dashTime > 0;
+    pi.spinning = enemy.spinTime > 0;
+    pi.spinPhase = enemy.spinPhase;
+    pi.burrowPhase = enemy.burrowState;
+    pi.burrowProgress = enemy.burrowState === 'diving' ? 1 - enemy.burrowTime / BURROWER.diveDuration : 0;
+    pi.flash = enemy.flash > 0 ? Math.min(1, enemy.flash / 110) : 0;
+    pi.windupMs = enemy.windup;
+    enemy.motion.applyPose(body, computeEnemyPose(pi, this.poseOut));
   }
 
   freeze(enemy: Enemy, duration: number, execution=true): void {

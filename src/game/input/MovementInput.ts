@@ -125,7 +125,7 @@ export class MovementInput {
 
   readAttack(): Direction | null {
     if (!this.enabled) return null;
-    if ([...ATTACK_KEYS].some((key) => this.keys.has(key))) return this.heldAttackDirection();
+    if (this.keys.has('ArrowUp') || this.keys.has('ArrowLeft') || this.keys.has('ArrowDown') || this.keys.has('ArrowRight')) return this.heldAttackDirection();
     // Buffer a quick tap until the next available cast, even if it ends between frames.
     return this.attackPress;
   }

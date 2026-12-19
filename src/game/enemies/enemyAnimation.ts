@@ -112,11 +112,23 @@ export interface EnemyPoseOutput {
   focusScaleY: number;
 }
 
+export function createEnemyPoseOutput(): EnemyPoseOutput {
+  return {
+    bodyX: 0, bodyY: -3, scaleX: 1, scaleY: 1, rotation: 0, flipX: false, bob: 0,
+    shadowScaleX: 1, shadowScaleY: 1,
+    legSwingScale: 0.18, legLiftScale: 3.2, legStrideX: 5, legStrideY: 2, legsLocked: false, legSpread: 0,
+    leftArmX: 0, leftArmY: 0, leftArmRotation: 0,
+    rightArmX: 0, rightArmY: 0, rightArmRotation: 0,
+    armScaleX: 1, armScaleY: 1,
+    focusX: 0, focusY: 0, focusRotation: 0, focusScaleX: 1, focusScaleY: 1,
+  };
+}
+
 /**
  * Pure active-time pose solver for regular enemy archetypes and variants.
  * Affects display transforms only; collision bounds, speeds, and attack timings stay untouched.
  */
-export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
+export function computeEnemyPose(input: EnemyPoseInput, out?: EnemyPoseOutput): EnemyPoseOutput {
   const { kind, variant, baseScale, facing, aimX, aimY, idlePhase, walkPhase, walkAmount, moveDx, charge, strike, dashing, spinning = false, spinPhase = 0, burrowPhase = 'surface', burrowProgress = 0, flash, windupMs } = input;
   const attacking = charge > 0 || strike > 0 || dashing || spinning || burrowPhase !== 'surface';
   const activeWalk = attacking ? 0 : walkAmount;
@@ -582,34 +594,34 @@ export function computeEnemyPose(input: EnemyPoseInput): EnemyPoseOutput {
     bodyY += flinch * 1.5;
   }
 
-  return {
-    bodyX,
-    bodyY,
-    scaleX: baseScale * sx,
-    scaleY: baseScale * sy,
-    rotation,
-    flipX,
-    bob,
-    shadowScaleX,
-    shadowScaleY,
-    legSwingScale,
-    legLiftScale,
-    legStrideX,
-    legStrideY,
-    legsLocked,
-    legSpread,
-    leftArmX,
-    leftArmY,
-    leftArmRotation,
-    rightArmX,
-    rightArmY,
-    rightArmRotation,
-    armScaleX,
-    armScaleY,
-    focusX,
-    focusY,
-    focusRotation,
-    focusScaleX,
-    focusScaleY,
-  };
+  const res = out ?? createEnemyPoseOutput();
+  res.bodyX = bodyX;
+  res.bodyY = bodyY;
+  res.scaleX = baseScale * sx;
+  res.scaleY = baseScale * sy;
+  res.rotation = rotation;
+  res.flipX = flipX;
+  res.bob = bob;
+  res.shadowScaleX = shadowScaleX;
+  res.shadowScaleY = shadowScaleY;
+  res.legSwingScale = legSwingScale;
+  res.legLiftScale = legLiftScale;
+  res.legStrideX = legStrideX;
+  res.legStrideY = legStrideY;
+  res.legsLocked = legsLocked;
+  res.legSpread = legSpread;
+  res.leftArmX = leftArmX;
+  res.leftArmY = leftArmY;
+  res.leftArmRotation = leftArmRotation;
+  res.rightArmX = rightArmX;
+  res.rightArmY = rightArmY;
+  res.rightArmRotation = rightArmRotation;
+  res.armScaleX = armScaleX;
+  res.armScaleY = armScaleY;
+  res.focusX = focusX;
+  res.focusY = focusY;
+  res.focusRotation = focusRotation;
+  res.focusScaleX = focusScaleX;
+  res.focusScaleY = focusScaleY;
+  return res;
 }
