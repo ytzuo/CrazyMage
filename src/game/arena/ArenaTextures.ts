@@ -40,6 +40,11 @@ const stock = {
   observatory: { paper: '#23324a', shadow: '#202941', ink: '#161e32', foil: '#8bc7e6', line: '#f8d3a1' },
 };
 
+function parseHex(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
 function cut(c: CanvasRenderingContext2D, color: string, d: string): void {
   c.fillStyle = color;
   c.fill(new Path2D(d));
@@ -92,12 +97,34 @@ function paintPaperFloor(c: CanvasRenderingContext2D, size: number, id: ArenaMap
       c.restore();
     }
   }
-  // Baked once per map, no pixel readback or compositing in the game loop.
-  for (let i = 0; i < size * size / 6; i++) {
-    c.fillStyle = rand() < .72 ? ink : foil;
-    c.globalAlpha = rand() * .095;
-    c.fillRect(rand() * size, rand() * size, rand() ** 5 * 3 + .6, .8);
+  // Baked once per map via a single ImageData pass instead of ~26k per-speck fillRect calls.
+  const img = c.getImageData(0, 0, size, size);
+  const data = img.data;
+  const [inkR, inkG, inkB] = parseHex(ink);
+  const [foilR, foilG, foilB] = parseHex(foil);
+  const specks = Math.floor((size * size) / 6);
+  for (let i = 0; i < specks; i++) {
+    const isInk = rand() < .72;
+    const sr = isInk ? inkR : foilR;
+    const sg = isInk ? inkG : foilG;
+    const sb = isInk ? inkB : foilB;
+    const a = rand() * .095 * 0.8;
+    const x0 = Math.floor(rand() * size);
+    const y = Math.floor(rand() * size);
+    const r5 = rand();
+    const span = Math.max(1, Math.min(4, Math.round(r5 * r5 * r5 * r5 * r5 * 3 + .6)));
+    const inv = 1 - a;
+    const rowBase = y * size;
+    for (let dx = 0; dx < span; dx++) {
+      const x = x0 + dx;
+      if (x >= size) break;
+      const idx = (rowBase + x) << 2;
+      data[idx] = data[idx] * inv + sr * a;
+      data[idx + 1] = data[idx + 1] * inv + sg * a;
+      data[idx + 2] = data[idx + 2] * inv + sb * a;
+    }
   }
+  c.putImageData(img, 0, 0);
   c.globalAlpha = 1;
 }
 

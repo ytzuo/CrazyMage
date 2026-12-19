@@ -1,4 +1,6 @@
 import { preloadInkbook, installInkbook } from '../../../assets/inkbook/install';
+import { prepareFoundryAttackTextures } from '../art/FoundryAttackTextures';
+import { prepareFoundryTextures } from '../art/FoundryTextures';
 import { ArenaInteractables } from '../arena/ArenaInteractables';
 import { arenaFloorKey, arenaSigilKey, prepareArenaMapTextures } from '../arena/ArenaTextures';
 import { ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../arena/maps';
@@ -59,6 +61,7 @@ export class ArenaScene extends Phaser.Scene {
   private defeatFocus = { x: ARENA.width / 2, y: ARENA.height / 2, zoomFactor: 1 };
   private pendingWaveClears: { wave: number; bossDefeated: boolean }[] = [];
   private waveClearDelayMs = 0;
+  private foundryWarmedStage = 0;
   private enemyPositions: { id: number; x: number; y: number; boss: boolean; elite: boolean }[] = [];
   private enemyPositionPool: { id: number; x: number; y: number; boss: boolean; elite: boolean }[] = [];
 
@@ -330,6 +333,14 @@ export class ArenaScene extends Phaser.Scene {
     // Prevent a long suspended frame from teleporting the player on resume.
     const step = Math.min(delta, 50);
     if (this.countdownMs > 0) {
+      // Spread Foundry Boss texture warmup across countdown frames so wave 5/10/15 spawns never hitch.
+      if (this.foundryWarmedStage === 0) {
+        this.foundryWarmedStage = 1;
+        prepareFoundryTextures(this);
+      } else if (this.foundryWarmedStage === 1) {
+        this.foundryWarmedStage = 2;
+        prepareFoundryAttackTextures(this);
+      }
       const tick = stepStartCountdown(this.countdownMs, step);
       this.countdownMs = tick.remainingMs;
       this.enemies.effects.update(step);
