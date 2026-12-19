@@ -1,4 +1,4 @@
-import { preloadInkbook, installInkbook } from '../../assets/inkbook/install';
+import { preloadInkbook, installInkbook, ensureInkbookArt } from '../../assets/inkbook/install';
 import Phaser from 'phaser';
 import { Player } from '../game/entities/Player';
 import { EnemySystem, syncEnemyHealthBar, type Enemy } from '../game/enemies/EnemySystem';
@@ -8,9 +8,8 @@ import type { EnemyVariant } from '../game/enemies/variants';
 import { ELITE_AFFIX_SPECS, ELITE_CONFIG, eliteSpec, type EliteAffix } from '../game/enemies/eliteRules';
 import { prepareFoundryAttackTextures } from '../game/art/FoundryAttackTextures';
 import type { FoundryMove } from '../game/enemies/FoundryRules';
-import { prepareFoundryTextures } from '../game/art/FoundryTextures';
 import { BOSS_PORTRAIT_KEYS } from '../game/enemies/bossHud';
-import { enemyTexture } from '../game/art/CharacterTextures';
+import { enemyTexture } from '../game/art/CharacterSpecs';
 import { drawSpriteToCanvas, exportSpriteDataUrl } from '../game/art/SpriteAtlas';
 import type { AstrolabeMove } from '../game/enemies/AstrolabeRules';
 import type { BossCombat } from '../game/enemies/BossCombat';
@@ -101,6 +100,7 @@ export class PreviewScene extends Phaser.Scene {
 
   create(): void {
     installInkbook(this);
+    if (!ensureInkbookArt(this)) return;
     const grid = this.textures.createCanvas('bestiary-floor', 64, 64)!;
     const c = grid.context;
     c.fillStyle = '#172321';
@@ -118,7 +118,6 @@ export class PreviewScene extends Phaser.Scene {
     this.player.health.maximum = 1e8;
     this.player.health.current = 1e8;
     this.system = new EnemySystem(this, undefined, undefined, () => (this.roll++ % 2 === 0 ? 0.1 : 0.9));
-    prepareFoundryTextures(this);
     prepareFoundryAttackTextures(this);
     this.player.movementBlockers = this.system.playerMovementBlockers;
     const portraits = new Map<string, string>();

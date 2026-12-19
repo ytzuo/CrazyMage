@@ -1,4 +1,4 @@
-import { preloadInkbook, installInkbook } from '../../assets/inkbook/install';
+import { preloadInkbook, installInkbook, ensureInkbookArt } from '../../assets/inkbook/install';
 import Phaser from 'phaser';
 import { Player } from '../game/entities/Player';
 import { EnemySystem } from '../game/enemies/EnemySystem';
@@ -28,6 +28,7 @@ export class PreviewScene extends Phaser.Scene {
 
   create():void {
     installInkbook(this);
+    if(!ensureInkbookArt(this))return;
     if(!this.textures.exists('upgrade-floor')) {
       const tile=this.textures.createCanvas('upgrade-floor',64,64)!;const c=tile.context;
       c.fillStyle='#15221e';c.fillRect(0,0,64,64);c.strokeStyle='#24352b';c.strokeRect(.5,.5,63,63);c.fillStyle='#3b4935';c.fillRect(31,31,2,2);tile.refresh();

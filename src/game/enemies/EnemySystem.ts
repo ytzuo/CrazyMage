@@ -16,7 +16,6 @@ import Phaser from 'phaser';
 import { ARENA, ENEMY, PLAYER, type Direction } from '../config';
 import { Health } from '../combat/Health';
 import type { Player } from '../entities/Player';
-import { prepareFoundryTextures } from '../art/FoundryTextures';
 import { prepareEnemyAttackTextures } from '../art/EnemyAttackTextures';
 import { AreaAttacks } from './AreaAttacks';
 import { BossCombat } from './BossCombat';
@@ -35,7 +34,7 @@ import { HookCombat } from './HookCombat';
 import { HOOK } from './HookRules';
 import type { DamageSource } from '../ultimates/UltimateCharge';
 import { CombatEffects } from '../effects/CombatEffects';
-import { prepareEnemyTextures, enemyTexture, enemyArtScale } from '../art/CharacterTextures';
+import { enemyTexture, enemyArtScale } from '../art/CharacterSpecs';
 import { prepareSharedPrimitives, SHARED_PIXEL_KEY, SHARED_SHADOW_KEY } from '../art/SharedPrimitives';
 import { addSpriteImage } from '../art/SpriteAtlas';
 import { EnemyLocomotion } from './EnemyLocomotion';
@@ -148,7 +147,7 @@ export class EnemySystem {
     burrowPhase: 'surface', phaseProgress: 0, flash: 0, sizeScale: 1,
   };
 
-  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean, elite: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareSharedPrimitives(scene); prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.effects = new CombatEffects(scene); this.special = new SpecialEnemyCombat(scene); this.elites = new EliteCombat(scene, this.random); this.bosses = new BossCombat(scene, this.effects); this.areaAttacks = new AreaAttacks(scene, this.effects); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.hooks = new HookCombat(scene, this.effects); this.defeats = new BossDefeatEffects(scene, this.effects); }
+  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean, elite: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareSharedPrimitives(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.effects = new CombatEffects(scene); this.special = new SpecialEnemyCombat(scene); this.elites = new EliteCombat(scene, this.random); this.bosses = new BossCombat(scene, this.effects); this.areaAttacks = new AreaAttacks(scene, this.effects); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.hooks = new HookCombat(scene, this.effects); this.defeats = new BossDefeatEffects(scene, this.effects); }
 
   private interactables: ArenaInteractables | null = null;
   playerDamageScale = 1;
@@ -210,7 +209,6 @@ export class EnemySystem {
   }
 
   private createEnemy(x: number, y: number, wave: number, spec: EnemySpec, variant: EnemyVariant, warningTime: number = ENEMY.spawnWarning, elite: EliteAffix | null = null): Enemy {
-    if (spec.kind === 'foundry') prepareFoundryTextures(this.scene);
     const view = this.scene.add.container(x, y).setDepth(9);
     const shadow = this.scene.add.image(0, 12, SHARED_SHADOW_KEY).setDisplaySize(spec.radius * 2.2, spec.radius * 0.8).setTint(0x000000).setAlpha(0.3);
     const warning = this.scene.add.image(0, 0, 'enemy-range-melee').setDisplaySize((spec.radius + 8) * 2, (spec.radius + 8) * 2);

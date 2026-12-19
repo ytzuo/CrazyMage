@@ -5,10 +5,9 @@ import { slideCircle, type CircleObstacle } from '../combat/collision';
 import { Health } from '../combat/Health';
 import { SCHOOL_COLOR } from '../effects/CombatEffects';
 import type { School } from '../upgrades/definitions';
-import { MAGE_ART, prepareMageTextures, mageBodyTexture, mageStaffTexture, type CharacterGender } from '../art/CharacterTextures';
+import { MAGE_ART, MAGE_LEGS, mageBodyTexture, mageStaffTexture, type CharacterGender } from '../art/CharacterSpecs';
 import { prepareSharedPrimitives, SHARED_SHADOW_KEY } from '../art/SharedPrimitives';
 import { addSpriteImage, setSpriteKey } from '../art/SpriteAtlas';
-import { MAGE_LEGS } from '../art/MageLegTextures';
 
 export type CastKind = 'basic' | 'skill' | 'ultimate';
 
@@ -95,7 +94,6 @@ export class Player {
     }
 
     this.figure = scene.add.container(0, -7);
-    prepareMageTextures(scene);
     const bodyKey = mageBodyTexture(this.school, this.gender);
     const s = MAGE_ART.scale;
     const { cape, torso, head, leftArm } = MAGE_ART.pivots;

@@ -196,3 +196,61 @@ test('GameAudio switches cleanly between home, battle, and Boss loops with at mo
     globalThis.localStorage = prevStorage;
   }
 });
+
+test('GameAudio with lazySchools defers school SFX until loadSchool and deduplicates loads', async () => {
+  const prevWindow = globalThis.window;
+  const prevDoc = globalThis.document;
+  const prevCtx = globalThis.AudioContext;
+  const prevFetch = globalThis.fetch;
+  const prevStorage = globalThis.localStorage;
+  const fetched = [];
+
+  class FakeAudioContext {
+    state = 'running';
+    destination = {};
+    createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; }
+    async decodeAudioData() { return { duration: 0.2 }; }
+    async close() {}
+  }
+
+  globalThis.window = { addEventListener() {} };
+  globalThis.document = { hidden: false, addEventListener() {} };
+  globalThis.AudioContext = FakeAudioContext;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  globalThis.fetch = async (url) => {
+    fetched.push(url);
+    return { ok: true, async arrayBuffer() { return new ArrayBuffer(8); } };
+  };
+
+  try {
+    const urls = {
+      ui_select: '/ui_select.m4a',
+      shield_break: '/shield_break.m4a',
+      fire_cast_01: '/fire_cast_01.m4a',
+      ice_cast_01: '/ice_cast_01.m4a',
+      water_skill: '/water_skill.m4a',
+    };
+    const audio = new GameAudio(urls, undefined, undefined, undefined, { lazySchools: true });
+    await audio.ready;
+    assert.deepEqual(fetched.slice().sort(), ['/shield_break.m4a', '/ui_select.m4a']);
+    assert.equal(audio.status.loaded, 2);
+
+    await audio.loadSchool('fire');
+    assert.equal(audio.status.loaded, 3);
+    assert.ok(fetched.includes('/fire_cast_01.m4a'));
+    assert.ok(!fetched.includes('/ice_cast_01.m4a'));
+
+    // Second call for the same school is a no-op
+    const countBefore = fetched.length;
+    await audio.loadSchool('fire');
+    assert.equal(fetched.length, countBefore);
+
+    audio.destroy();
+  } finally {
+    globalThis.window = prevWindow;
+    globalThis.document = prevDoc;
+    globalThis.AudioContext = prevCtx;
+    globalThis.fetch = prevFetch;
+    globalThis.localStorage = prevStorage;
+  }
+});

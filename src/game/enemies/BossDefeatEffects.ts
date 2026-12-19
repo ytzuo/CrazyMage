@@ -1,6 +1,5 @@
 import type Phaser from 'phaser';
-import { FOUNDRY_ART } from '../art/FoundryTextures';
-import { enemyArtScale } from '../art/CharacterTextures';
+import { FOUNDRY_ART, enemyArtScale } from '../art/CharacterSpecs';
 import { addSpriteImage } from '../art/SpriteAtlas';
 import { audioFor } from '../audio/GameAudio';
 import type { CombatEffects } from '../effects/CombatEffects';

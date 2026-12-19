@@ -30,7 +30,12 @@ export class SchoolSkill {
   private release:Release|null=null;
   private iceZone:IceZone|null=null;
   casts = 0;
-  constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit,private runner?:import('../spells/SpellRunner').SpellRunner){prepareFireTextures(scene);prepareIceTextures(scene);prepareLightningTextures(scene);}
+  constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit,private runner?:import('../spells/SpellRunner').SpellRunner){}
+  private prepareSchool(school:School):void {
+    if(school==='fire')prepareFireTextures(this.scene);
+    else if(school==='ice')prepareIceTextures(this.scene);
+    else if(school==='lightning')prepareLightningTextures(this.scene);
+  }
   get ready():boolean{return this.remaining===0;}
   get remainingMs():number{return this.remaining;}
   get energy():number{return Math.floor(100*(1-this.remaining/this.spec.cooldown));}
@@ -122,6 +127,7 @@ export class SchoolSkill {
   cast(x:number,y:number,aim:Direction,enemies:EnemySystem,player?:SurfRider):boolean {
     if(!this.ready||this.release||this.runner?.water?.surfing)return false;
     const school=this.school;
+    this.prepareSchool(school);
     this.casts++;
     this.remaining=this.spec.cooldown;
     const length=Math.hypot(aim.x,aim.y), direction=length?{x:aim.x/length,y:aim.y/length}:{x:1,y:0};
@@ -176,10 +182,12 @@ export class SchoolSkill {
   configure(spec:SkillSpec):void {
     this.remaining=this.remaining/this.spec.cooldown*spec.cooldown;
     this.spec=spec;
+    this.prepareSchool(spec.school);
   }
   reset(school:School='fire'):void {
     for(const visual of this.visuals)visual.view.destroy();this.visuals.length=0;
     this.release=null;this.iceZone?.reset();this.iceZone=null;
     this.spec=skillSpec(school);this.remaining=0;this.casts=0;
+    this.prepareSchool(school);
   }
 }

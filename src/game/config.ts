@@ -1,6 +1,6 @@
 import type { ArenaInteractablesSnapshot } from './arena/ArenaInteractables';
 import type { ArenaMapId } from './arena/maps';
-import type { CharacterGender } from './art/CharacterTextures';
+import type { CharacterGender } from './art/CharacterSpecs';
 import type { BossHudSnapshot } from './enemies/bossHud';
 import type { GameMode } from './modes';
 import type { RunStatsSnapshot } from './progression/RunStats';

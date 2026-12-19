@@ -1,6 +1,5 @@
-import { preloadInkbook, installInkbook } from '../../../assets/inkbook/install';
+import { preloadInkbook, installInkbook, ensureInkbookArt } from '../../../assets/inkbook/install';
 import { prepareFoundryAttackTextures } from '../art/FoundryAttackTextures';
-import { prepareFoundryTextures } from '../art/FoundryTextures';
 import { ArenaInteractables } from '../arena/ArenaInteractables';
 import { arenaFloorKey, arenaParapetHKey, arenaParapetVKey, arenaSigilKey, prepareArenaMapTextures } from '../arena/ArenaTextures';
 import { prepareSharedPrimitives, SHARED_PIXEL_KEY } from '../art/SharedPrimitives';
@@ -25,7 +24,7 @@ import { EnemySystem, type Enemy } from '../enemies/EnemySystem';
 import { AimIndicator } from '../ui/AimIndicator';
 import { SchoolSkill } from '../spells/SchoolSkill';
 import { UltimateSpell } from '../ultimates/UltimateSpell';
-import { mageBodyTexture, mageStaffTexture, type SchoolArtwork, type CharacterGender } from '../art/CharacterTextures';
+import { mageBodyTexture, mageStaffTexture, type SchoolArtwork, type CharacterGender } from '../art/CharacterSpecs';
 import { RunStats } from '../progression/RunStats';
 import { BuildStore } from '../upgrades/BuildStore';
 
@@ -79,7 +78,8 @@ export class ArenaScene extends Phaser.Scene {
 
   create(): void {
     installInkbook(this);
-    this.audio = new GameAudio(soundUrls, themeUrl, battleMusicUrl, bossMusicUrl);
+    if (!ensureInkbookArt(this)) return;
+    this.audio = new GameAudio(soundUrls, themeUrl, battleMusicUrl, bossMusicUrl, { lazySchools: true });
     this.audio.setHomeMusic(true);
     attachAudio(this, this.audio);
     const disposeAudio = () => {
@@ -363,13 +363,11 @@ export class ArenaScene extends Phaser.Scene {
     // Prevent a long suspended frame from teleporting the player on resume.
     const step = Math.min(delta, 50);
     if (this.countdownMs > 0) {
-      // Spread Foundry Boss texture warmup across countdown frames so wave 5/10/15 spawns never hitch.
+      // Prewarm Foundry Boss attack VFX and boss-defeat cues during countdown so wave 5/10/15 spawns never hitch.
       if (this.foundryWarmedStage === 0) {
         this.foundryWarmedStage = 1;
-        prepareFoundryTextures(this);
-      } else if (this.foundryWarmedStage === 1) {
-        this.foundryWarmedStage = 2;
         prepareFoundryAttackTextures(this);
+        void this.audio.loadCues(['fire_ultimate', 'lightning_discharge', 'ice_shatter']);
       }
       const tick = stepStartCountdown(this.countdownMs, step);
       this.countdownMs = tick.remainingMs;
@@ -589,6 +587,7 @@ export class ArenaScene extends Phaser.Scene {
     this.skill.reset(school);
     this.selectingSchool = false;
     this.countdownMs = START_COUNTDOWN_MS;
+    void this.audio.loadSchool(school);
     this.audio.setBattleMusic(true);
     this.audio.play('ui_select', { combat: false, priority: 2 });
     this.enemies.effects.empower(this.player.view.x, this.player.view.y, school);

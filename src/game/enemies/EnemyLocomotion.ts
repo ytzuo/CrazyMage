@@ -5,10 +5,11 @@ import {
   enemyFocusLayout,
   enemyLegLayout,
   LEG_OVERLAP,
+  computeEnemyPose,
   type EnemyArmLayout,
   type EnemyFocusLayout,
-} from '../art/EnemyLegTextures';
-import { computeEnemyPose, type EnemyPoseOutput } from './enemyAnimation';
+  type EnemyPoseOutput,
+} from './enemyAnimation';
 import { computeWormSegments, type WormPoseOutput } from './wormAnimation';
 import { addSpriteImage, hasSpriteKey, setSpriteKey, spriteKeyOf } from '../art/SpriteAtlas';
 import type { EnemyKind } from './roster';

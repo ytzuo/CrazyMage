@@ -1,4 +1,4 @@
-import { FOUNDRY_ART } from '../art/FoundryTextures.ts';
+import { FOUNDRY_ART } from '../art/CharacterSpecs.ts';
 import { isBoss, type BossKind, type EnemyKind } from './roster.ts';
 export type { BossKind } from './roster.ts';
 

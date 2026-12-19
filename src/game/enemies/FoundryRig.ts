@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { FOUNDRY_ART, FOUNDRY_FEET } from '../art/FoundryTextures';
+import { FOUNDRY_ART, FOUNDRY_FEET } from '../art/CharacterSpecs';
 import { addSpriteImage, setSpriteKey } from '../art/SpriteAtlas';
 import type { Enemy } from './EnemySystem';
 

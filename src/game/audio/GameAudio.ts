@@ -2,14 +2,31 @@ import type { School } from '../upgrades/definitions';
 import { AUDIO_STORAGE_KEYS, BASE_AUDIO_GAIN, clampVolume, effectiveMusicVolume, effectiveSfxGain, readVolume, saveVolume } from './volume.ts';
 
 const COMBAT_VOLUME = 0.6;
+const SCHOOL_PREFIXES = ['fire_', 'ice_', 'lightning_', 'water_'] as const;
+const CAST_IDS: Readonly<Record<School, readonly string[]>> = {
+  fire: ['fire_cast_01', 'fire_cast_02', 'fire_cast_03'],
+  ice: ['ice_cast_01', 'ice_cast_02', 'ice_cast_03'],
+  lightning: ['lightning_cast_01', 'lightning_cast_02', 'lightning_cast_03'],
+  water: ['water_cast_01', 'water_cast_02', 'water_cast_03'],
+};
+const IMPACT_IDS: Readonly<Record<School, readonly string[]>> = {
+  fire: ['fire_impact_01', 'fire_impact_02'],
+  ice: ['ice_impact_01', 'ice_impact_02'],
+  lightning: ['lightning_impact_01', 'lightning_impact_02'],
+  water: ['water_impact_01', 'water_impact_02'],
+};
 
 type Voice = { source: AudioBufferSourceNode; gain: GainNode; priority: number; combat: boolean };
 export interface CueOptions { volume?: number; priority?: number; combat?: boolean; gap?: number; duration?: number; group?: string }
+export interface GameAudioOptions { lazySchools?: boolean }
 /** One scene owns one mixer. No deferred cues: unavailable/paused sounds are discarded. */
 export class GameAudio {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
+  private urls: Record<string, string>;
   private buffers = new Map<string, AudioBuffer>();
+  private loading = new Set<string>();
+  private loadedSchools = new Set<School>();
   private voices = new Set<Voice>();
   private last = new Map<string, number>();
   private variants = new Map<string, number>();
@@ -29,7 +46,8 @@ export class GameAudio {
   private bgm = 1;
   private sfx = 1;
   readonly ready: Promise<void>;
-  constructor(urls: Record<string, string>, homeMusicUrl?: string, battleMusicUrl?: string, bossMusicUrl?: string) {
+  constructor(urls: Record<string, string>, homeMusicUrl?: string, battleMusicUrl?: string, bossMusicUrl?: string, options?: GameAudioOptions) {
+    this.urls = urls;
     try {
       this.muted = localStorage.getItem(AUDIO_STORAGE_KEYS.muted) === 'true';
     } catch { /* Private browsing may disallow storage. */ }
@@ -71,7 +89,12 @@ export class GameAudio {
     window.addEventListener('keydown', unlock, { signal, capture: true });
     window.addEventListener('blur', () => { this.stop(); this.pauseCombatMusic(false); }, { signal });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.stop(); this.pauseCombatMusic(false); } }, { signal });
-    this.ready = this.load(urls);
+    if (options?.lazySchools) {
+      const coreIds = Object.keys(urls).filter(id => !SCHOOL_PREFIXES.some(p => id.startsWith(p)));
+      this.ready = this.loadCues(coreIds);
+    } else {
+      this.ready = this.loadCues(Object.keys(urls));
+    }
   }
   unlock(): void {
     if (this.disposed) return;
@@ -84,16 +107,29 @@ export class GameAudio {
     this.startHomeMusic();
     this.startCombatMusic();
   }
-  private async load(urls: Record<string, string>): Promise<void> {
+  /** Lazily fetch & decode all cues for one school (idempotent). */
+  loadSchool(school: School): Promise<void> {
+    if (this.loadedSchools.has(school)) return Promise.resolve();
+    this.loadedSchools.add(school);
+    const prefix = `${school}_`;
+    return this.loadCues(Object.keys(this.urls).filter(id => id.startsWith(prefix)));
+  }
+  /** Lazily fetch & decode a specific set of cue IDs (idempotent). */
+  async loadCues(ids: readonly string[]): Promise<void> {
     const context = this.context;
     if (!context) return;
-    await Promise.all(Object.entries(urls).map(async ([id, url]) => {
+    await Promise.all(ids.map(async (id) => {
+      if (this.buffers.has(id) || this.loading.has(id)) return;
+      const url = this.urls[id];
+      if (!url) return;
+      this.loading.add(id);
       try {
         const response = await fetch(url, { signal: this.listeners.signal });
         if (!response.ok) return;
         const buffer = await context.decodeAudioData(await response.arrayBuffer());
         if (!this.disposed) this.buffers.set(id, buffer);
       } catch { /* Missing audio must never prevent starting a run. */ }
+      finally { this.loading.delete(id); }
     }));
   }
   get isMuted(): boolean { return this.muted; }
@@ -218,7 +254,10 @@ export class GameAudio {
     const priority = options.priority ?? 1;
     // Reserve four of twelve voices for skills, damage warnings and UI cues.
     if (this.voices.size >= (priority < 2 ? 8 : 12)) {
-      const victim = [...this.voices].find(voice => voice.priority < priority);
+      let victim: Voice | undefined;
+      for (const voice of this.voices) {
+        if (voice.priority < priority) { victim = voice; break; }
+      }
       if (!victim) return false;
       this.release(victim);
     }
@@ -243,8 +282,8 @@ export class GameAudio {
     if (index === previous && ids.length > 1) index = (index + 1) % ids.length;
     if (this.play(ids[index], { ...options, group })) this.variants.set(group, index);
   }
-  cast(school: School): void { this.variant(`${school}-cast`, [1,2,3].map(n => `${school}_cast_0${n}`), { volume: 0.48, gap: 0.07 }); }
-  impact(school: School): void { this.variant('impact', [1,2].map(n => `${school}_impact_0${n}`), { volume: 0.32, gap: 0.085, priority: 0 }); }
+  cast(school: School): void { this.variant(`${school}-cast`, CAST_IDS[school], { volume: 0.48, gap: 0.07 }); }
+  impact(school: School): void { this.variant('impact', IMPACT_IDS[school], { volume: 0.32, gap: 0.085, priority: 0 }); }
   private release(voice: Voice): void {
     if (!this.voices.delete(voice)) return;
     voice.source.onended = null; voice.source.stop(); voice.source.disconnect(); voice.gain.disconnect();

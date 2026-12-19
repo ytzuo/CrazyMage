@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { enemyArtScale } from '../art/CharacterTextures';
+import { enemyArtScale } from '../art/CharacterSpecs';
 import { addSpriteImage, setSpriteKey, spriteKeyOf } from '../art/SpriteAtlas';
 import type { Enemy } from './EnemySystem';
 import type { GuardianMove } from './GuardianRules';

@@ -24,12 +24,16 @@ export class UltimateSpell {
   spec:UltimateSpec=ultimateSpec('fire',1);
   casts=0;
   get effectCount():number{return this.visuals.length+Number(!!this.wall)+Number(!!this.iceZone)+Number(!!this.runner?.water?.surging);}
-  constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit,private runner?:import('../spells/SpellRunner').SpellRunner){
-    prepareFireTextures(scene);prepareFireWallTexture(scene);prepareLightningTextures(scene);prepareIceTextures(scene);
+  constructor(private scene:Phaser.Scene,private onLightningHit?:LightningChargeHit,private runner?:import('../spells/SpellRunner').SpellRunner){}
+  private prepareSchool(school:School):void {
+    if(school==='fire'){prepareFireTextures(this.scene);prepareFireWallTexture(this.scene);}
+    else if(school==='ice')prepareIceTextures(this.scene);
+    else if(school==='lightning')prepareLightningTextures(this.scene);
   }
   configure(school:School | UltimateSpec,level=1):void{
     this.spec=typeof school==='string'?ultimateSpec(school,level):school;
     this.charge.configure(this.spec.killsRequired);
+    this.prepareSchool(this.spec.school);
   }
   private visual(x:number,y:number,size:number,ring:boolean,life=800,texture?:string):void {
     if(this.visuals.length>=(this.wall ? 39 : 40))this.visuals.shift()!.view.destroy();
@@ -52,6 +56,7 @@ export class UltimateSpell {
   }
   cast(x:number,y:number,enemies:EnemySystem,aim:Direction={x:1,y:0}):boolean {
     if(this.runner?.water?.surging || !this.charge.ready || this.sequence || this.iceZone)return false;
+    this.prepareSchool(this.spec.school);
     const length=Math.hypot(aim.x,aim.y);
     const seq:Sequence={spec:this.spec,x,y,enemies,elapsed:0,next:1,aim:length>0?{x:aim.x/length,y:aim.y/length}:{x:1,y:0},fireHits:Array.from({length:this.spec.pulses},()=>[]),fireBlastHits:Array.from({length:this.spec.pulses},()=>new Set<number>())};
     if(!this.targets(seq).length)return false;

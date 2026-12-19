@@ -4,7 +4,7 @@ import { arenaGlyph, crest, guideGlyph } from './LaunchGlyphs';
 import { TRIAL_WAVES } from '../game/trial/rules';
 import { ARENA_MAPS, ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../game/arena/maps';
 import { MODE_NAMES, isGameMode, readRecords, formatTime, type GameMode } from '../game/modes';
-import type { SchoolArtwork, CharacterGender } from '../game/art/CharacterTextures';
+import type { SchoolArtwork, CharacterGender } from '../game/art/CharacterSpecs';
 import { SCHOOLS, SCHOOL_INFO, isSchool, type School } from '../game/upgrades/definitions';
 import './landscape.css';
 import './launcher.css';
