@@ -16,7 +16,7 @@ export class TempleWater {
   time=0;
   private springs:(Direction & {life:number;tick:number})[]=[];
   private lanesBuilt=false;
-  private laneView?:Ink;
+  private laneView?:Phaser.GameObjects.Image;
   private bubbles:Phaser.GameObjects.Image[]=[];
   private chevrons:Phaser.GameObjects.Image[]=[];
   private springViews:Phaser.GameObjects.Image[]=[];
@@ -42,14 +42,8 @@ export class TempleWater {
     if(this.lanesBuilt)return;
     this.lanesBuilt=true;
     prepareTempleTextures(scene);
-    // Paint static sinusoidal current corridors once; never clear/redraw per frame.
-    const lanes=scene.add.graphics().setDepth(3);
-    for(const side of [-1,1]){
-      lanes.lineStyle(132,0x31bebe,.15).beginPath().moveTo(inset,track(inset,side));
-      for(let x=inset+32;x<W-inset;x+=32)lanes.lineTo(x,track(x,side));
-      lanes.strokePath();
-    }
-    this.laneView=lanes;
+    // Static sinusoidal current corridors rendered via cached texture (zero per-frame Graphics batchLine CPU).
+    this.laneView=scene.add.image(W/2,H/2,WATER_ART.templeLanes).setDisplaySize(W,H).setDepth(3);
     for(let i=0;i<24;i++){
       const r=2+i%5;
       this.bubbles.push(scene.add.image(0,0,WATER_ART.templeBubble).setDisplaySize(r*2.4,r*2.4).setAlpha(0.32).setDepth(3));

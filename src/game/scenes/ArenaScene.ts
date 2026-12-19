@@ -46,10 +46,11 @@ export class ArenaScene extends Phaser.Scene {
   private mode: GameMode = 'race';
   private mapId: ArenaMapId = DEFAULT_MAP;
   private gender: CharacterGender = 'male';
-  private floorTile: Phaser.GameObjects.TileSprite | null = null;
+  private floorTiles: Phaser.GameObjects.Image[] = [];
   private sigilImage: Phaser.GameObjects.Image | null = null;
   private outerShades: Phaser.GameObjects.Image[] = [];
-  private parapetTiles: Phaser.GameObjects.TileSprite[] = [];
+  private parapetHTiles: Phaser.GameObjects.Image[] = [];
+  private parapetVTiles: Phaser.GameObjects.Image[] = [];
   private borderLines: Phaser.GameObjects.Image[] = [];
   private interactables!: ArenaInteractables;
   private hudElapsed = 0;
@@ -299,10 +300,19 @@ export class ArenaScene extends Phaser.Scene {
     const innerW = ARENA.width - ARENA.inset * 2;
     const innerH = ARENA.height - ARENA.inset * 2;
 
-    if (!this.floorTile) {
-      this.floorTile = this.add.tileSprite(0, 0, ARENA.width, ARENA.height, floorKey).setOrigin(0).setDepth(0);
+    if (this.floorTiles.length === 0) {
+      const tileSpan = ARENA.tile * 5;
+      for (let y = 0; y < ARENA.height; y += tileSpan) {
+        const cropH = Math.min(tileSpan, ARENA.height - y);
+        for (let x = 0; x < ARENA.width; x += tileSpan) {
+          const cropW = Math.min(tileSpan, ARENA.width - x);
+          const img = this.add.image(x, y, floorKey).setOrigin(0).setDepth(0);
+          if (cropW < tileSpan || cropH < tileSpan) img.setCrop(0, 0, cropW, cropH);
+          this.floorTiles.push(img);
+        }
+      }
     } else {
-      this.floorTile.setTexture(floorKey);
+      for (let i = 0; i < this.floorTiles.length; i++) this.floorTiles[i].setTexture(floorKey);
     }
 
     if (!this.sigilImage) {
@@ -311,7 +321,7 @@ export class ArenaScene extends Phaser.Scene {
       this.sigilImage.setTexture(sigilKey).clearTint().setAlpha(1);
     }
 
-    // Arena boundary stone parapet & arcane ward perimeter built from cached textures instead of a persistent Graphics command buffer.
+    // Arena boundary stone parapet & arcane ward perimeter built from tiled Images (avoids TileSprite offscreen canvases).
     if (this.outerShades.length === 0) {
       const shadeSpecs: [number, number, number, number][] = [
         [0, 0, ARENA.width, ARENA.inset],
@@ -324,12 +334,22 @@ export class ArenaScene extends Phaser.Scene {
           this.add.image(x, y, SHARED_PIXEL_KEY).setOrigin(0).setDisplaySize(w, h).setAlpha(0.8).setDepth(2),
         );
       }
-      this.parapetTiles.push(
-        this.add.tileSprite(ARENA.inset, ARENA.inset - 20, innerW, 18, parapetHKey).setOrigin(0).setDepth(2),
-        this.add.tileSprite(ARENA.inset, ARENA.height - ARENA.inset + 2, innerW, 18, parapetHKey).setOrigin(0).setDepth(2),
-        this.add.tileSprite(ARENA.inset - 20, ARENA.inset, 18, innerH, parapetVKey).setOrigin(0).setDepth(2),
-        this.add.tileSprite(ARENA.width - ARENA.inset + 2, ARENA.inset, 18, innerH, parapetVKey).setOrigin(0).setDepth(2),
-      );
+      for (const py of [ARENA.inset - 20, ARENA.height - ARENA.inset + 2]) {
+        for (let ox = 0; ox < innerW; ox += 320) {
+          const cw = Math.min(320, innerW - ox);
+          const img = this.add.image(ARENA.inset + ox, py, parapetHKey).setOrigin(0).setDepth(2);
+          if (cw < 320) img.setCrop(0, 0, cw, 18);
+          this.parapetHTiles.push(img);
+        }
+      }
+      for (const px of [ARENA.inset - 20, ARENA.width - ARENA.inset + 2]) {
+        for (let oy = 0; oy < innerH; oy += 320) {
+          const ch = Math.min(320, innerH - oy);
+          const img = this.add.image(px, ARENA.inset + oy, parapetVKey).setOrigin(0).setDepth(2);
+          if (ch < 320) img.setCrop(0, 0, 18, ch);
+          this.parapetVTiles.push(img);
+        }
+      }
       const borderSpecs: [number, number, number, number, number, number][] = [
         [ARENA.inset, ARENA.inset, innerW, 3, 0.56, 0],
         [ARENA.inset, ARENA.height - ARENA.inset - 3, innerW, 3, 0.56, 0],
@@ -346,10 +366,8 @@ export class ArenaScene extends Phaser.Scene {
         );
       }
     } else {
-      this.parapetTiles[0].setTexture(parapetHKey);
-      this.parapetTiles[1].setTexture(parapetHKey);
-      this.parapetTiles[2].setTexture(parapetVKey);
-      this.parapetTiles[3].setTexture(parapetVKey);
+      for (let i = 0; i < this.parapetHTiles.length; i++) this.parapetHTiles[i].setTexture(parapetHKey);
+      for (let i = 0; i < this.parapetVTiles.length; i++) this.parapetVTiles[i].setTexture(parapetVKey);
     }
     for (const shade of this.outerShades) shade.setTint(spec.outerShadeColor);
     for (let i = 0; i < this.borderLines.length; i++) {

@@ -505,17 +505,17 @@ export function prepareArenaMapTextures(scene: Phaser.Scene, mapId: ArenaMapId):
   makeCanvas(scene, arenaSigilKey(mapId), 384, 384, c => paintBookplate(c, mapId));
   const spec = ARENA_MAP_SPECS[mapId];
   const parapetHex = '#' + spec.parapetColor.toString(16).padStart(6, '0');
-  makeCanvas(scene, arenaParapetHKey(mapId), 80, 18, c => {
+  makeCanvas(scene, arenaParapetHKey(mapId), 320, 18, c => {
     c.strokeStyle = parapetHex;
     c.globalAlpha = 0.28;
     c.lineWidth = 1;
-    c.strokeRect(2.5, 2.5, 75, 13);
+    for (let x = 0; x < 320; x += 80) c.strokeRect(x + 2.5, 2.5, 75, 13);
   });
-  makeCanvas(scene, arenaParapetVKey(mapId), 18, 80, c => {
+  makeCanvas(scene, arenaParapetVKey(mapId), 18, 320, c => {
     c.strokeStyle = parapetHex;
     c.globalAlpha = 0.28;
     c.lineWidth = 1;
-    c.strokeRect(2.5, 2.5, 13, 75);
+    for (let y = 0; y < 320; y += 80) c.strokeRect(2.5, y + 2.5, 13, 75);
   });
 
   makeCanvas(scene, crystalBaseKey(mapId), 80, 96, c => paintCrystalBase(c, mapId));

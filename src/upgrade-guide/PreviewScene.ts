@@ -30,10 +30,12 @@ export class PreviewScene extends Phaser.Scene {
     installInkbook(this);
     if(!ensureInkbookArt(this))return;
     if(!this.textures.exists('upgrade-floor')) {
-      const tile=this.textures.createCanvas('upgrade-floor',64,64)!;const c=tile.context;
-      c.fillStyle='#15221e';c.fillRect(0,0,64,64);c.strokeStyle='#24352b';c.strokeRect(.5,.5,63,63);c.fillStyle='#3b4935';c.fillRect(31,31,2,2);tile.refresh();
+      const tile=this.textures.createCanvas('upgrade-floor',256,256)!;const c=tile.context;
+      c.fillStyle='#15221e';c.fillRect(0,0,256,256);c.strokeStyle='#24352b';
+      for(let y=0;y<256;y+=64)for(let x=0;x<256;x+=64){c.strokeRect(x+.5,y+.5,63,63);c.fillStyle='#3b4935';c.fillRect(x+31,y+31,2,2);}
+      tile.refresh();
     }
-    this.add.tileSprite(1200,900,2400,1800,'upgrade-floor');
+    for(let y=0;y<1800;y+=256)for(let x=0;x<2400;x+=256)this.add.image(x,y,'upgrade-floor').setOrigin(0);
     const seal=this.add.graphics();seal.lineStyle(1,0xb6a36a,.18).strokeCircle(1100,910,255).strokeCircle(1100,910,265);
     seal.lineStyle(1,0xb6a36a,.1).lineBetween(660,910,1570,910).lineBetween(1100,590,1100,1230);
     this.player=new Player(this);

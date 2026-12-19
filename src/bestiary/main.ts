@@ -41,7 +41,7 @@ const scene = new PreviewScene($('stage'), images => {
 });
 
 scene.selection = selection();
-const game = new Phaser.Game({ type: Phaser.AUTO, parent: 'stage', width: 900, height: 420, backgroundColor: '#172321', scene, audio: { noAudio: true }, render: { antialias: true } });
+const game = new Phaser.Game({ type: Phaser.AUTO, parent: 'stage', width: 900, height: 420, backgroundColor: '#172321', scene, audio: { noAudio: true }, disablePreFX: true, disablePostFX: true, render: { antialias: true } });
 
 function renderList(): void {
   const query = $<HTMLInputElement>('search').value.trim().toLocaleLowerCase();

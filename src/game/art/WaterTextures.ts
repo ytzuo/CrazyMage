@@ -12,6 +12,7 @@ export const WATER_ART = {
   templeChevron: 'temple-chevron-tex',
   templeSpring: 'temple-spring-tex',
   templeBubble: 'temple-bubble-tex',
+  templeLanes: 'temple-lanes-tex',
 } as const;
 
 export const FIRE_WALL_TEX = 'fire-wall-sheet-v1';
@@ -282,6 +283,24 @@ export function prepareTempleTextures(scene: Phaser.Scene): void {
     c.strokeStyle = 'rgba(150, 235, 239, 0.55)';
     c.lineWidth = 1.6;
     c.beginPath(); c.arc(10, 10, 7, 0, Math.PI * 2); c.stroke();
+  });
+  // Quarter-res cached sinusoidal current corridors (eliminates per-frame Graphics batchLine tessellation).
+  make(scene, WATER_ART.templeLanes, 600, 450, c => {
+    c.save();
+    c.scale(0.25, 0.25);
+    c.strokeStyle = 'rgba(49, 190, 190, 0.15)';
+    c.lineWidth = 132;
+    c.lineCap = 'butt';
+    c.lineJoin = 'round';
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(96, 900 + side * (350 + 115 * Math.sin(96 / 310)));
+      for (let x = 128; x < 2400 - 96; x += 24) {
+        c.lineTo(x, 900 + side * (350 + 115 * Math.sin(x / 310)));
+      }
+      c.stroke();
+    }
+    c.restore();
   });
 }
 

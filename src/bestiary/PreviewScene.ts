@@ -101,17 +101,27 @@ export class PreviewScene extends Phaser.Scene {
   create(): void {
     installInkbook(this);
     if (!ensureInkbookArt(this)) return;
-    const grid = this.textures.createCanvas('bestiary-floor', 64, 64)!;
-    const c = grid.context;
-    c.fillStyle = '#172321';
-    c.fillRect(0, 0, 64, 64);
-    c.strokeStyle = '#263631';
-    c.lineWidth = 1;
-    c.strokeRect(0.5, 0.5, 63, 63);
-    c.fillStyle = '#35433a';
-    c.fillRect(31, 31, 2, 2);
-    grid.refresh();
-    this.add.tileSprite(1200, 900, 2400, 1800, 'bestiary-floor').setDepth(0);
+    if (!this.textures.exists('bestiary-floor')) {
+      const grid = this.textures.createCanvas('bestiary-floor', 256, 256)!;
+      const c = grid.context;
+      c.fillStyle = '#172321';
+      c.fillRect(0, 0, 256, 256);
+      c.strokeStyle = '#263631';
+      c.lineWidth = 1;
+      for (let y = 0; y < 256; y += 64) {
+        for (let x = 0; x < 256; x += 64) {
+          c.strokeRect(x + 0.5, y + 0.5, 63, 63);
+          c.fillStyle = '#35433a';
+          c.fillRect(x + 31, y + 31, 2, 2);
+        }
+      }
+      grid.refresh();
+    }
+    for (let y = 0; y < 1800; y += 256) {
+      for (let x = 0; x < 2400; x += 256) {
+        this.add.image(x, y, 'bestiary-floor').setOrigin(0).setDepth(0);
+      }
+    }
     const g = this.add.graphics().setDepth(1);
     g.lineStyle(1, 0xb5a272, 0.13).strokeCircle(1200, 930, 260).strokeCircle(1200, 930, 270);
     this.player = new Player(this);
