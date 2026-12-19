@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { audioFor } from '../audio/GameAudio';
 import { ARENA, PLAYER } from '../config';
 import { prepareEliteTextures } from '../art/EliteTextures';
+import { prepareSharedPrimitives, SHARED_PIXEL_KEY } from '../art/SharedPrimitives';
 import type { Player } from '../entities/Player';
-import type { Enemy, EnemySystem } from './EnemySystem';
+import { syncEnemyHealthBar, type Enemy, type EnemySystem } from './EnemySystem';
 import {
   ELITE_AFFIX_SPECS,
   ELITE_CONFIG,
@@ -17,7 +18,8 @@ interface EliteState {
   affix: EliteAffix;
   aura: Phaser.GameObjects.Image | null;
   aegisShell: Phaser.GameObjects.Image | null;
-  shieldBar: Phaser.GameObjects.Rectangle | null;
+  shieldBar: Phaser.GameObjects.Image | null;
+  shieldBarWidth: number;
   orbs: [Phaser.GameObjects.Image, Phaser.GameObjects.Image] | null;
   submergedMs:number;
   timerMs: number;
@@ -79,6 +81,7 @@ export class EliteCombat {
   private elapsed = 0;
 
   constructor(private scene: Phaser.Scene, private random: () => number = Math.random) {
+    prepareSharedPrimitives(scene);
     prepareEliteTextures(scene);
   }
 
@@ -93,8 +96,10 @@ export class EliteCombat {
     const r = enemy.spec.radius;
 
     // Emphasize overhead HP bar and attach gilded diamond crown
-    enemy.barBg.setSize(r * 2.3, 6).setStrokeStyle(1.4, spec.color);
-    enemy.bar.setPosition(-r * 1.15, enemy.bar.y).setSize(r * 2.3, 4).setFillStyle(0xf5c469);
+    const eliteBarW = r * 2.3;
+    enemy.barWidth = eliteBarW;
+    enemy.barBg.setDisplaySize(eliteBarW + 3, 7).setTint(spec.color);
+    enemy.bar.setPosition(-r * 1.15, enemy.bar.y).setDisplaySize(eliteBarW, 4).setTint(0xf5c469);
     const crown = this.scene.add.image(0, -r - 36, 'elite-crown').setDisplaySize(22, 22).setTint(spec.color);
     enemy.view.add(crown);
 
@@ -108,13 +113,13 @@ export class EliteCombat {
     enemy.view.addAt(aura, 0);
 
     let aegisShell: Phaser.GameObjects.Image | null = null;
-    let shieldBar: Phaser.GameObjects.Rectangle | null = null;
+    let shieldBar: Phaser.GameObjects.Image | null = null;
     if (affix === 'aegis') {
       const shieldMax = Math.max(10, Math.round(enemy.health.maximum * ELITE_CONFIG.aegisShieldFraction));
       enemy.health.configure(enemy.health.maximum, shieldMax);
       aegisShell = this.scene.add.image(0, -3, 'elite-aegis-shell').setDisplaySize(r * 2.9, r * 2.9).setAlpha(0.72);
       enemy.view.add(aegisShell);
-      shieldBar = this.scene.add.rectangle(-r * 1.15, enemy.bar.y - 5, r * 2.3, 3, 0x7ee6ff).setOrigin(0, 0.5);
+      shieldBar = this.scene.add.image(-r * 1.15, enemy.bar.y - 5, SHARED_PIXEL_KEY).setOrigin(0, 0.5).setDisplaySize(eliteBarW, 3).setTint(0x7ee6ff);
       enemy.view.add(shieldBar);
     }
 
@@ -139,6 +144,7 @@ export class EliteCombat {
       aura,
       aegisShell,
       shieldBar,
+      shieldBarWidth: eliteBarW,
       orbs,
       submergedMs:0,
       timerMs: affix==='veil'?6000:affix==='drown'?2300:initialTimer,
@@ -363,7 +369,7 @@ export class EliteCombat {
             if (dx * dx + dy * dy <= r2) {
               const amount = Math.max(4, Math.round(ally.health.maximum * ELITE_CONFIG.vitalHealFraction));
               if (ally.health.heal(amount) > 0) {
-                ally.bar.scaleX = ally.health.current / ally.health.maximum;
+                syncEnemyHealthBar(ally);
                 healedAny = true;
               }
             }
@@ -512,7 +518,7 @@ export class EliteCombat {
 
   private syncAegisVisual(s: EliteState): void {
     const ratio = s.enemy.health.shieldMaximum > 0 ? s.enemy.health.shield / s.enemy.health.shieldMaximum : 0;
-    s.shieldBar?.setVisible(ratio > 0).setScale(Math.max(0, Math.min(1, ratio)), 1);
+    s.shieldBar?.setVisible(ratio > 0).setDisplaySize(s.shieldBarWidth * Math.max(0, Math.min(1, ratio)), 3);
     s.aegisShell?.setVisible(ratio > 0).setAlpha(0.35 + 0.45 * ratio);
   }
 

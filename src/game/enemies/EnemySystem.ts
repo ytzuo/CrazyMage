@@ -36,6 +36,7 @@ import { HOOK } from './HookRules';
 import type { DamageSource } from '../ultimates/UltimateCharge';
 import { CombatEffects } from '../effects/CombatEffects';
 import { prepareEnemyTextures, enemyTexture, enemyArtScale } from '../art/CharacterTextures';
+import { prepareSharedPrimitives, SHARED_PIXEL_KEY, SHARED_SHADOW_KEY } from '../art/SharedPrimitives';
 import { EnemyLocomotion } from './EnemyLocomotion';
 import { computeEnemyPose, createEnemyPoseOutput, type EnemyPoseInput } from './enemyAnimation';
 import { computeWormSegments, createWormPoseOutput, type WormBurrowPhase, type WormPoseInput } from './wormAnimation';
@@ -72,8 +73,9 @@ export interface Enemy {
   view: Phaser.GameObjects.Container;
   body: Phaser.GameObjects.Image;
   motion: EnemyLocomotion;
-  bar: Phaser.GameObjects.Rectangle;
-  barBg: Phaser.GameObjects.Rectangle;
+  bar: Phaser.GameObjects.Image;
+  barBg: Phaser.GameObjects.Image;
+  barWidth: number;
   bossMark: Phaser.GameObjects.Image | null;
   warning: Phaser.GameObjects.Image;
   health: Health;
@@ -87,6 +89,11 @@ export interface Enemy {
   icePrison: Phaser.GameObjects.Image | null;
   flash: number;
   knockback: Direction;
+}
+
+export function syncEnemyHealthBar(enemy: Pick<Enemy, 'bar' | 'barWidth' | 'health'>): void {
+  const ratio = enemy.health.maximum > 0 ? Math.max(0, Math.min(1, enemy.health.current / enemy.health.maximum)) : 0;
+  enemy.bar.setDisplaySize(enemy.barWidth * ratio, enemy.bar.displayHeight);
 }
 
 /** Bounded mixed enemies; scene owns cleanup. All timers use active game time. */
@@ -140,7 +147,7 @@ export class EnemySystem {
     burrowPhase: 'surface', phaseProgress: 0, flash: 0, sizeScale: 1,
   };
 
-  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean, elite: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.effects = new CombatEffects(scene); this.special = new SpecialEnemyCombat(scene); this.elites = new EliteCombat(scene, this.random); this.bosses = new BossCombat(scene, this.effects); this.areaAttacks = new AreaAttacks(scene, this.effects); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.hooks = new HookCombat(scene, this.effects); this.defeats = new BossDefeatEffects(scene, this.effects); }
+  constructor(private scene: Phaser.Scene, private onWaveClear: (wave: number, bossDefeated: boolean) => void = () => {}, private onKill: (source: DamageSource, boss: boolean, elite: boolean) => void = () => {}, private random: () => number = Math.random, private onDefeat: (id:number,x:number,y:number,source:DamageSource|null)=>void = () => {}, private onDamage: (amount: number, channel: DamageChannel) => void = () => {}, private onBossSpawn?: (bosses: Enemy[]) => boolean | void) { prepareSharedPrimitives(scene); prepareEnemyTextures(scene); prepareFireTextures(scene); prepareIcePrisonTexture(scene); prepareEnemyAttackTextures(scene); this.effects = new CombatEffects(scene); this.special = new SpecialEnemyCombat(scene); this.elites = new EliteCombat(scene, this.random); this.bosses = new BossCombat(scene, this.effects); this.areaAttacks = new AreaAttacks(scene, this.effects); this.fireFields=new FireFields(scene); this.iceShards=new IceShards(scene); this.shots = new EnemyShots(scene); this.hooks = new HookCombat(scene, this.effects); this.defeats = new BossDefeatEffects(scene, this.effects); }
 
   private interactables: ArenaInteractables | null = null;
   playerDamageScale = 1;
@@ -204,12 +211,13 @@ export class EnemySystem {
   private createEnemy(x: number, y: number, wave: number, spec: EnemySpec, variant: EnemyVariant, warningTime: number = ENEMY.spawnWarning, elite: EliteAffix | null = null): Enemy {
     if (spec.kind === 'foundry') prepareFoundryTextures(this.scene);
     const view = this.scene.add.container(x, y).setDepth(9);
-    const shadow = this.scene.add.ellipse(0, 12, spec.radius * 2.2, spec.radius * 0.8, 0x000000, 0.3);
+    const shadow = this.scene.add.image(0, 12, SHARED_SHADOW_KEY).setDisplaySize(spec.radius * 2.2, spec.radius * 0.8).setTint(0x000000).setAlpha(0.3);
     const warning = this.scene.add.image(0, 0, 'enemy-range-melee').setDisplaySize((spec.radius + 8) * 2, (spec.radius + 8) * 2);
     const body = this.scene.add.image(0, -3, enemyTexture(spec.kind, variant)).setScale(enemyArtScale(spec.kind, spec.radius));
     const aimLine = this.scene.add.image(0, 0, 'enemy-aim-detail').setTint(0xd9a8ff).setOrigin(0, 0.5).setVisible(false);
-    const background = this.scene.add.rectangle(0, -spec.radius - 18, spec.radius * 2, 5, 0x211d26).setStrokeStyle(1, 0x473843);
-    const bar = this.scene.add.rectangle(-spec.radius, -spec.radius - 18, spec.radius * 2, 3, 0xe29a9c).setOrigin(0, 0.5);
+    const barWidth = spec.radius * 2;
+    const background = this.scene.add.image(0, -spec.radius - 18, SHARED_PIXEL_KEY).setDisplaySize(barWidth + 2, 6).setTint(0x211d26);
+    const bar = this.scene.add.image(-spec.radius, -spec.radius - 18, SHARED_PIXEL_KEY).setOrigin(0, 0.5).setDisplaySize(barWidth, 3).setTint(0xe29a9c);
     let spinVortex: Phaser.GameObjects.Image | null = null;
     if (spec.kind === 'whirlwind') {
       const spinRadius = variant === 'gale' ? WHIRLWIND.galeRadius : WHIRLWIND.radius;
@@ -225,11 +233,11 @@ export class EnemySystem {
     const motion = new EnemyLocomotion(this.scene, view, body, shadow, spec.kind, this.nextId, variant);
     let bossMark: Phaser.GameObjects.Image | null = null;
     if (isBoss(spec.kind)) {
-      background.setY(-spec.radius - 42);bar.setY(-spec.radius - 42).setFillStyle(0xffb36f);
+      background.setY(-spec.radius - 42); bar.setY(-spec.radius - 42).setTint(0xffb36f);
       bossMark = this.scene.add.image(0, -spec.radius - 68, 'boss-skull-mark').setDisplaySize(28, 28);
       view.add(bossMark);
     }
-    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, elite, dashTime: 0, dashHit: false, spinTime: 0, spinTick: 0, spinPhase: 0, spinVortex, burrowState: 'surface', burrowTime: 0, burrowEmergeTime: 0, burrowTrailWait: 0, burrowed: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, barBg: background, bossMark, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
+    const enemy: Enemy = { burn:null, iceShard:null,frostStacks:0,frostRemaining:0,frostProtection:0,frozenExecution:false, spec, variant, elite, dashTime: 0, dashHit: false, spinTime: 0, spinTick: 0, spinPhase: 0, spinVortex, burrowState: 'surface', burrowTime: 0, burrowEmergeTime: 0, burrowTrailWait: 0, burrowed: false, burstRemaining: 0, burstWait: 0, blockCooldown: 0, aim: { x: 0, y: 0 }, aimLine, id: this.nextId++, wave, view, body, motion, bar, barBg: background, barWidth, bossMark, warning, health: new Health(spec.health), slow: new SlowStatus(), spawning: warningTime, windup: 0, cooldown: 0, attackTime: 0, frozen: 0, enragedBurst: false, icePrison: null, flash: 0, knockback: { x: 0, y: 0 } };
     this.enemies.push(enemy);
     this.enemyById.set(enemy.id, enemy);
     if (isBoss(spec.kind)) this.bosses.attach(enemy);
@@ -863,7 +871,7 @@ export class EnemySystem {
     if (dealt > 0) this.onDamage(dealt, channel ?? (source !== 'spell' ? 'ultimate' : periodic || shard ? 'derived' : 'basic'));
     if (protectedDamage === 0) this.effects.block(enemy.view.x, enemy.view.y, enemy.spec.radius);
     if(!periodic) this.effects.hit(enemy.view.x, enemy.view.y, direction);
-    enemy.bar.scaleX = enemy.health.current / enemy.health.maximum;
+    syncEnemyHealthBar(enemy);
     if(!periodic) {
     enemy.body.setTintFill(0xfff1d6);
     enemy.flash = 95;

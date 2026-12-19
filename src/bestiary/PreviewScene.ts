@@ -1,7 +1,7 @@
 import { preloadInkbook, installInkbook } from '../../assets/inkbook/install';
 import Phaser from 'phaser';
 import { Player } from '../game/entities/Player';
-import { EnemySystem, type Enemy } from '../game/enemies/EnemySystem';
+import { EnemySystem, syncEnemyHealthBar, type Enemy } from '../game/enemies/EnemySystem';
 import { enemySpec, isBoss } from '../game/enemies/roster';
 import type { EnemySpec } from '../game/enemies/roster';
 import type { EnemyVariant } from '../game/enemies/variants';
@@ -202,7 +202,7 @@ export class PreviewScene extends Phaser.Scene {
     this.primary = this.spawn(1100, 930, spec, form.variant, form.elite ?? null);
     if (form.half) {
       this.primary.health.current = this.primary.health.maximum * 0.4;
-      this.primary.bar.scaleX = 0.4;
+      syncEnemyHealthBar(this.primary);
     }
 
     const near = entry.kind === 'boss' && (move === 'sweep' || move === 'stomp');
@@ -258,7 +258,7 @@ export class PreviewScene extends Phaser.Scene {
         ally.cooldown = 1e9;
         if (form.elite === 'vital') {
           ally.health.current = Math.max(1, Math.round(ally.health.maximum * 0.42));
-          ally.bar.scaleX = ally.health.current / ally.health.maximum;
+          syncEnemyHealthBar(ally);
         }
         this.allies.push(ally);
       }
@@ -425,7 +425,7 @@ export class PreviewScene extends Phaser.Scene {
         for (const ally of this.allies) {
           if (ally.health.dead) continue;
           ally.health.current = Math.max(1, Math.round(ally.health.maximum * 0.32));
-          ally.bar.scaleX = ally.health.current / ally.health.maximum;
+          syncEnemyHealthBar(ally);
         }
         this.say('同伴血量压低 · 等待蓝紫电脉冲回血');
       } else if (form.elite === 'resonant') {

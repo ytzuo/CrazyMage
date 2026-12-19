@@ -3,7 +3,7 @@ import { GUARDIAN, guardianContains, guardianEndpoint } from '../src/game/enemie
 import { UltimateSpell } from '../src/game/ultimates/UltimateSpell';
 import Phaser from 'phaser';
 import { Player } from '../src/game/entities/Player';
-import { EnemySystem, type Enemy } from '../src/game/enemies/EnemySystem';
+import { EnemySystem, syncEnemyHealthBar, type Enemy } from '../src/game/enemies/EnemySystem';
 import { enemySpec, type EnemyKind } from '../src/game/enemies/roster';
 import { FireballSpell } from '../src/game/spells/FireballSpell';
 import { applyUpgrade, compileBuild, initialBuild } from '../src/game/upgrades/build';
@@ -216,7 +216,7 @@ function artwork():void {
         const boss=spawn(system,'boss',880+i*320,900);
         if(i===1)boss.health.current=boss.health.maximum*.4;
         if(i===2){const fight=fights.get(boss.id)!;fight.exposure=GUARDIAN.exposure;fight.phase='recover';}
-        boss.bar.scaleX=boss.health.current/boss.health.maximum;combat.pose(boss);
+        syncEnemyHealthBar(boss);combat.pose(boss);
         this.add.text(boss.view.x,1035,label,{fontSize:'19px',color:'#e6e8dd'}).setOrigin(.5);
       }
       this.add.text(1200,1145,'玩家实际比例',{fontSize:'13px',color:'#bebcac'}).setOrigin(.5);

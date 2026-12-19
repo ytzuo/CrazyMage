@@ -6,6 +6,7 @@ import { Health } from '../combat/Health';
 import { SCHOOL_COLOR } from '../effects/CombatEffects';
 import type { School } from '../upgrades/definitions';
 import { MAGE_ART, prepareMageTextures, mageBodyTexture, mageStaffTexture, type CharacterGender } from '../art/CharacterTextures';
+import { prepareSharedPrimitives, SHARED_SHADOW_KEY } from '../art/SharedPrimitives';
 import { MAGE_LEGS } from '../art/MageLegTextures';
 
 export type CastKind = 'basic' | 'skill' | 'ultimate';
@@ -40,7 +41,9 @@ export class Player {
   private school: School = 'fire';
   private gender: CharacterGender = 'male';
   private figure: Phaser.GameObjects.Container;
-  private shadow: Phaser.GameObjects.Ellipse;
+  private shadow: Phaser.GameObjects.Image;
+  private shadowBaseScaleX: number;
+  private shadowBaseScaleY: number;
   private aura: Phaser.GameObjects.Arc;
   private wand: Phaser.GameObjects.Container;
   private wandGlow: Phaser.GameObjects.Arc;
@@ -78,9 +81,12 @@ export class Player {
   invulnerable = false;
 
   constructor(private scene: Phaser.Scene, private onHurt?: (healthLost: number, shieldLost: number) => void) {
+    prepareSharedPrimitives(scene);
     this.view = scene.add.container(ARENA.width / 2, ARENA.height / 2).setDepth(10);
     this.aura = scene.add.circle(0, 0, 28, 0x94e3ab, 0.025).setStrokeStyle(1, 0x9be3b4, 0.25);
-    this.shadow = scene.add.ellipse(0, 9, 40, 16, 0x000000, 0.35);
+    this.shadow = scene.add.image(0, 9, SHARED_SHADOW_KEY).setDisplaySize(40, 16).setTint(0x000000).setAlpha(0.35);
+    this.shadowBaseScaleX = this.shadow.scaleX;
+    this.shadowBaseScaleY = this.shadow.scaleY;
 
     for (let i = 0; i < DUST_COUNT; i++) {
       const sprite = scene.add.ellipse(0, 12, 8, 4.5, 0xc8d2be, 0).setVisible(false);
@@ -472,7 +478,7 @@ export class Player {
 
     // Ground shadow responds to walk bounce & Q levitation
     const shadowShrink = 1 - levitate * 0.24;
-    this.shadow.setScale((1 + Math.abs(walkBob) * 0.03) * shadowShrink, shadowShrink).setAlpha(0.35 - levitate * 0.14);
+    this.shadow.setScale(this.shadowBaseScaleX * (1 + Math.abs(walkBob) * 0.03) * shadowShrink, this.shadowBaseScaleY * shadowShrink).setAlpha(0.35 - levitate * 0.14);
 
     const shielded = this.health.shield > 0;
     const lowHp = this.health.current <= this.health.maximum * 0.3;

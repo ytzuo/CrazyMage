@@ -35,6 +35,8 @@ export class EnemyLocomotion {
   private readonly layout;
   private readonly armLayout: EnemyArmLayout | null;
   private readonly focusLayout: EnemyFocusLayout | null;
+  private readonly shadowBaseScaleX: number;
+  private readonly shadowBaseScaleY: number;
 
   get isWorm(): boolean { return this.wormSegments.length > 0; }
 
@@ -42,11 +44,13 @@ export class EnemyLocomotion {
     scene: Phaser.Scene,
     view: Phaser.GameObjects.Container,
     body: Phaser.GameObjects.Image,
-    private shadow: Phaser.GameObjects.Ellipse,
+    private shadow: Phaser.GameObjects.Image,
     private kind: EnemyKind,
     seed: number,
     private variant: EnemyVariant = 'normal',
   ) {
+    this.shadowBaseScaleX = shadow.scaleX;
+    this.shadowBaseScaleY = shadow.scaleY;
     this.phase = (seed * 2.39996) % (Math.PI * 2);
     this.idlePhase = (seed * 1.61803) % (Math.PI * 2);
     this.layout = enemyLegLayout(kind);
@@ -167,7 +171,7 @@ export class EnemyLocomotion {
         .setScale(tr.scaleX * scaleFactor, tr.scaleY * scaleFactor)
         .setFlipY(tr.flipY);
     }
-    this.shadow.setVisible(pose.shadowVisible).setScale(pose.shadowScaleX, pose.shadowScaleY);
+    this.shadow.setVisible(pose.shadowVisible).setScale(this.shadowBaseScaleX * pose.shadowScaleX, this.shadowBaseScaleY * pose.shadowScaleY);
     this.syncTint(body);
   }
 
@@ -268,7 +272,7 @@ export class EnemyLocomotion {
       this.focus.setRotation(body.rotation + pose.focusRotation);
     }
 
-    this.shadow.setScale(pose.shadowScaleX, pose.shadowScaleY);
+    this.shadow.setScale(this.shadowBaseScaleX * pose.shadowScaleX, this.shadowBaseScaleY * pose.shadowScaleY);
     this.syncTint(body);
   }
 

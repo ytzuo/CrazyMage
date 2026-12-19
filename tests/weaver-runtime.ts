@@ -4,7 +4,7 @@ import { WEAVER, weaverDestination, weaverRay } from '../src/game/enemies/Weaver
 import type { BossCombat } from '../src/game/enemies/BossCombat';
 import Phaser from 'phaser';
 import { Player } from '../src/game/entities/Player';
-import { EnemySystem, type Enemy } from '../src/game/enemies/EnemySystem';
+import { EnemySystem, syncEnemyHealthBar, type Enemy } from '../src/game/enemies/EnemySystem';
 import { isBoss, enemySpec, type EnemyKind } from '../src/game/enemies/roster';
 import { FireballSpell } from '../src/game/spells/FireballSpell';
 import { applyUpgrade, compileBuild, initialBuild } from '../src/game/upgrades/build';
@@ -305,7 +305,7 @@ function artwork():void {
       const player=new Player(this);player.view.setPosition(1200,1090);const system=new EnemySystem(this,undefined,undefined,()=>.9);
       for(const [i,label] of ['魔核守卫','裂隙织主 · 四臂','断界形态 · 六臂'].entries()) {
         const e=spawn(system,i===0?'boss':'weaver',880+i*320,900);if(i===2)e.health.current=e.health.maximum*.4;
-        e.bar.scaleX=e.health.current/e.health.maximum;combatOf(system).pose(e);
+        syncEnemyHealthBar(e);combatOf(system).pose(e);
         this.add.text(e.view.x,1030,label,{fontSize:'18px',color:'#e6e8dd'}).setOrigin(.5);
       }
       this.add.text(1200,1140,'玩家实际比例',{fontSize:'13px',color:'#bebcac'}).setOrigin(.5);this.cameras.main.centerOn(1200,900);

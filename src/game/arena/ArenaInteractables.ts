@@ -27,6 +27,7 @@ import {
   type ArenaMapSpec,
 } from './maps';
 import { crystalBaseKey, crystalSpireKey, prepareArenaMapTextures } from './ArenaTextures';
+import { prepareSharedPrimitives, SHARED_PIXEL_KEY } from '../art/SharedPrimitives';
 
 interface CrystalNode {
   id: number;
@@ -39,8 +40,8 @@ interface CrystalNode {
   flashMs: number;
   base: Phaser.GameObjects.Image;
   spire: Phaser.GameObjects.Image;
-  barBg: Phaser.GameObjects.Rectangle;
-  barFill: Phaser.GameObjects.Rectangle;
+  barBg: Phaser.GameObjects.Image;
+  barFill: Phaser.GameObjects.Image;
 }
 
 interface ActiveAltar {
@@ -135,7 +136,7 @@ export class ArenaInteractables {
   private ventTickMs = 0;
   private ventPair: 0 | 1 = 0;
 
-  private atmosphereOverlay: Phaser.GameObjects.Rectangle | null = null;
+  private atmosphereOverlay: Phaser.GameObjects.Image | null = null;
   private atmosphereAlpha = 0;
   private atmosphereColor = 0x49398c;
   private elapsed = 0;
@@ -149,10 +150,15 @@ export class ArenaInteractables {
     private callbacks: InteractableCallbacks = {},
     random: () => number = Math.random,
   ) {
+    prepareSharedPrimitives(scene);
     this.random = random;
     this.events = new MapEvents(scene, random);
     this.atmosphereOverlay = scene.add
-      .rectangle(ARENA.width / 2, ARENA.height / 2, ARENA.width, ARENA.height, this.atmosphereColor, 0)
+      .image(ARENA.width / 2, ARENA.height / 2, SHARED_PIXEL_KEY)
+      .setDisplaySize(ARENA.width, ARENA.height)
+      .setTint(this.atmosphereColor)
+      .setAlpha(0)
+      .setVisible(false)
       .setDepth(2);
     this.buildMap(DEFAULT_MAP);
   }
@@ -223,8 +229,8 @@ export class ArenaInteractables {
       const id = INTERACTABLES.crystalIdBase + i + 1;
       const base = this.scene.add.image(pt.x, pt.y, baseKey).setOrigin(0.5, 56 / 96).setDepth(6);
       const spire = this.scene.add.image(pt.x, pt.y, crystalSpireKey(mapId, pt.color)).setOrigin(0.5, 56 / 96).setDepth(8);
-      const barBg = this.scene.add.rectangle(pt.x, pt.y - 46, 40, 5, 0x161b20, 0.85).setStrokeStyle(1, 0x48565a).setDepth(8).setVisible(false);
-      const barFill = this.scene.add.rectangle(pt.x - 19, pt.y - 46, 38, 3, pt.color).setOrigin(0, 0.5).setDepth(8).setVisible(false);
+      const barBg = this.scene.add.image(pt.x, pt.y - 46, SHARED_PIXEL_KEY).setDisplaySize(40, 5).setTint(0x161b20).setAlpha(0.85).setDepth(8).setVisible(false);
+      const barFill = this.scene.add.image(pt.x - 19, pt.y - 46, SHARED_PIXEL_KEY).setOrigin(0, 0.5).setDisplaySize(38, 3).setTint(pt.color).setDepth(8).setVisible(false);
       const node: CrystalNode = {
         id, x: pt.x, y: pt.y, color: pt.color, hp: maxHp, maxHp, respawnMs: 0, flashMs: 0, base, spire, barBg, barFill,
       };
@@ -259,7 +265,7 @@ export class ArenaInteractables {
       c.flashMs = 0;
       c.spire.setVisible(true).setScale(1).setAlpha(1).setY(c.y).clearTint();
       c.barBg.setVisible(false);
-      c.barFill.setVisible(false).setScale(1, 1);
+      c.barFill.setVisible(false).setDisplaySize(38, 3);
     }
 
     this.activeAltar = null;
@@ -280,7 +286,7 @@ export class ArenaInteractables {
 
     this.elapsed = 0;
     this.atmosphereAlpha = 0;
-    this.atmosphereOverlay?.setAlpha(0);
+    this.atmosphereOverlay?.setAlpha(0).setVisible(false);
   }
 
   /** Expose intact crystals to Lightning chain targeting using negative IDs. */
@@ -317,7 +323,7 @@ export class ArenaInteractables {
       return { id, x: c.x, y: c.y, shattered: true };
     }
     c.barBg.setVisible(true);
-    c.barFill.setFillStyle(c.color).setVisible(true).setScale(c.hp / c.maxHp, 1);
+    c.barFill.setTint(c.color).setVisible(true).setDisplaySize(38 * (c.hp / c.maxHp), 3);
     c.spire.setTintFill(0xfff0c8);
     c.flashMs = 110;
     return { id, x: c.x, y: c.y, shattered: false };
@@ -396,7 +402,7 @@ export class ArenaInteractables {
     c.flashMs = 0;
     c.spire.setVisible(false).clearTint();
     c.barBg.setVisible(true);
-    c.barFill.setFillStyle(0x7c8e99).setVisible(true).setScale(0, 1);
+    c.barFill.setTint(0x7c8e99).setVisible(true).setDisplaySize(0, 3);
     effects?.shatter(c.x, c.y, INTERACTABLES.crystalRadius + 8);
     effects?.shake(95, 0.0026);
     audioFor(this.scene)?.play('shield_break', { volume: 0.55, gap: 0.08, priority: 2 });
@@ -509,7 +515,7 @@ export class ArenaInteractables {
       if (c.respawnMs > 0) {
         c.respawnMs = Math.max(0, c.respawnMs - delta);
         const progress = 1 - c.respawnMs / INTERACTABLES.crystalRespawnMs;
-        c.barFill.setScale(progress, 1);
+        c.barFill.setDisplaySize(38 * progress, 3);
         if (c.respawnMs <= 600 && c.respawnMs > 0) {
           const emerge = 1 - c.respawnMs / 600;
           c.spire.setVisible(true).setScale(0.35 + 0.65 * emerge).setAlpha(0.3 + 0.7 * emerge).setY(c.y + (1 - emerge) * 10);
@@ -594,10 +600,12 @@ export class ArenaInteractables {
     if (this.atmosphereOverlay) {
       if (this.atmosphereColor !== target.overlayColor) {
         this.atmosphereColor = target.overlayColor;
-        this.atmosphereOverlay.setFillStyle(this.atmosphereColor, 1);
+        this.atmosphereOverlay.setTint(this.atmosphereColor);
       }
       this.atmosphereAlpha += (target.overlayAlpha - this.atmosphereAlpha) * blend;
-      this.atmosphereOverlay.setAlpha(this.atmosphereAlpha);
+      const show = this.atmosphereAlpha > 0.002;
+      this.atmosphereOverlay.setVisible(show);
+      if (show) this.atmosphereOverlay.setAlpha(this.atmosphereAlpha);
     }
     if (sigilView) {
       sigilView.setTint(target.sigilTint);

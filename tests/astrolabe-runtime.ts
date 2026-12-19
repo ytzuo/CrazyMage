@@ -1,7 +1,7 @@
 import { bossRestMs } from '../src/game/enemies/difficulty';
 import Phaser from 'phaser';
 import { Player } from '../src/game/entities/Player';
-import { EnemySystem, type Enemy } from '../src/game/enemies/EnemySystem';
+import { EnemySystem, syncEnemyHealthBar, type Enemy } from '../src/game/enemies/EnemySystem';
 import { bossKinds, enemySpec, isBoss, type EnemyKind } from '../src/game/enemies/roster';
 import type { BossCombat } from '../src/game/enemies/BossCombat';
 import { ASTROLABE, type AstrolabeMove } from '../src/game/enemies/AstrolabeRules';
@@ -56,7 +56,7 @@ class AstrolabeTestScene extends Phaser.Scene {
     const e = this.system.enemies.find(x => x.spec.kind === 'astrolabe');
     if (!e) return;
     e.health.current = e.health.current < e.health.maximum / 2 ? e.health.maximum : e.health.maximum * 0.4;
-    e.bar.scaleX = e.health.current / e.health.maximum;
+    syncEnemyHealthBar(e);
     combatOf(this.system).pose(e);
   }
 
