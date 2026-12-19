@@ -117,6 +117,54 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 `;
 
 const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const arenaEl = document.querySelector<HTMLElement>('.arena')!;
+const gameEl = element('game');
+const startCountdownEl = element('start-countdown');
+const startCountdownNumEl = element('start-countdown-num');
+const skillBtn = element<HTMLButtonElement>('skill');
+const skillNameEl = element('skill-name');
+const skillKindEl = element('skill-kind');
+const skillChargeEl = element('skill-charge');
+const skillFillEl = element('skill-fill');
+const ultimateBtn = element<HTMLButtonElement>('ultimate');
+const ultimateNameEl = element('ultimate-name');
+const ultimateKindEl = element('ultimate-kind');
+const ultimateChargeEl = element('ultimate-charge');
+const ultimateFillEl = element('ultimate-fill');
+const waveStatusEl = document.querySelector<HTMLElement>('.wave-status')!;
+const buildBtn = element<HTMLButtonElement>('build');
+const pauseBtn = element<HTMLButtonElement>('pause');
+const runTimeEl = element('run-time');
+const waveNumberEl = element('wave-number');
+const wavePrefixEl = element('wave-prefix');
+const waveCountdownEl = element('wave-countdown');
+const damageVignetteEl = element('damage-vignette');
+const healthHudEl = document.querySelector<HTMLElement>('.health-hud')!;
+const healthValueEl = element('health-value');
+const healthFillEl = element('health-fill');
+const healthTrailEl = element('health-trail');
+const healthBarEl = element('health-bar');
+const shieldValueEl = element('shield-value');
+const bossHudEl = element('boss-hud');
+const bossNameEl = element('boss-name');
+const bossHpValueEl = element('boss-hp-value');
+const bossFillEl = element('boss-fill');
+const bossTrailEl = element('boss-trail');
+const bossBarEl = element('boss-bar');
+const bossBadgeEl = element('boss-badge');
+const bossAvatarEl = element<HTMLImageElement>('boss-avatar');
+const spellLevelEl = element('spell-level');
+const waveRemainingEl = element('wave-remaining');
+const pauseOverlayEl = element('pause-overlay');
+const pauseTitleEl = element('pause-title');
+const deathDurationEl = element('death-duration');
+const resumeBtn = element<HTMLButtonElement>('resume');
+const buildOverlayEl = element('build-overlay');
+const arenaBuffEl = element('arena-buff');
+const arenaBuffSymEl = element('arena-buff-sym');
+const arenaBuffNameEl = element('arena-buff-name');
+const arenaBuffTimeEl = element('arena-buff-time');
+const arenaBuffFillEl = element('arena-buff-fill');
 const movement = new MovementInput(element('joystick'), element('joystick-knob'));
 const listeners = new AbortController();
 const listenerOptions = { signal: listeners.signal };
@@ -174,6 +222,10 @@ let lastBuffId = '';
 let lastBuffRunId = -1;
 let lastRerolls = 0;
 let lastRerollRunId = -1;
+let lastWaveCleared = false;
+let lastToolsDisabled = false;
+let lastLowHealth = false;
+let lastMinimapSyncAt = -Infinity;
 const notice = new BattleNotice(element('battle-notice'));
 let lastEnemyCount = 0;
 let minimapPosition = minimapPlayer.getAttribute('transform');
@@ -185,60 +237,54 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
   const countdownKey = `${state.countdown}/${state.paused}/${selectingSchool}/${state.dead}/${state.won}/${school}`;
   if (countdownKey !== lastCountdown) {
     const visible = state.countdown > 0 && !state.paused && !selectingSchool && !state.dead && !state.won;
-    const overlay = element('start-countdown');
-    const num = element('start-countdown-num');
-    overlay.hidden = !visible;
-    overlay.dataset.school = school;
+    startCountdownEl.hidden = !visible;
+    startCountdownEl.dataset.school = school;
     if (visible) {
-      num.textContent = String(state.countdown);
-      num.classList.toggle('pop-a', state.countdown % 2 === 1);
-      num.classList.toggle('pop-b', state.countdown % 2 === 0);
+      startCountdownNumEl.textContent = String(state.countdown);
+      startCountdownNumEl.classList.toggle('pop-a', state.countdown % 2 === 1);
+      startCountdownNumEl.classList.toggle('pop-b', state.countdown % 2 === 0);
     }
     lastCountdown = countdownKey;
   }
   const skillKey = `${school}/${state.skillEnergy}/${Math.ceil(state.skillRemaining/1000)}/${state.paused}/${selectingSchool}/${state.countdown > 0}/${state.waveClearPending}/${state.dead}/${state.won}/${state.progression.choice?.id}`;
   if (skillKey !== lastSkill) {
     const spec = SCHOOL_SKILLS[school], ready = state.skillRemaining === 0;
-    const button = element<HTMLButtonElement>('skill');
-    button.hidden = selectingSchool;
-    button.disabled = !ready || state.paused || selectingSchool || state.countdown > 0 || state.waveClearPending || state.dead || state.won || !!state.progression.choice;
-    button.dataset.schoolTone = school;
-    button.classList.toggle('ready', ready);
-    button.title = spec.description;
-    button.setAttribute('aria-label', `${spec.name}，${ready ? '已就绪，按 E 或点击释放' : `充能 ${state.skillEnergy}%`}`);
-    element('skill-name').textContent = spec.name;
-    element('skill-kind').textContent = '➶';
-    element('skill-kind').title = '指向型';
-    element('skill-kind').setAttribute('aria-label', element('skill-kind').title);
-    element('skill-charge').textContent = ready ? '已就绪 · 100%' : `${state.skillEnergy}% · ${Math.ceil(state.skillRemaining/1000)}s`;
-    element('skill-fill').style.transform = `scaleX(${state.skillEnergy/100})`;
+    skillBtn.hidden = selectingSchool;
+    skillBtn.disabled = !ready || state.paused || selectingSchool || state.countdown > 0 || state.waveClearPending || state.dead || state.won || !!state.progression.choice;
+    skillBtn.dataset.schoolTone = school;
+    skillBtn.classList.toggle('ready', ready);
+    skillBtn.title = spec.description;
+    skillBtn.setAttribute('aria-label', `${spec.name}，${ready ? '已就绪，按 E 或点击释放' : `充能 ${state.skillEnergy}%`}`);
+    skillNameEl.textContent = spec.name;
+    skillKindEl.textContent = '➶';
+    skillKindEl.title = '指向型';
+    skillKindEl.setAttribute('aria-label', skillKindEl.title);
+    skillChargeEl.textContent = ready ? '已就绪 · 100%' : `${state.skillEnergy}% · ${Math.ceil(state.skillRemaining/1000)}s`;
+    skillFillEl.style.transform = `scaleX(${state.skillEnergy/100})`;
     lastSkill = skillKey;
   }
   const ultimateKey = `${school}/${state.progression.build.revision}/${state.ultimateKills}/${state.ultimateKillsRequired}/${state.paused}/${selectingSchool}/${state.countdown > 0}/${state.waveClearPending}/${state.dead}/${state.won}/${state.progression.choice?.id}`;
   if (ultimateKey !== lastUltimate) {
     const spec = state.progression.effective.ultimate;
     const ready = state.ultimateKills === state.ultimateKillsRequired;
-    const button = element<HTMLButtonElement>('ultimate');
-    button.hidden = selectingSchool;
-    button.disabled = !ready || state.paused || selectingSchool || state.countdown > 0 || state.waveClearPending || state.dead || state.won || !!state.progression.choice;
-    button.dataset.schoolTone = school;
-    button.classList.toggle('ready', ready);
+    ultimateBtn.hidden = selectingSchool;
+    ultimateBtn.disabled = !ready || state.paused || selectingSchool || state.countdown > 0 || state.waveClearPending || state.dead || state.won || !!state.progression.choice;
+    ultimateBtn.dataset.schoolTone = school;
+    ultimateBtn.classList.toggle('ready', ready);
     const chargeRule = school === 'fire' ? '普通法术和火墙爆炸击杀可充能，火墙直接击杀不回充' : '普通法术击杀可充能，大招击杀不回充';
-    button.title = `${describeUltimate(spec)}。${state.ultimateKillsRequired} 次击杀充满；${chargeRule}；击杀 Boss 立即充满。范围内无目标时不消耗。`;
-    button.setAttribute('aria-label', `${spec.name}，${state.ultimateKills} / ${state.ultimateKillsRequired} 击杀${ready ? '，已就绪，按 Q 或点击释放' : ''}`);
-    element('ultimate-name').textContent = spec.name;
-    element('ultimate-kind').textContent = school === 'fire' || school === 'water' ? '➶' : '◎';
-    element('ultimate-kind').title = school === 'fire' || school === 'water' ? '指向型' : '身边 AOE';
-    element('ultimate-kind').setAttribute('aria-label', element('ultimate-kind').title);
-    element('ultimate-charge').textContent = `${state.ultimateKills} / ${state.ultimateKillsRequired} 击杀${ready ? ' · 已就绪' : ''}`;
-    element('ultimate-fill').style.transform = `scaleX(${state.ultimateEnergy / 100})`;
+    ultimateBtn.title = `${describeUltimate(spec)}。${state.ultimateKillsRequired} 次击杀充满；${chargeRule}；击杀 Boss 立即充满。范围内无目标时不消耗。`;
+    ultimateBtn.setAttribute('aria-label', `${spec.name}，${state.ultimateKills} / ${state.ultimateKillsRequired} 击杀${ready ? '，已就绪，按 Q 或点击释放' : ''}`);
+    ultimateNameEl.textContent = spec.name;
+    ultimateKindEl.textContent = school === 'fire' || school === 'water' ? '➶' : '◎';
+    ultimateKindEl.title = school === 'fire' || school === 'water' ? '指向型' : '身边 AOE';
+    ultimateKindEl.setAttribute('aria-label', ultimateKindEl.title);
+    ultimateChargeEl.textContent = `${state.ultimateKills} / ${state.ultimateKillsRequired} 击杀${ready ? ' · 已就绪' : ''}`;
+    ultimateFillEl.style.transform = `scaleX(${state.ultimateEnergy / 100})`;
     lastUltimate = ultimateKey;
   }
   const sameRun = ultimateRun === state.progression.build.runId && !selectingSchool;
   const skillReadyNow = state.skillRemaining === 0;
   if (sameRun) {
-    const skillBtn = element<HTMLButtonElement>('skill');
-    const ultBtn = element<HTMLButtonElement>('ultimate');
     if (state.skillCasts > skillCasts) {
       const odd = state.skillCasts % 2 === 1;
       skillBtn.classList.toggle('cast-a', odd);
@@ -251,96 +297,107 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     }
     if (state.ultimateCasts > ultimateCasts) {
       const odd = state.ultimateCasts % 2 === 1;
-      ultBtn.classList.toggle('cast-a', odd);
-      ultBtn.classList.toggle('cast-b', !odd);
+      ultimateBtn.classList.toggle('cast-a', odd);
+      ultimateBtn.classList.toggle('cast-b', !odd);
       notice.show(state.progression.effective.ultimate.name, '释放大招', school);
     } else if (state.ultimateEnergy === 100 && ultimateEnergy < 100) {
       ultimateReadyFlip = !ultimateReadyFlip;
-      ultBtn.classList.toggle('ready-pop-a', ultimateReadyFlip);
-      ultBtn.classList.toggle('ready-pop-b', !ultimateReadyFlip);
+      ultimateBtn.classList.toggle('ready-pop-a', ultimateReadyFlip);
+      ultimateBtn.classList.toggle('ready-pop-b', !ultimateReadyFlip);
       notice.show('大招已就绪', state.progression.effective.ultimate.name, school);
     }
   } else {
-    element('skill').classList.remove('cast-a', 'cast-b', 'ready-pop-a', 'ready-pop-b');
-    element('ultimate').classList.remove('cast-a', 'cast-b', 'ready-pop-a', 'ready-pop-b');
+    skillBtn.classList.remove('cast-a', 'cast-b', 'ready-pop-a', 'ready-pop-b');
+    ultimateBtn.classList.remove('cast-a', 'cast-b', 'ready-pop-a', 'ready-pop-b');
   }
   ultimateRun = state.progression.build.runId;
   ultimateEnergy = state.ultimateEnergy; ultimateCasts = state.ultimateCasts;
   skillCasts = state.skillCasts; skillReadyBefore = skillReadyNow;
   if(selectingSchool) notice.clear();
+  const prevEnemyCount = lastEnemyCount;
   if(!selectingSchool && lastEnemyCount > 0 && state.enemies === 0 && !state.dead && !state.won && !state.waveClearPending && !state.progression.choice) notice.show('场上已清空', '下一波即将到来');
   lastEnemyCount = state.enemies;
-  const waveStatus = document.querySelector('.wave-status')!;
-  waveStatus.classList.toggle('cleared', !selectingSchool && state.enemies === 0);
-  element('build').toggleAttribute('disabled', selectingSchool || state.dead || state.won);
-  element('pause').toggleAttribute('disabled', selectingSchool || state.dead || state.won);
+  const clearedNow = !selectingSchool && state.enemies === 0;
+  if (clearedNow !== lastWaveCleared) {
+    waveStatusEl.classList.toggle('cleared', clearedNow);
+    lastWaveCleared = clearedNow;
+  }
+  const toolsDisabled = selectingSchool || state.dead || state.won;
+  if (toolsDisabled !== lastToolsDisabled) {
+    buildBtn.disabled = toolsDisabled;
+    pauseBtn.disabled = toolsDisabled;
+    lastToolsDisabled = toolsDisabled;
+  }
   if(wasSelecting !== selectingSchool) queueMicrotask(syncPause);
   const runSeconds = Math.floor(state.elapsedTime / 1000);
-  const duration = `${String(Math.floor(runSeconds / 60)).padStart(2, '0')}:${String(runSeconds % 60).padStart(2, '0')}`;
-  if (runSeconds !== lastRunSeconds) { element('run-time').textContent = duration; lastRunSeconds = runSeconds; }
+  if (runSeconds !== lastRunSeconds) {
+    runTimeEl.textContent = `${String(Math.floor(runSeconds / 60)).padStart(2, '0')}:${String(runSeconds % 60).padStart(2, '0')}`;
+    lastRunSeconds = runSeconds;
+  }
   const seconds = Math.ceil(state.nextWaveIn / 1000);
   if (`${state.mode}/${state.wave}` !== lastWave) {
-    element('wave-number').textContent = state.mode === 'trial'
+    waveNumberEl.textContent = state.mode === 'trial'
       ? `第 ${actOf(state.wave)} 幕 · ${state.wave} / ${TRIAL_WAVES} 波`
       : `${MODE_NAMES[state.mode]} · ${state.wave}${state.mode==='race'?` / ${waveLimit(state.mode)}`:''} 波`;
     if (sameRun && state.wave > lastWaveNumber && state.wave > 1) {
       waveFlip = !waveFlip;
-      waveStatus.classList.toggle('wave-pop-a', waveFlip);
-      waveStatus.classList.toggle('wave-pop-b', !waveFlip);
+      waveStatusEl.classList.toggle('wave-pop-a', waveFlip);
+      waveStatusEl.classList.toggle('wave-pop-b', !waveFlip);
     } else if (!sameRun) {
-      waveStatus.classList.remove('wave-pop-a', 'wave-pop-b');
+      waveStatusEl.classList.remove('wave-pop-a', 'wave-pop-b');
     }
     lastWaveNumber = state.wave;
     lastWave = `${state.mode}/${state.wave}`;
     if (state.mode === 'trial') {
       const path = pathAt(state.progression.build.route, state.wave);
       const name = path ? PATHS[path].name : state.wave === TRIAL_WAVES ? '终幕 · 双首领' : state.wave % 5 === 0 ? '首领试炼' : '失控试炼';
-      element('wave-prefix').hidden = true;
-      element('wave-countdown').className = '';
-      element('wave-countdown').textContent = name;
+      wavePrefixEl.hidden = true;
+      waveCountdownEl.className = '';
+      waveCountdownEl.textContent = name;
       lastWaveSeconds = -1;
     }
   }
   if (state.mode !== 'trial' && seconds !== lastWaveSeconds) {
-    element('wave-prefix').hidden = false;
-    element('wave-countdown').textContent = state.wave===waveLimit(state.mode) ? '最终波' : `${seconds}s`;
-    element('wave-countdown').classList.toggle('soon', seconds <= 5);
-    element('wave-countdown').classList.toggle('countdown-a', seconds <= 3 && seconds % 2 === 0);
-    element('wave-countdown').classList.toggle('countdown-b', seconds <= 3 && seconds % 2 !== 0);
+    wavePrefixEl.hidden = false;
+    waveCountdownEl.textContent = state.wave===waveLimit(state.mode) ? '最终波' : `${seconds}s`;
+    waveCountdownEl.classList.toggle('soon', seconds <= 5);
+    waveCountdownEl.classList.toggle('countdown-a', seconds <= 3 && seconds % 2 === 0);
+    waveCountdownEl.classList.toggle('countdown-b', seconds <= 3 && seconds % 2 !== 0);
     lastWaveSeconds = seconds;
   }
-  const vignette = element('damage-vignette');
-  vignette.classList.toggle('low-health', !selectingSchool && !state.dead && !state.won && state.health <= state.maxHealth * 0.3);
+  const lowHealthNow = !selectingSchool && !state.dead && !state.won && state.health <= state.maxHealth * 0.3;
+  if (lowHealthNow !== lastLowHealth) {
+    damageVignetteEl.classList.toggle('low-health', lowHealthNow);
+    lastLowHealth = lowHealthNow;
+  }
   if (selectingSchool || state.dead || state.won) {
-    vignette.classList.remove('hit-a', 'hit-b', 'shield-a', 'shield-b');
-    document.querySelector('.health-hud')!.classList.remove('hurt-a', 'hurt-b');
+    damageVignetteEl.classList.remove('hit-a', 'hit-b', 'shield-a', 'shield-b');
+    healthHudEl.classList.remove('hurt-a', 'hurt-b');
   }
   const healthKey = `${state.health}/${state.maxHealth}/${state.shield}`;
   if (healthKey !== lastHealth) {
     const ratio = state.maxHealth > 0 ? Math.max(0, Math.min(1, state.health / state.maxHealth)) : 0;
     const scale = `scaleX(${ratio})`;
-    element('health-value').textContent = `${Number(state.health.toFixed(1))} / ${state.maxHealth}`;
-    element('health-fill').style.transform = scale;
-    element('health-trail').style.transform = scale;
-    const bar = element('health-bar');
-    bar.setAttribute('aria-valuenow', String(state.health));
-    bar.setAttribute('aria-valuemax', String(state.maxHealth));
-    bar.classList.toggle('low', state.health <= state.maxHealth * 0.3);
-    bar.classList.toggle('has-shield', state.shield > 0);
-    element('shield-value').hidden = state.progression.effective.player.shield === 0;
-    element('shield-value').textContent = `护盾 ${state.shield} / ${state.progression.effective.player.shield}`;
+    healthValueEl.textContent = `${Number(state.health.toFixed(1))} / ${state.maxHealth}`;
+    healthFillEl.style.transform = scale;
+    healthTrailEl.style.transform = scale;
+    healthBarEl.setAttribute('aria-valuenow', String(state.health));
+    healthBarEl.setAttribute('aria-valuemax', String(state.maxHealth));
+    healthBarEl.classList.toggle('low', state.health <= state.maxHealth * 0.3);
+    healthBarEl.classList.toggle('has-shield', state.shield > 0);
+    shieldValueEl.hidden = state.progression.effective.player.shield === 0;
+    shieldValueEl.textContent = `护盾 ${state.shield} / ${state.progression.effective.player.shield}`;
     if (sameRun) {
       if (state.health < lastHealthVal) {
         hitFlip = !hitFlip;
-        vignette.classList.toggle('hit-a', hitFlip);
-        vignette.classList.toggle('hit-b', !hitFlip);
-        const hud = document.querySelector('.health-hud')!;
-        hud.classList.toggle('hurt-a', hitFlip);
-        hud.classList.toggle('hurt-b', !hitFlip);
+        damageVignetteEl.classList.toggle('hit-a', hitFlip);
+        damageVignetteEl.classList.toggle('hit-b', !hitFlip);
+        healthHudEl.classList.toggle('hurt-a', hitFlip);
+        healthHudEl.classList.toggle('hurt-b', !hitFlip);
       } else if (state.shield < lastShieldVal) {
         shieldFlip = !shieldFlip;
-        vignette.classList.toggle('shield-a', shieldFlip);
-        vignette.classList.toggle('shield-b', !shieldFlip);
+        damageVignetteEl.classList.toggle('shield-a', shieldFlip);
+        damageVignetteEl.classList.toggle('shield-b', !shieldFlip);
       }
     }
     lastHealthVal = state.health;
@@ -352,40 +409,35 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     ? `${activeBoss.id}/${activeBoss.kind}/${Math.ceil(activeBoss.current)}/${activeBoss.maximum}/${activeBoss.enraged}/${activeBoss.count}`
     : 'none';
   if (bossKey !== lastBoss) {
-    const hud = element('boss-hud');
-    hud.hidden = !activeBoss;
+    bossHudEl.hidden = !activeBoss;
     if (activeBoss) {
-      hud.dataset.bossKind = activeBoss.kind;
-      hud.classList.toggle('enraged', activeBoss.enraged);
+      bossHudEl.dataset.bossKind = activeBoss.kind;
+      bossHudEl.classList.toggle('enraged', activeBoss.enraged);
       const currentInt = Math.ceil(activeBoss.current);
       const maxInt = Math.round(activeBoss.maximum);
-      element('boss-name').textContent = activeBoss.name;
-      element('boss-hp-value').textContent = `${currentInt.toLocaleString('en-US')} / ${maxInt.toLocaleString('en-US')}`;
+      bossNameEl.textContent = activeBoss.name;
+      bossHpValueEl.textContent = `${currentInt.toLocaleString('en-US')} / ${maxInt.toLocaleString('en-US')}`;
       const bossScale = `scaleX(${activeBoss.ratio})`;
-      element('boss-fill').style.transform = bossScale;
-      const bossTrail = element('boss-trail');
+      bossFillEl.style.transform = bossScale;
       if (activeBoss.id !== lastBossId) {
-        bossTrail.style.transition = 'none';
-        bossTrail.style.transform = bossScale;
-        void bossTrail.offsetWidth;
-        bossTrail.style.transition = '';
+        bossTrailEl.style.transition = 'none';
+        bossTrailEl.style.transform = bossScale;
+        void bossTrailEl.offsetWidth;
+        bossTrailEl.style.transition = '';
         lastBossId = activeBoss.id;
       } else {
-        bossTrail.style.transform = bossScale;
+        bossTrailEl.style.transform = bossScale;
       }
-      const bar = element('boss-bar');
-      bar.setAttribute('aria-label', `${activeBoss.name}生命值`);
-      bar.setAttribute('aria-valuemax', String(maxInt));
-      bar.setAttribute('aria-valuenow', String(currentInt));
-      const badge = element('boss-badge');
+      bossBarEl.setAttribute('aria-label', `${activeBoss.name}生命值`);
+      bossBarEl.setAttribute('aria-valuemax', String(maxInt));
+      bossBarEl.setAttribute('aria-valuenow', String(currentInt));
       const badgeText = activeBoss.count > 1 ? `+${activeBoss.count - 1}` : activeBoss.enraged ? '半血狂暴' : '';
-      badge.hidden = !badgeText;
-      badge.textContent = badgeText;
+      bossBadgeEl.hidden = !badgeText;
+      bossBadgeEl.textContent = badgeText;
       const portraitKey = `${activeBoss.kind}:${activeBoss.enraged ? 'enraged' : 'normal'}`;
       if (portraitKey !== lastBossPortrait) {
         const src = scene.bossArtwork()?.[activeBoss.kind]?.[activeBoss.enraged ? 'enraged' : 'normal'] ?? '';
-        const avatar = element<HTMLImageElement>('boss-avatar');
-        if (src && avatar.src !== src) avatar.src = src;
+        if (src && bossAvatarEl.src !== src) bossAvatarEl.src = src;
         lastBossPortrait = portraitKey;
       }
     } else {
@@ -398,16 +450,16 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
   const progressKey = `${state.progression.build.runId}/${state.progression.build.revision}/${state.waveRemaining}`;
   if (progressKey !== lastProgression) {
     const { build } = state.progression;
-    element('spell-level').textContent = selectingSchool ? '选择流派' : `${SCHOOL_INFO[build.school].spell} Lv.${build.spellLevel}`;
-    element('wave-remaining').textContent = state.enemies === 0 && !selectingSchool ? '场上已清空' : `本波剩余 ${state.waveRemaining}`;
-    element('spell-level').title = spellSummary(state.progression.effective);
+    spellLevelEl.textContent = selectingSchool ? '选择流派' : `${SCHOOL_INFO[build.school].spell} Lv.${build.spellLevel}`;
+    waveRemainingEl.textContent = state.enemies === 0 && !selectingSchool ? '场上已清空' : `本波剩余 ${state.waveRemaining}`;
+    spellLevelEl.title = spellSummary(state.progression.effective);
     lastProgression = progressKey;
   }
   panel?.update(state.progression, inspecting);
   if (previousChoice !== state.progression.choice?.id) queueMicrotask(syncPause);
   if (import.meta.env.DEV) {
     const summary = JSON.stringify({ ultimateEnergy: state.ultimateEnergy, ultimateCasts: state.ultimateCasts, ultimateEffects: state.ultimateEffects, school: state.progression.build.school, selectingSchool, health: state.health, enemies: state.enemies, kills: state.kills, casts: state.casts, dead: state.dead, objects: state.objects, projectiles: state.projectiles, impacts: state.impacts, waveRemaining: state.waveRemaining, wave: state.wave, nextWaveIn: state.nextWaveIn, elapsedTime: state.elapsedTime, runId: state.progression.build.runId, revision: state.progression.build.revision, completedWaves: state.progression.completedWaves, choice: state.progression.choice?.id ?? null });
-    if (summary !== lastCombat) { element('game').dataset.combat = summary; lastCombat = summary; }
+    if (summary !== lastCombat) { gameEl.dataset.combat = summary; lastCombat = summary; }
   }
   if (state.progression.build.runId !== recordRunId) {
     recordRunId = state.progression.build.runId;
@@ -421,11 +473,11 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
   }
   if (dead !== (state.dead || state.won)) {
     dead = state.dead || state.won;
-    element('pause').toggleAttribute('disabled', dead || selectingSchool);
+    pauseBtn.disabled = dead || selectingSchool;
     if (dead) {
       inspecting = false;
       panel?.update(state.progression, false);
-      element('pause-overlay').hidden = true;
+      pauseOverlayEl.hidden = true;
       const summary = summarizeRun({
         mode: state.mode,
         map: state.map,
@@ -444,10 +496,10 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
       summaryPanel?.show(`${state.progression.build.runId}/${state.won ? 'win' : 'dead'}`, summary, artwork);
     } else {
       summaryPanel?.hide();
-      element('pause-title').textContent = '已暂停';
-      element('death-duration').hidden = true;
-      element('resume').innerHTML = '继续 <span>→</span>';
-      element('pause-overlay').hidden = !paused;
+      pauseTitleEl.textContent = '已暂停';
+      deathDurationEl.hidden = true;
+      resumeBtn.innerHTML = '继续 <span>→</span>';
+      pauseOverlayEl.hidden = !paused;
     }
     queueMicrotask(syncPause);
   }
@@ -458,7 +510,9 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     lastCrystalState = '';
   }
   const crystals = state.interactables.crystals;
-  const crystalStateKey = `${state.map}:${crystals.map(c => c.intact ? '1' : '0').join('')}`;
+  let crystalMask = 0;
+  for (let i = 0; i < crystals.length; i++) if (crystals[i].intact) crystalMask |= 1 << i;
+  const crystalStateKey = `${state.map}:${crystals.length}:${crystalMask}`;
   if (crystalStateKey !== lastCrystalState) {
     lastCrystalState = crystalStateKey;
     minimapCrystals.innerHTML = crystals.map(c =>
@@ -487,16 +541,15 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
   const buffKey = buff && !selectingSchool ? `${buff.id}/${buffSec}/${Math.round((buff.remainingMs / buff.durationMs) * 20)}` : '';
   if (buffKey !== lastBuffState) {
     lastBuffState = buffKey;
-    const buffEl = element('arena-buff');
     if (buff && !selectingSchool) {
-      buffEl.hidden = false;
-      buffEl.style.setProperty('--buff-color', buff.hex);
-      element('arena-buff-sym').textContent = buff.symbol;
-      element('arena-buff-name').textContent = buff.name;
-      element('arena-buff-time').textContent = `${buffSec}s`;
-      element('arena-buff-fill').style.transform = `scaleX(${Math.max(0, Math.min(1, buff.remainingMs / buff.durationMs))})`;
+      arenaBuffEl.hidden = false;
+      arenaBuffEl.style.setProperty('--buff-color', buff.hex);
+      arenaBuffSymEl.textContent = buff.symbol;
+      arenaBuffNameEl.textContent = buff.name;
+      arenaBuffTimeEl.textContent = `${buffSec}s`;
+      arenaBuffFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, buff.remainingMs / buff.durationMs))})`;
     } else {
-      buffEl.hidden = true;
+      arenaBuffEl.hidden = true;
     }
   }
 
@@ -509,6 +562,12 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
   } else {
     lastRerolls = state.progression.rerolls;
   }
+
+  // Throttle minimap SVG updates so rapid basic-attack publishes don't churn 72 SVG nodes.
+  const now = performance.now();
+  const forceMinimap = selectingSchool !== wasSelecting || state.enemies !== prevEnemyCount || state.enemies === 0 || state.dead || state.won || state.paused;
+  if (!forceMinimap && now - lastMinimapSyncAt < 75) return;
+  lastMinimapSyncAt = now;
 
   // Reuse the scene's throttled HUD updates; only move the marker when needed.
   const x = Math.round(Math.max(0, Math.min(ARENA.width, state.x)) / 10) * 10;
@@ -652,7 +711,7 @@ function syncPause(): void {
   if (!game) return;
   const choosing = !!latestBuild?.choice;
   const next = dead || selectingSchool || paused || inspecting || choosing;
-  document.querySelector('.arena')!.classList.toggle('combat-paused', next);
+  arenaEl.classList.toggle('combat-paused', next);
   if (next !== appliedPause) {
     appliedPause = next;
     scene.setPaused(next);
@@ -660,12 +719,12 @@ function syncPause(): void {
     else { syncViewportSize(); game.resume(); game.loop.wake(); }
   }
   if (import.meta.env.DEV && game.canvas) game.canvas.dataset.loopRunning = String(game.loop.running);
-  element('pause-overlay').hidden = dead || !paused || selectingSchool || inspecting || choosing;
-  element('pause').innerHTML = paused ? '▶ <span>继续</span>' : 'Ⅱ <span>暂停</span>';
-  element('pause').setAttribute('aria-pressed', String(paused));
-  if (dead) element('build-overlay').hidden = true;
+  pauseOverlayEl.hidden = dead || !paused || selectingSchool || inspecting || choosing;
+  pauseBtn.innerHTML = paused ? '▶ <span>继续</span>' : 'Ⅱ <span>暂停</span>';
+  pauseBtn.setAttribute('aria-pressed', String(paused));
+  if (dead) buildOverlayEl.hidden = true;
   else summaryPanel?.hide();
-  if (!next) element('game').focus({ preventScroll: true });
+  if (!next) gameEl.focus({ preventScroll: true });
 }
 function setPaused(next: boolean): void {
   if (dead) return;

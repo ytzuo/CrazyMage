@@ -70,9 +70,8 @@ a { color: inherit; text-decoration: none; }
   height: 36px;
   border: 1px solid #82926950;
   border-radius: 6px;
-  background: #142017b3;
+  background: #142017e0;
   color: #c7d6b2;
-  backdrop-filter: blur(8px);
 }
 .icon-button { width: 36px; font-size: 22px; }
 .pause-button { padding: 0 14px; font-size: 12px; }
