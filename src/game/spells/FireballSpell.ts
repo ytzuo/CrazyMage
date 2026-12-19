@@ -11,6 +11,8 @@ interface Impact { view: Phaser.GameObjects.Image; age: number; radius: number }
 export class FireballSpell {
   private projectiles: Projectile[] = [];
   private impacts: Impact[] = [];
+  private projectilePool: Phaser.GameObjects.Image[] = [];
+  private impactPool: Phaser.GameObjects.Image[] = [];
   private hits: { enemy: Enemy; t: number; x: number; y: number }[] = [];
   private nearby: DamageTarget[] = [];
   private nearbyPool: DamageTarget[] = [];
@@ -29,11 +31,26 @@ export class FireballSpell {
     this.cooldown = preserveCooldown(this.cooldown, this.spec.cooldown, spec.cooldown);
     this.spec = spec;
   }
+  private acquireProjectile(x: number, y: number, angle: number): Phaser.GameObjects.Image {
+    const view = this.projectilePool.pop() ?? this.scene.add.image(x, y, 'fireball-detail').setOrigin(64 / 96, 0.5).setDepth(12);
+    return view.setPosition(x, y).setScale(0.75).setRotation(angle).setAlpha(1).clearTint().setVisible(true).setActive(true);
+  }
+  private releaseProjectile(view: Phaser.GameObjects.Image): void {
+    view.setVisible(false).setActive(false);
+    this.projectilePool.push(view);
+  }
   private impact(x: number, y: number, radius = 10): void {
-    if (this.impacts.length >= 24) this.impacts.shift()!.view.destroy();
     const size = radius > 10 ? radius * 2 : 32;
     const key = randomSpellVariant('fire-impact-detail', SPELL_VARIANTS.fireImpact);
-    const view = this.scene.add.image(x, y, key).setDisplaySize(size, size).setRotation(Math.random() * Math.PI * 2).setFlipX(Math.random() < 0.5).setDepth(12);
+    let view: Phaser.GameObjects.Image;
+    if (this.impacts.length >= 24) {
+      view = this.impacts.shift()!.view;
+      view.setTexture(key).setPosition(x, y);
+    } else {
+      const recycled = this.impactPool.pop();
+      view = recycled ? recycled.setTexture(key).setPosition(x, y) : this.scene.add.image(x, y, key).setDepth(12);
+    }
+    view.setDisplaySize(size, size).setRotation(Math.random() * Math.PI * 2).setFlipX(Math.random() < 0.5).setAlpha(1).setVisible(true).setActive(true);
     this.impacts.push({ view, radius, age: 0 });
   }
   update(delta: number, enemies: EnemySystem, origin?: Direction, cooldownRate = 1): void {
@@ -44,7 +61,7 @@ export class FireballSpell {
       const previousX = projectile.view.x, previousY = projectile.view.y;
       const home=origin ?? projectile.home;
       const distance=Math.hypot(home.x-previousX,home.y-previousY);
-      if(projectile.returning && distance<=24) {projectile.view.destroy();this.projectiles.splice(i,1);continue;}
+      if(projectile.returning && distance<=24) {this.releaseProjectile(projectile.view);this.projectiles.splice(i,1);continue;}
       if(projectile.returning) {
         projectile.direction={x:(home.x-previousX)/distance,y:(home.y-previousY)/distance};
         projectile.view.setRotation(Math.atan2(projectile.direction.y,projectile.direction.x));
@@ -64,10 +81,18 @@ export class FireballSpell {
       fraction = Math.max(0, fraction);
       const x = previousX + dx * fraction, y = previousY + dy * fraction;
       this.hits.length = 0;
-      if(projectile.context.directTargets.size<spec.maxTargets) for (const enemy of enemies.enemies) {
-        if (enemy.spawning > 0 || enemy.burrowed || enemy.health.dead || projectile.context.directTargets.has(enemy.id)) continue;
-        const t = segmentCircleHit(previousX, previousY, x, y, enemy.view.x, enemy.view.y, enemy.spec.radius + FIREBALL.radius);
-        if (t !== null) this.hits.push({ enemy, t, x: enemy.view.x, y: enemy.view.y });
+      if(projectile.context.directTargets.size<spec.maxTargets) {
+        const minX = previousX < x ? previousX : x, maxX = previousX > x ? previousX : x;
+        const minY = previousY < y ? previousY : y, maxY = previousY > y ? previousY : y;
+        for (let ei = 0; ei < enemies.enemies.length; ei++) {
+          const enemy = enemies.enemies[ei];
+          if (enemy.spawning > 0 || enemy.burrowed || enemy.health.dead || projectile.context.directTargets.has(enemy.id)) continue;
+          const hitR = enemy.spec.radius + FIREBALL.radius;
+          const ex = enemy.view.x, ey = enemy.view.y;
+          if (ex + hitR < minX || ex - hitR > maxX || ey + hitR < minY || ey - hitR > maxY) continue;
+          const t = segmentCircleHit(previousX, previousY, x, y, ex, ey, hitR);
+          if (t !== null) this.hits.push({ enemy, t, x: ex, y: ey });
+        }
       }
       this.hits.sort((a, b) => a.t - b.t);
       projectile.view.setPosition(x, y).setScale(0.75, 0.75 * (1 + Math.sin(projectile.age * 0.035 + projectile.context.id) * 0.1));
@@ -110,7 +135,7 @@ export class FireballSpell {
         }
         if(enemies.waves.cleared!==cleared) {
           if(projectile.returning&&projectile.context.directTargets.size>=spec.maxTargets){
-            projectile.view.destroy();this.projectiles.splice(i,1);
+            this.releaseProjectile(projectile.view);this.projectiles.splice(i,1);
           }
           this.hits.length=0;return;
         }
@@ -139,7 +164,7 @@ export class FireballSpell {
         this.impact(projectile.view.x,projectile.view.y);
       } else if((!projectile.returning && finished) || (projectile.returning && (finished || fraction<1 || projectile.age>=lifetime || Math.hypot(home.x-projectile.view.x,home.y-projectile.view.y)<=24))) {
         this.impact(projectile.view.x, projectile.view.y);
-        projectile.view.destroy(); this.projectiles.splice(i, 1);
+        this.releaseProjectile(projectile.view); this.projectiles.splice(i, 1);
       }
     }
     this.updateVisuals(delta);
@@ -148,7 +173,11 @@ export class FireballSpell {
     for (let i = this.impacts.length - 1; i >= 0; i--) {
       const impact = this.impacts[i]; impact.age += delta;
       const progress = impact.age / 240;
-      if (progress >= 1) { impact.view.destroy(); this.impacts.splice(i, 1); }
+      if (progress >= 1) {
+        impact.view.setVisible(false).setActive(false);
+        this.impactPool.push(impact.view);
+        this.impacts.splice(i, 1);
+      }
       else impact.view.setDisplaySize((impact.radius > 10 ? impact.radius * 2 : 32) * (0.6 + progress * 0.45), (impact.radius > 10 ? impact.radius * 2 : 32) * (0.6 + progress * 0.45)).setAlpha((1 - progress) ** 1.4);
     }
   }
@@ -159,7 +188,7 @@ export class FireballSpell {
     for (let i = 0; i < this.spec.count; i++) {
       const offset = (i - (this.spec.count - 1) / 2) * 0.16;
       const aim = { x: Math.cos(angle + offset), y: Math.sin(angle + offset) };
-      const view = this.scene.add.image(Phaser.Math.Clamp(x + aim.x * 30, ARENA.inset, ARENA.width - ARENA.inset), Phaser.Math.Clamp(y - 12 + aim.y * 30, ARENA.inset, ARENA.height - ARENA.inset), 'fireball-detail').setOrigin(64 / 96, 0.5).setScale(0.75).setDepth(12).setRotation(angle + offset);
+      const view = this.acquireProjectile(Phaser.Math.Clamp(x + aim.x * 30, ARENA.inset, ARENA.width - ARENA.inset), Phaser.Math.Clamp(y - 12 + aim.y * 30, ARENA.inset, ARENA.height - ARENA.inset), angle + offset);
       this.projectiles.push({ returning:false,home:{x,y:y-12},view, direction: aim, age: 0, context: { id: ++this.nextProjectile, cast, spec: this.spec, directTargets: new Set<number>() } });
     }
     this.cooldown = this.spec.cooldown; return true;
@@ -167,7 +196,9 @@ export class FireballSpell {
   reset(runId = 0): void {
     for (const projectile of this.projectiles) projectile.view.destroy();
     for (const impact of this.impacts) impact.view.destroy();
-    this.projectiles.length = this.impacts.length = this.hits.length = this.nearby.length = 0;
+    for (const view of this.projectilePool) view.destroy();
+    for (const view of this.impactPool) view.destroy();
+    this.projectiles.length = this.impacts.length = this.projectilePool.length = this.impactPool.length = this.hits.length = this.nearby.length = 0;
     this.cooldown = this.casts = this.nextProjectile = 0; this.runId = runId;
   }
 }

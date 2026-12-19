@@ -8,14 +8,24 @@ interface Shot { view: Phaser.GameObjects.Image; direction: Direction; damage: n
 /** Fixed aim; bounded projectiles are released on hit, expiry, boundary or reset. */
 export class EnemyShots {
   private shots: Shot[] = [];
+  private pool: Phaser.GameObjects.Image[] = [];
   get count(): number { return this.shots.length; }
   constructor(private scene: Phaser.Scene) {
     prepareEnemyAttackTextures(scene);
   }
+  private release(view: Phaser.GameObjects.Image): void {
+    view.setVisible(false).setActive(false);
+    this.pool.push(view);
+  }
   fire(x:number,y:number,direction:Direction,damage:number,tint?:number): boolean {
     if(this.shots.length>=ENEMY_SHOTS.maximum) return false;
-    const view=this.scene.add.image(x,y,'enemy-shot-detail').setDisplaySize(64,32).setDepth(11).setRotation(Math.atan2(direction.y,direction.x));
-    if(tint!==undefined)view.setTint(tint);
+    const recycled = this.pool.pop();
+    const view = recycled
+      ? recycled.setPosition(x, y).setVisible(true).setActive(true).setAlpha(1)
+      : this.scene.add.image(x,y,'enemy-shot-detail').setDepth(11);
+    view.setDisplaySize(64,32).setRotation(Math.atan2(direction.y,direction.x));
+    if(tint!==undefined) view.setTint(tint);
+    else view.clearTint();
     this.shots.push({view,direction:{...direction},damage,age:0});return true;
   }
   update(delta:number,player:Player): void {
@@ -29,7 +39,7 @@ export class EnemyShots {
       const hit=segmentCircleHit(x,y,nextX,nextY,player.view.x,player.view.y,PLAYER.radius+ENEMY_SHOTS.radius)!==null;
       if(hit) player.hurt(shot.damage,x,y);
       if(hit||shot.age>=ENEMY_SHOTS.lifetime||nextX<ARENA.inset||nextX>ARENA.width-ARENA.inset||nextY<ARENA.inset||nextY>ARENA.height-ARENA.inset) {
-        shot.view.destroy();this.shots.splice(i,1);
+        this.release(shot.view);this.shots.splice(i,1);
       }
     }
   }
@@ -40,12 +50,17 @@ export class EnemyShots {
       const shot = this.shots[i];
       const dx = shot.view.x - x, dy = shot.view.y - y;
       if (dx * dx + dy * dy <= r2) {
-        shot.view.destroy();
+        this.release(shot.view);
         this.shots.splice(i, 1);
         cleared++;
       }
     }
     return cleared;
   }
-  reset(): void { for(const shot of this.shots) shot.view.destroy();this.shots.length=0; }
+  reset(): void {
+    for(const shot of this.shots) shot.view.destroy();
+    this.shots.length=0;
+    for(const view of this.pool) view.destroy();
+    this.pool.length=0;
+  }
 }

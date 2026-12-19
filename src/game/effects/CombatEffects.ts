@@ -14,6 +14,7 @@ const reducedMotionMedia = typeof window !== 'undefined' ? window.matchMedia?.('
 export class CombatEffects {
   static readonly limit=96;
   private motes:Mote[]=[];
+  private pool:Phaser.GameObjects.Image[]=[];
   private seq=0;
   get count():number{return this.motes.length;}
   constructor(private scene:Phaser.Scene){
@@ -63,14 +64,32 @@ export class CombatEffects {
     });
   }
   private schoolMote(school:School):string { return school==='fire'?'feedback-ember':school==='ice'||school==='water'?'feedback-frost':'feedback-zap'; }
+  private acquire(x:number,y:number,key:string):Phaser.GameObjects.Image {
+    const recycled=this.pool.pop();
+    if(recycled) return recycled.setTexture(key).setPosition(x,y).setVisible(true).setActive(true).setAlpha(1);
+    return this.scene.add.image(x,y,key).setDepth(13);
+  }
+  private release(view:Phaser.GameObjects.Image):void {
+    view.setVisible(false).setActive(false);
+    this.pool.push(view);
+  }
   private add(x:number,y:number,color:number,size:number,life:number,vx=0,vy=0,grow=0,ring=false,texture?:string,rotation?:number,additive=true):void{
-    if(this.motes.length>=CombatEffects.limit)this.motes.shift()!.view.destroy();
-    const view=this.scene.add.image(x,y,texture ?? (ring?'feedback-ring':'feedback-spark')).setTint(color).setDepth(13).setDisplaySize(size,size);
-    if(additive)view.setBlendMode(Phaser.BlendModes.ADD);
+    const key=texture ?? (ring?'feedback-ring':'feedback-spark');
+    let mote:Mote;
+    if(this.motes.length>=CombatEffects.limit){
+      mote=this.motes.shift()!;
+      mote.view.setTexture(key).setPosition(x,y).setVisible(true).setActive(true).setAlpha(1);
+    }else{
+      mote={view:this.acquire(x,y,key),age:0,life,vx,vy,size,grow,spin:0};
+    }
+    const view=mote.view;
+    view.setTint(color).setDisplaySize(size,size).setBlendMode(additive?Phaser.BlendModes.ADD:Phaser.BlendModes.NORMAL);
     if(rotation!==undefined)view.setRotation(rotation);
     else if(ring)view.setRotation((++this.seq*2.39996)%(Math.PI*2));
     else view.setRotation(Math.atan2(vy,vx)+Math.PI/2);
-    this.motes.push({view,age:0,life,vx,vy,size,grow,spin:rotation!==undefined?0:ring?0.8:2});
+    mote.age=0;mote.life=life;mote.vx=vx;mote.vy=vy;mote.size=size;mote.grow=grow;
+    mote.spin=rotation!==undefined?0:ring?0.8:2;
+    this.motes.push(mote);
   }
   private burst(x:number,y:number,color:number,count:number,size:number,speed:number,texture?:string):void{
     for(let i=0;i<count;i++){
@@ -379,12 +398,22 @@ export class CombatEffects {
   update(delta:number):void{
     for(let i=this.motes.length-1;i>=0;i--){
       const mote=this.motes[i];mote.age+=delta;
-      if(mote.age>=mote.life){mote.view.destroy();this.motes.splice(i,1);continue;}
+      if(mote.age>=mote.life){
+        this.release(mote.view);
+        const last=this.motes.pop()!;
+        if(i<this.motes.length)this.motes[i]=last;
+        continue;
+      }
       const t=mote.age/mote.life,size=mote.size*(1+mote.grow*t);
       mote.view.x+=mote.vx*delta/1000;mote.view.y+=mote.vy*delta/1000;
       mote.view.rotation+=mote.spin*delta/1000;
       mote.view.setDisplaySize(size,size).setAlpha((1-t)**2);
     }
   }
-  reset():void{for(const mote of this.motes)mote.view.destroy();this.motes.length=0;}
+  reset():void{
+    for(const mote of this.motes)mote.view.destroy();
+    this.motes.length=0;
+    for(const view of this.pool)view.destroy();
+    this.pool.length=0;
+  }
 }

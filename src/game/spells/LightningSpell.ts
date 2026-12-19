@@ -15,7 +15,9 @@ interface Charge {view:Phaser.GameObjects.Image;stacks:number;remaining:number;s
 export class LightningSpell {
   private cooldown=0;
   private arcs:Arc[]=[];
+  private arcPool:Phaser.GameObjects.Image[]=[];
   private charges=new Map<number,Charge>();
+  private chargePool:Phaser.GameObjects.Image[]=[];
   private chainCandidates:{id:number;x:number;y:number}[]=[];
   private chainPool:{id:number;x:number;y:number}[]=[];
   private forkCandidates:Enemy[]=[];
@@ -31,11 +33,20 @@ export class LightningSpell {
     if(this.cleared===enemies.waves.cleared)return;
     this.clearObjects();this.cleared=enemies.waves.cleared;
   }
+  private acquireArc(x:number,y:number,key:string):Phaser.GameObjects.Image {
+    const recycled=this.arcPool.pop();
+    if(recycled) return recycled.setTexture(key).setPosition(x,y).setVisible(true).setActive(true).setAlpha(1).clearTint().setFlipY(false);
+    return this.scene.add.image(x,y,key);
+  }
+  private releaseArc(view:Phaser.GameObjects.Image):void {
+    view.setVisible(false).setActive(false);
+    this.arcPool.push(view);
+  }
   update(delta:number,enemies:EnemySystem,cooldownRate=1):void {
     this.cooldown=Math.max(0,this.cooldown-delta*cooldownRate);this.syncWave(enemies);
     for(let i=this.arcs.length-1;i>=0;i--) {
       const arc=this.arcs[i];arc.age+=delta;
-      if(arc.age>=arc.duration){arc.view.destroy();this.arcs.splice(i,1);}
+      if(arc.age>=arc.duration){this.releaseArc(arc.view);this.arcs.splice(i,1);}
       else {
         const t=arc.age/arc.duration;
         if(arc.flash)arc.flash.update(arc.view,arc.age,arc.duration);
@@ -47,27 +58,29 @@ export class LightningSpell {
     for(const [id,charge] of this.charges){
       charge.remaining-=delta;
       const enemy=enemies.find(id);
-      if(!enemy||enemy.health.dead||charge.remaining<=0){charge.view.destroy();this.charges.delete(id);continue;}
+      if(!enemy||enemy.health.dead||charge.remaining<=0){this.removeCharge(id);continue;}
       const size=22+charge.stacks*7;
       charge.view.setPosition(enemy.view.x,enemy.view.y-enemy.spec.radius-20)
         .setDisplaySize(size,size).setAlpha(Math.min(1,charge.remaining/250)*(0.8+0.2*Math.cos(charge.remaining/100)**2));
     }
   }
   private remember(view:Phaser.GameObjects.Image,duration=180,diameter?:number,flash?:LightningFlash):void {
-    if(this.arcs.length>=40)this.arcs.shift()!.view.destroy();
+    if(this.arcs.length>=40)this.releaseArc(this.arcs.shift()!.view);
     this.arcs.push({view,age:0,duration,diameter,flash});
   }
   private arc(x:number,y:number,tx:number,ty:number,thin=false):void {
     const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy)||1;
     const index=pickVariantIndex(lightningShapes.arc.count);
     const key=lightningFrame('arc',index);
-    const view=this.scene.add.image(x,y,key).setOrigin(0,0.5)
+    const view=this.acquireArc(x,y,key).setOrigin(0,0.5)
       .setDisplaySize(d,Math.min(thin?40:65,18+d*.22)).setFlipY(Math.random()<0.5).setBlendMode(Phaser.BlendModes.ADD).setRotation(Math.atan2(dy,dx)).setDepth(12);
     if(thin)view.setTint(0xc8aaff);
     this.remember(view,180,undefined,new LightningFlash('arc',index));
   }
   private removeCharge(id:number):void {
-    const charge=this.charges.get(id);if(charge)charge.view.destroy();this.charges.delete(id);
+    const charge=this.charges.get(id);
+    if(charge){charge.view.setVisible(false).setActive(false);this.chargePool.push(charge.view);}
+    this.charges.delete(id);
   }
   accumulateCharge(enemy:Enemy,enemies:EnemySystem,burstHits:Set<number>,source:DamageSource):void {
     this.syncWave(enemies);
@@ -80,8 +93,10 @@ export class LightningSpell {
     let charge=this.charges.get(enemy.id);
     if(!charge){
       if(this.charges.size>=72)return;
-      const view=this.scene.add.image(enemy.view.x,enemy.view.y-enemy.spec.radius-20,'lightning-charge-mark')
-        .setDisplaySize(29,29).setDepth(17).setBlendMode(Phaser.BlendModes.ADD);
+      const recycled=this.chargePool.pop();
+      const view=recycled
+        ? recycled.setPosition(enemy.view.x,enemy.view.y-enemy.spec.radius-20).setDisplaySize(29,29).setAlpha(1).setVisible(true).setActive(true)
+        : this.scene.add.image(enemy.view.x,enemy.view.y-enemy.spec.radius-20,'lightning-charge-mark').setDisplaySize(29,29).setDepth(17).setBlendMode(Phaser.BlendModes.ADD);
       charge={view,stacks:0,remaining:spec.duration,spec,source};this.charges.set(enemy.id,charge);
     }
     charge.stacks++;charge.remaining=spec.duration;charge.spec=spec;charge.source=source;
@@ -119,7 +134,7 @@ export class LightningSpell {
     if(candidates.length>spec.targets)candidates.length=spec.targets;
     audioFor(this.scene)?.play('lightning_discharge',{volume:0.45,gap:0.18});
     const pulseKey=randomSpellVariant('lightning-discharge-detail',SPELL_VARIANTS.lightningDischarge);
-    const pulse=this.scene.add.image(x,y,pulseKey).setDepth(13).setDisplaySize(spec.radius*1.25,spec.radius*1.25)
+    const pulse=this.acquireArc(x,y,pulseKey).setOrigin(0.5).setDepth(13).setDisplaySize(spec.radius*1.25,spec.radius*1.25)
       .setRotation(Math.random()*Math.PI*2).setBlendMode(Phaser.BlendModes.ADD);
     this.remember(pulse,260,spec.radius*2);
     this.discharging++;
@@ -213,7 +228,9 @@ export class LightningSpell {
   }
   private clearObjects():void {
     for(const arc of this.arcs)arc.view.destroy();this.arcs.length=0;
+    for(const view of this.arcPool)view.destroy();this.arcPool.length=0;
     for(const charge of this.charges.values())charge.view.destroy();this.charges.clear();
+    for(const view of this.chargePool)view.destroy();this.chargePool.length=0;
     this.chainCandidates.length=this.forkCandidates.length=this.dischargeCandidates.length=0;
   }
   reset(_runId=0):void{this.clearObjects();this.casts=this.cooldown=this.cleared=0;}
