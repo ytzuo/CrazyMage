@@ -611,6 +611,7 @@ export class ArenaScene extends Phaser.Scene {
     this.skill.reset(school);
     this.selectingSchool = false;
     this.countdownMs = START_COUNTDOWN_MS;
+    this.audio.unlock();
     void this.audio.loadSchool(school);
     this.audio.setBattleMusic(true);
     this.audio.play('ui_select', { combat: false, priority: 2 });
