@@ -1,3 +1,4 @@
+import { Landscape } from './Landscape';
 import { TempleWater } from './Temple';
 import { MapEvents, STRIKE } from './MapEvents';
 import type { BossKind } from '../enemies/roster';
@@ -105,6 +106,7 @@ export interface InteractableCallbacks {
  * All timers advance strictly in active game time; zero web timers, zero per-frame allocations.
  */
 export class ArenaInteractables {
+  private landscape!: Landscape;
   private mapId: ArenaMapId = DEFAULT_MAP;
   private spec: ArenaMapSpec = ARENA_MAP_SPECS[DEFAULT_MAP];
   private readonly temple=new TempleWater();
@@ -204,6 +206,7 @@ export class ArenaInteractables {
     this.mapId = mapId;
     this.spec = ARENA_MAP_SPECS[mapId];
     prepareArenaMapTextures(this.scene, mapId);
+    this.landscape = new Landscape(this.scene, mapId);
 
     // Observatory Starflow orbital arcs (depth 3, beneath crystals & entities)
     if (this.spec.starflow) {
@@ -285,6 +288,7 @@ export class ArenaInteractables {
     for (const v of this.vents) v.fxView.setVisible(false);
 
     this.elapsed = 0;
+    this.landscape.update(0);
     this.atmosphereAlpha = 0;
     this.atmosphereOverlay?.setAlpha(0).setVisible(false);
   }
@@ -450,6 +454,7 @@ export class ArenaInteractables {
     bossEnraged: boolean,
   ): void {
     this.elapsed += delta;
+    this.landscape.update(this.elapsed);
     this.currentWave = wave;
 
     this.events.update(delta, this.mapId, wave, player, enemies, this.strikeCrystals);
@@ -836,6 +841,7 @@ export class ArenaInteractables {
 
   private clearObjects(): void {
     this.reset();
+    this.landscape.destroy();
     for (const c of this.crystals) {
       c.base.destroy();
       c.spire.destroy();

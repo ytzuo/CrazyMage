@@ -1,3 +1,4 @@
+import { cut, paintLandmark } from './Landscape';
 import type Phaser from 'phaser';
 import { ARENA } from '../config';
 import { bakeCanvasTexture } from '../art/SpriteAtlas';
@@ -51,54 +52,46 @@ function parseHex(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function cut(c: CanvasRenderingContext2D, color: string, d: string): void {
-  c.fillStyle = color;
-  c.fill(new Path2D(d));
-}
-
 function paintPaperFloor(c: CanvasRenderingContext2D, size: number, id: ArenaMapId): void {
-  const { ink, paper, shadow, foil, line } = stock[id];
-  const tile = ARENA.tile;
+  const { ink, paper, shadow, foil } = stock[id];
   let seed = 712;
   const rand = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
   c.fillStyle = shadow;
   c.fillRect(0, 0, size, size);
-  for (let row = 0; row < 5; row++) {
-    for (let col = 0; col < 5; col++) {
+  // Patterns wrap across the 400px texture. Draw neighbouring cells through the seams.
+  const ice = id === 'observatory';
+  const stepX = ice ? 100 : id === 'foundry' ? 200 : id === 'temple' ? 80 : 200;
+  const stepY = ice || id === 'sanctum' ? 200 : 100;
+  for (let row = -1; row <= size / stepY; row++) {
+    for (let col = -1; col <= size / stepX; col++) {
       c.save();
-      c.translate(col * tile, row * tile);
-      const chip = 3 + Math.floor(rand() * 10);
-      c.globalAlpha = .48 + rand() * .5;
-      cut(c, paper, `M0 ${chip}L${chip} 0H80V72L72 80H0Z`);
-      c.globalAlpha = .36;
-      cut(c, ink, 'M0 78L71 77L79 70V0H80V72L72 80H0Z');
-      c.globalAlpha = .052;
-      cut(c, foil, `M0 ${chip}L${chip} 0H76L${chip} 2L2 ${chip}L0 60Z`);
-      c.translate(40, 40);
-      c.rotate(Math.floor(rand() * 4) * Math.PI / 2);
-      if (id === 'temple') {
-        c.globalAlpha=.13;
-        cut(c,foil,'M-40 12Q-20 -6 0 10T40 6Q20 32 0 14T-40 12Z');
-        if(rand()>.72)cut(c,line,'M-18 -6L-33 -24L-24 -29L-17 -12L-19 -32L-8 -29Z');
-      } else if (id === 'foundry') {
-        c.globalAlpha = .42;
-        cut(c, ink, 'M-34 -32L-31 -35L-27 -32L-30 -28ZM28 31L31 28L34 31L31 34Z');
-        c.globalAlpha = .12;
-        cut(c, foil, 'M-34 -32L-31 -35L-27 -32ZM28 31L31 28L34 31Z');
-        if ((row + col * 2) % 5 === 1) cut(c, foil, 'M-17 8L-6 -9H-1L-12 8ZM-8 8L3 -9H8L-3 8ZM1 8L12 -9H17L6 8Z');
-      } else if (id === 'sanctum' && rand() > .55) {
-        c.globalAlpha = .105;
-        cut(c, foil, 'M-40 19L-20 10L-22 17L-2 4L-17 22L-16 15L-40 21ZM-21 12L-19 2L-10 -3L-17 4Z');
-      } else if (id === 'observatory') {
-        c.globalAlpha = .14;
-        cut(c, foil, 'M-30 -37L-29 -31L-24 -30L-29 -29L-30 -23L-31 -29L-35 -30L-31 -31Z');
-        if (rand() > .72) {
-          c.strokeStyle = foil;
-          c.lineWidth = .85;
-          c.beginPath();
-          c.arc(-38, -38, 62, .13, 1.45);
-          c.stroke();
+      c.translate(col * stepX + (id === 'sanctum' ? (row%2)*100 : 0), row * stepY);
+      if (ice) {
+        for (const offset of [0, 1]) {
+          c.save();
+          c.translate(offset*50,offset*100);
+          cut(c,paper,'M0 -65L49 -32V32L0 65L-49 32V-32Z');
+          cut(c,'#2b3e58','M0 -65L49 -32L27 -33L-49 32V-32Z');
+          cut(c,'#344862','M0 -65L49 -32L0 -62L-49 -14V-32Z');
+          cut(c,'#344862','M-36 -31L-22 -38L-39 -21Z');
+          c.restore();
         }
+      } else if (id === 'foundry') {
+        cut(c,paper,'M1 10L11 1H190L199 10V90L189 99H10L1 90Z');
+        cut(c,'#503530','M1 10L11 1H190L12 4L4 12L1 90Z');
+        for(const x of [13,187])for(const y of [12,88]){
+          c.fillStyle=ink;c.fillRect(x-3,y-3,6,6);
+          c.fillStyle='#855640';c.fillRect(x-2,y-3,4,2);
+        }
+      } else if (id === 'sanctum') {
+        cut(c,paper,'M0 0L120 0L199 70V198H76L0 130Z');
+        cut(c,'#353056','M125 0H199V65ZM0 135L71 198H0Z');
+        cut(c,'#443b67','M0 0H120L85 5L3 7L0 130ZM76 198L0 130L27 147Z');
+      } else {
+        cut(c,paper,'M2 6L12 0H78V91L71 99H1Z');
+        cut(c,'#215160','M2 6L12 0H78L23 8L1 56Z');
+        cut(c,'#11394b','M78 56V91L71 99H21L57 93Z');
+        if ((col+(row%4)*2)%5===0) cut(c,'#2b5862','M20 27L33 40L20 53L7 40ZM37 43L50 56L37 69L24 56Z');
       }
       c.restore();
     }
@@ -132,70 +125,6 @@ function paintPaperFloor(c: CanvasRenderingContext2D, size: number, id: ArenaMap
   }
   c.putImageData(img, 0, 0);
   c.globalAlpha = 1;
-}
-
-function paintBookplate(c: CanvasRenderingContext2D, id: ArenaMapId): void {
-  const { ink, foil, line } = stock[id];
-  c.save();
-  c.translate(192, 192);
-  const ring = (radius: number, width: number, color: string) => {
-    c.strokeStyle = color;
-    c.lineWidth = width;
-    c.beginPath();
-    c.arc(0, 0, radius, 0, Math.PI * 2);
-    c.stroke();
-  };
-  c.globalAlpha = .35;
-  ring(154, 36, ink);
-  c.globalAlpha = .21;
-  ring(173, 2, line);
-  ring(135, 3, foil);
-  ring(127, 1, foil);
-  for (let i = 0; i < 32; i++) {
-    c.rotate(Math.PI / 16);
-    if (i % 4 === 0) {
-      cut(c, line, 'M0 -187L7 -154L0 -121L-7 -154Z');
-      cut(c, ink, 'M0 -187L7 -154L0 -121Z');
-    } else {
-      cut(c, foil, id === 'sanctum' ? 'M6 -167L-1 -155H6L-7 -142L-2 -152H-9Z'
-        : id === 'foundry' ? 'M-6 -163H7V-145H-6Z' : 'M0 -164L3 -154L0 -144L-3 -154Z');
-    }
-  }
-  c.globalAlpha = .2;
-  if (id === 'temple') {
-    cut(c,line,'M0 -116L19 -66H7V0Q55 -3 60 -47L46 -46L76 -90L89 -38L75 -44Q73 12 7 21V98L0 117L-7 98V21Q-73 12 -75 -44L-89 -38L-76 -90L-46 -46L-60 -47Q-55 -3 -7 0V-66H-19Z');
-    cut(c,foil,'M-110 24Q-73 -2 -36 31T46 34T110 26Q92 18 51 46T-36 42T-110 24Z');
-  } else if (id === 'sanctum') {
-    for (const side of [-1, 1]) {
-      c.save();
-      c.scale(side, 1);
-      cut(c, foil, 'M56 -98L105 -48L89 -52L116 -4L80 40L94 36L41 95L78 42L66 46L99 -6L74 -63L84 -59Z');
-      cut(c, line, 'M94 -17L116 -33L112 -17L125 -20L98 8L105 -11Z');
-      c.restore();
-    }
-    cut(c, foil, 'M12 -110L-63 18H-9L-41 111L70 -20H14L53 -110Z');
-    cut(c, line, 'M12 -110L-63 18L-30 2L53 -110ZM-41 111L70 -20L20 -3Z');
-  } else if (id === 'foundry') {
-    for (let i = 0; i < 12; i++) {
-      c.rotate(Math.PI / 6);
-      cut(c, foil, 'M-12 -110H12L18 -84H-18Z');
-    }
-    ring(81, 9, foil);
-    cut(c, line, 'M-55 -15H57L40 12L14 18L11 33L34 47H-36L-14 32L-18 14L-43 9Z');
-    cut(c, foil, 'M-26 -23L-34 -54L-13 -41L3 -75L15 -45L32 -57L23 -23Z');
-  } else {
-    for (let i = 0; i < 3; i++) {
-      c.rotate(Math.PI / 3);
-      c.beginPath();
-      c.ellipse(0, 0, 108, 41, 0, 0, Math.PI * 2);
-      c.strokeStyle = foil;
-      c.lineWidth = 2;
-      c.stroke();
-      cut(c, line, 'M-7 -99L0 -111L7 -99L0 -87Z');
-    }
-    cut(c, line, 'M0 -66L10 -10L53 0L10 10L0 66L-10 10L-53 0L-10 -10Z');
-  }
-  c.restore();
 }
 
 function paintCrystalBase(c: CanvasRenderingContext2D, id: ArenaMapId): void {
@@ -500,7 +429,7 @@ function paintObservatoryMechanicTextures(scene: Phaser.Scene): void {
 export function prepareArenaMapTextures(scene: Phaser.Scene, mapId: ArenaMapId): void {
   const size = ARENA.tile * 5;
   makeCanvas(scene, arenaFloorKey(mapId), size, size, c => paintPaperFloor(c, size, mapId));
-  makeCanvas(scene, arenaSigilKey(mapId), 384, 384, c => paintBookplate(c, mapId));
+  makeCanvas(scene, arenaSigilKey(mapId), 384, 384, c => paintLandmark(c, mapId));
   const spec = ARENA_MAP_SPECS[mapId];
   const parapetHex = '#' + spec.parapetColor.toString(16).padStart(6, '0');
   makeCanvas(scene, arenaParapetHKey(mapId), 320, 18, c => {
