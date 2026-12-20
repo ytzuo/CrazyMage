@@ -1,3 +1,5 @@
+import type { Devices, DeviceMarker } from './Devices';
+import { Sluices } from './Sluices';
 import { Landscape } from './Landscape';
 import { TempleWater } from './Temple';
 import { MapEvents, STRIKE } from './MapEvents';
@@ -19,7 +21,6 @@ import {
   atmosphereTarget,
   crystalDamage,
   crystalHealth,
-  hazardTickDamage,
   inStarflowLane,
   stepAltarCapture,
   type AltarBuffId,
@@ -55,27 +56,11 @@ interface ActiveAltar {
   lastArcStep: number;
 }
 
-interface MagmaPool {
-  x: number;
-  y: number;
-  remainingMs: number;
-  tickMs: number;
-  view: Phaser.GameObjects.Image;
-}
-
 interface NovaBurst {
   view: Phaser.GameObjects.Image;
   age: number;
   life: number;
   radius: number;
-}
-
-interface ThermalVentNode {
-  x: number;
-  y: number;
-  pair: 0 | 1;
-  idleView: Phaser.GameObjects.Image;
-  fxView: Phaser.GameObjects.Image;
 }
 
 export interface ArenaBuffSnapshot {
@@ -88,7 +73,7 @@ export interface ArenaBuffSnapshot {
 }
 
 export interface ArenaInteractablesSnapshot {
-  readonly crystals: readonly { readonly x: number; readonly y: number; readonly intact: boolean }[];
+  readonly devices: readonly DeviceMarker[];
   readonly altar: { readonly x: number; readonly y: number; readonly hex: string; readonly progress: number } | null;
   readonly buff: ArenaBuffSnapshot | null;
   readonly onStarflow: boolean;
@@ -101,9 +86,7 @@ export interface InteractableCallbacks {
 }
 
 /**
- * Manages map-specific interactive objects (destructible crystals, periodic rune altars,
- * thermal vents, starflow speed lanes, and wave/Boss ambient floor tint).
- * All timers advance strictly in active game time; zero web timers, zero per-frame allocations.
+ * Active-time arena devices, altars, map events and lighting.
  */
 export class ArenaInteractables {
   private landscape!: Landscape;
@@ -118,9 +101,8 @@ export class ArenaInteractables {
   private crystals: CrystalNode[] = [];
   private crystalById = new Map<number, CrystalNode>();
   private pendingDetonations: { x: number; y: number; color: number }[] = [];
-  private magmaPools: MagmaPool[] = [];
+  private devices?: Devices;
   private novas: NovaBurst[] = [];
-  private vents: ThermalVentNode[] = [];
   private starflowViews: Phaser.GameObjects.Image[] = [];
 
   private altarRing: Phaser.GameObjects.Image | null = null;
@@ -133,18 +115,13 @@ export class ArenaInteractables {
   private activeBuff: { spec: AltarBuffSpec; remainingMs: number } | null = null;
   private onStarflow = false;
 
-  private ventPhase: 'idle' | 'warning' | 'erupting' = 'idle';
-  private ventPhaseMs: number = INTERACTABLES.ventInitialDelayMs;
-  private ventTickMs = 0;
-  private ventPair: 0 | 1 = 0;
-
   private atmosphereOverlay: Phaser.GameObjects.Image | null = null;
   private atmosphereAlpha = 0;
   private atmosphereColor = 0x49398c;
   private elapsed = 0;
   private currentWave = 1;
 
-  private crystalSnapPool: { x: number; y: number; intact: boolean }[] = [];
+  private crystalSnapPool: DeviceMarker[] = [];
   private random: () => number;
 
   constructor(
@@ -194,7 +171,7 @@ export class ArenaInteractables {
   }
 
   setMap(mapId: ArenaMapId): void {
-    if (this.mapId === mapId && this.crystals.length > 0) {
+    if (this.mapId === mapId) {
       this.reset();
       return;
     }
@@ -216,13 +193,7 @@ export class ArenaInteractables {
       this.starflowViews.push(top, bot);
     }
 
-    // Foundry Thermal Vents (depth 3-4)
-    for (const v of this.spec.vents) {
-      const size = INTERACTABLES.ventRadius * 2.18;
-      const idleView = this.scene.add.image(v.x, v.y, 'arena-vent-idle').setDisplaySize(size, size).setDepth(3);
-      const fxView = this.scene.add.image(v.x, v.y, 'arena-vent-warn').setDisplaySize(size, size).setDepth(4).setVisible(false);
-      this.vents.push({ x: v.x, y: v.y, pair: v.pair, idleView, fxView });
-    }
+    if (mapId === 'foundry') this.devices = new Sluices(this.scene);
 
     // Breakable Elemental Crystals (base at depth 6, spire at depth 8)
     const baseKey = crystalBaseKey(mapId);
@@ -254,8 +225,7 @@ export class ArenaInteractables {
     this.events.reset();
     this.temple.reset();
     this.pendingDetonations.length = 0;
-    for (const p of this.magmaPools) p.view.destroy();
-    this.magmaPools.length = 0;
+    this.devices?.reset();
     for (const n of this.novas) n.view.destroy();
     this.novas.length = 0;
 
@@ -280,12 +250,6 @@ export class ArenaInteractables {
 
     this.activeBuff = null;
     this.onStarflow = false;
-
-    this.ventPhase = 'idle';
-    this.ventPhaseMs = INTERACTABLES.ventInitialDelayMs;
-    this.ventTickMs = 0;
-    this.ventPair = 0;
-    for (const v of this.vents) v.fxView.setVisible(false);
 
     this.elapsed = 0;
     this.landscape.update(0);
@@ -425,25 +389,6 @@ export class ArenaInteractables {
     this.novas.push({ view, age: 0, life: 340, radius });
   }
 
-  private spawnMagmaPool(x: number, y: number): void {
-    if (this.magmaPools.length >= this.crystals.length) {
-      this.magmaPools.shift()!.view.destroy();
-    }
-    const size = INTERACTABLES.magmaPoolRadius * 2;
-    const view = this.scene.add
-      .image(x, y, 'arena-magma-pool')
-      .setDisplaySize(size, size)
-      .setDepth(4)
-      .setAlpha(0.88);
-    this.magmaPools.push({
-      x,
-      y,
-      remainingMs: INTERACTABLES.magmaPoolDurationMs,
-      tickMs: INTERACTABLES.magmaPoolTickMs,
-      view,
-    });
-  }
-
   update(
     delta: number,
     player: Player,
@@ -483,8 +428,6 @@ export class ArenaInteractables {
         if(kind==='tide')this.temple.spring(det.x,det.y);
         if (kind === 'arcane' || kind === 'tide') {
           enemies.shots.clearWithin(det.x, det.y, INTERACTABLES.crystalDetonateRadius);
-        } else if (kind === 'magma') {
-          this.spawnMagmaPool(det.x, det.y);
         }
         const snapshot = [...enemies.enemies];
         for (const enemy of snapshot) {
@@ -543,43 +486,8 @@ export class ArenaInteractables {
       }
     }
 
-    // 4. Update Foundry Magma Pools
-    for (let i = this.magmaPools.length - 1; i >= 0; i--) {
-      const pool = this.magmaPools[i];
-      pool.remainingMs -= delta;
-      if (pool.remainingMs <= 0) {
-        pool.view.destroy();
-        this.magmaPools.splice(i, 1);
-        continue;
-      }
-      const fade = pool.remainingMs < 500 ? pool.remainingMs / 500 : 1;
-      pool.view.setAlpha(fade * (0.76 + 0.14 * Math.sin(this.elapsed * 0.008 + i)));
-      pool.tickMs -= delta;
-      if (pool.tickMs <= 0) {
-        pool.tickMs += INTERACTABLES.magmaPoolTickMs;
-        const dmg = hazardTickDamage(wave, 'magma');
-        const snapshot = [...enemies.enemies];
-        for (const enemy of snapshot) {
-          if (enemy.spawning > 0 || enemy.health.dead) continue;
-          const dx = enemy.view.x - pool.x, dy = enemy.view.y - pool.y;
-          const r = INTERACTABLES.magmaPoolRadius + enemy.spec.radius;
-          if (dx * dx + dy * dy > r * r) continue;
-          enemies.hit(enemy, dmg, { x: 0, y: 0 }, 'spell', null, true, null, false, false, 'derived');
-          if (enemies.combatStopped) return;
-        }
-      }
-    }
-
-    // 5. Update Foundry Thermal Vents
-    if (this.events.tide && this.ventPhase !== 'idle') {
-      this.ventPhase = 'idle';
-      this.ventPhaseMs = INTERACTABLES.ventIntervalMs;
-      for (const vent of this.vents) vent.fxView.setVisible(false);
-    }
-    if (this.vents.length > 0 && !this.events.tide) {
-      this.updateVents(delta, player, enemies, wave);
-      if (enemies.combatStopped || player.health.dead) return;
-    }
+    this.devices?.update(delta, player, enemies, this.events, this.healing);
+    if (enemies.combatStopped || player.health.dead) return;
 
     // 6. Update Observatory Starflow Lanes
     if (this.spec.starflow) {
@@ -615,85 +523,6 @@ export class ArenaInteractables {
     if (sigilView) {
       sigilView.setTint(target.sigilTint);
       sigilView.setAlpha(target.sigilAlpha);
-    }
-  }
-
-  private updateVents(delta: number, player: Player, enemies: EnemySystem, wave: number): void {
-    this.ventPhaseMs -= delta;
-    if (this.ventPhase === 'idle') {
-      if (this.ventPhaseMs <= 0) {
-        this.ventPhase = 'warning';
-        this.ventPhaseMs = INTERACTABLES.ventWarningMs;
-        for (const v of this.vents) {
-          if (v.pair === this.ventPair) {
-            v.fxView.setTexture('arena-vent-warn').setAlpha(0.55).setVisible(true);
-          } else {
-            v.fxView.setVisible(false);
-          }
-        }
-      }
-      return;
-    }
-
-    if (this.ventPhase === 'warning') {
-      const progress = 1 - Math.max(0, this.ventPhaseMs) / INTERACTABLES.ventWarningMs;
-      const pulse = 0.45 + 0.45 * progress + 0.1 * Math.sin(this.elapsed * 0.025);
-      for (const v of this.vents) {
-        if (v.pair === this.ventPair) v.fxView.setAlpha(Math.min(1, pulse));
-      }
-      if (this.ventPhaseMs <= 0) {
-        this.ventPhase = 'erupting';
-        this.ventPhaseMs = INTERACTABLES.ventEruptMs;
-        this.ventTickMs = 0; // Immediate tick on eruption start
-        audioFor(this.scene)?.play('fire_embers', { volume: 0.45, gap: 0.3, priority: 1 });
-        for (const v of this.vents) {
-          if (v.pair === this.ventPair) {
-            v.fxView.setTexture('arena-vent-erupt').setAlpha(0.95).setVisible(true);
-            enemies.effects.skillBurst(v.x, v.y, 'fire', INTERACTABLES.ventRadius * 0.7);
-          }
-        }
-      }
-      return;
-    }
-
-    // Erupting phase
-    for (const v of this.vents) {
-      if (v.pair === this.ventPair) {
-        v.fxView.setAlpha(0.78 + 0.18 * Math.sin(this.elapsed * 0.02));
-      }
-    }
-    this.ventTickMs -= delta;
-    if (this.ventTickMs <= 0) {
-      this.ventTickMs += INTERACTABLES.ventTickMs;
-      const enemyDmg = hazardTickDamage(wave, 'vent');
-      const snapshot = [...enemies.enemies];
-      for (const v of this.vents) {
-        if (v.pair !== this.ventPair) continue;
-        // Player hazard (clearly telegraphed 1.5s warning; respects hit invulnerability)
-        if (!player.health.dead) {
-          const pdx = player.view.x - v.x, pdy = player.view.y - v.y;
-          const pr = INTERACTABLES.ventRadius + PLAYER.radius * 0.45;
-          if (pdx * pdx + pdy * pdy <= pr * pr) {
-            player.hurt(INTERACTABLES.ventPlayerDamage, v.x, v.y);
-            if (player.health.dead) return;
-          }
-        }
-        // High damage to enemies lured onto vents
-        for (const enemy of snapshot) {
-          if (enemy.spawning > 0 || enemy.health.dead) continue;
-          const dx = enemy.view.x - v.x, dy = enemy.view.y - v.y;
-          const r = INTERACTABLES.ventRadius + enemy.spec.radius;
-          if (dx * dx + dy * dy > r * r) continue;
-          enemies.hit(enemy, enemyDmg, { x: 0, y: 0 }, 'spell', null, true, null, false, false, 'derived');
-          if (enemies.combatStopped) return;
-        }
-      }
-    }
-    if (this.ventPhaseMs <= 0) {
-      this.ventPhase = 'idle';
-      this.ventPhaseMs = INTERACTABLES.ventIntervalMs;
-      this.ventPair = this.ventPair === 0 ? 1 : 0;
-      for (const v of this.vents) v.fxView.setVisible(false);
     }
   }
 
@@ -800,18 +629,9 @@ export class ArenaInteractables {
   }
 
   snapshot(): ArenaInteractablesSnapshot {
-    this.crystalSnapPool.length = this.crystals.length;
-    for (let i = 0; i < this.crystals.length; i++) {
-      const c = this.crystals[i];
-      let slot = this.crystalSnapPool[i];
-      if (!slot) {
-        slot = { x: c.x, y: c.y, intact: c.respawnMs <= 0 && c.hp > 0 };
-        this.crystalSnapPool[i] = slot;
-      } else {
-        slot.x = c.x;
-        slot.y = c.y;
-        slot.intact = c.respawnMs <= 0 && c.hp > 0;
-      }
+    for (const [i,c] of this.crystals.entries()) {
+      const slot = this.crystalSnapPool[i] ??= { x:c.x, y:c.y, glyph:'crystal',level:1 };
+      slot.level = c.respawnMs <= 0 && c.hp > 0 ? 1 : 0;
     }
     const altar = this.activeAltar
       ? {
@@ -832,7 +652,7 @@ export class ArenaInteractables {
         }
       : null;
     return {
-      crystals: this.crystalSnapPool,
+      devices: this.devices?.markers ?? this.crystalSnapPool,
       altar,
       buff,
       onStarflow: this.onStarflow,
@@ -850,11 +670,9 @@ export class ArenaInteractables {
     }
     this.crystals.length = 0;
     this.crystalById.clear();
-    for (const v of this.vents) {
-      v.idleView.destroy();
-      v.fxView.destroy();
-    }
-    this.vents.length = 0;
+    this.crystalSnapPool.length = 0;
+    this.devices?.destroy();
+    this.devices = undefined;
     for (const sf of this.starflowViews) sf.destroy();
     this.starflowViews.length = 0;
     this.altarRing?.destroy();

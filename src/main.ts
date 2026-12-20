@@ -70,7 +70,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <svg viewBox="0 0 ${ARENA.width} ${ARENA.height}" role="img" aria-label="亮点表示角色位置，红点表示怪物位置">
         <rect class="minimap-boundary" x="${ARENA.inset}" y="${ARENA.inset}" width="${ARENA.width - ARENA.inset * 2}" height="${ARENA.height - ARENA.inset * 2}" rx="36" />
         <circle class="minimap-center" cx="${ARENA.width / 2}" cy="${ARENA.height / 2}" r="180" />
-        <g id="minimap-crystals" aria-hidden="true"></g>
+        <g id="minimap-devices" aria-hidden="true"></g>
         <g id="minimap-altar" aria-hidden="true"></g>
         <g id="minimap-enemies" aria-hidden="true"></g>
         <g id="minimap-player" transform="translate(${ARENA.width / 2} ${ARENA.height / 2})">
@@ -208,14 +208,14 @@ let skillReadyFlip = false;
 let ultimateReadyFlip = false;
 const minimapPlayer = document.querySelector<SVGGElement>('#minimap-player')!;
 const minimapEnemies = document.querySelector<SVGGElement>('#minimap-enemies')!;
-const minimapCrystals = document.querySelector<SVGGElement>('#minimap-crystals')!;
+const minimapDevices = document.querySelector<SVGGElement>('#minimap-devices')!;
 const minimapAltar = document.querySelector<SVGGElement>('#minimap-altar')!;
 const minimapEl = document.querySelector<HTMLElement>('.minimap')!;
 const enemyMarkers = new Map<number, SVGElement>();
 const markerTransforms = new Map<number, string>();
 const activeEnemyIds = new Set<number>();
 let lastMinimapMap = '';
-let lastCrystalState = '';
+let lastDeviceState = '';
 let lastAltarState = '';
 let lastBuffState = '';
 let lastBuffId = '';
@@ -503,21 +503,20 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
     }
     queueMicrotask(syncPause);
   }
-  // Sync arena map theme, crystal diamonds, active rune altar ring, and temporary buff pill.
+  // Sync arena map theme, device markers, active rune altar ring, and temporary buff pill.
   if (state.map !== lastMinimapMap) {
     lastMinimapMap = state.map;
     minimapEl.dataset.map = state.map;
-    lastCrystalState = '';
+    lastDeviceState = '';
   }
-  const crystals = state.interactables.crystals;
-  let crystalMask = 0;
-  for (let i = 0; i < crystals.length; i++) if (crystals[i].intact) crystalMask |= 1 << i;
-  const crystalStateKey = `${state.map}:${crystals.length}:${crystalMask}`;
-  if (crystalStateKey !== lastCrystalState) {
-    lastCrystalState = crystalStateKey;
-    minimapCrystals.innerHTML = crystals.map(c =>
-      `<polygon class="minimap-crystal${c.intact ? ' intact' : ''}" points="${c.x},${c.y - 42} ${c.x + 34},${c.y} ${c.x},${c.y + 42} ${c.x - 34},${c.y}" />`,
-    ).join('');
+  const devices = state.interactables.devices;
+  const deviceKey = devices.map(d => d.level).join('');
+  if (deviceKey !== lastDeviceState) {
+    lastDeviceState = deviceKey;
+    minimapDevices.innerHTML = devices.map(d => {
+      const shape = d.glyph === 'lever' ? 'M-48 -30H48V30H-48Z' : 'M0 -42L34 0L0 42L-34 0Z';
+      return `<path class="minimap-device level-${d.level}" transform="translate(${d.x} ${d.y})" d="${shape}"/>`;
+    }).join('');
   }
   const altar = state.interactables.altar;
   const altarStateKey = altar ? `${altar.x},${altar.y},${altar.hex}` : '';

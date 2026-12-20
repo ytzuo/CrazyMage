@@ -168,10 +168,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 .minimap svg { display: block; width: 100%; height: 100%; }
 .minimap-boundary { fill: var(--map-fill); stroke: var(--map-line); stroke-width: 16; }
 .minimap-center { fill: none; stroke: var(--map-line); stroke-width: 14; }
-.minimap-crystal { fill: #7f8d8855; stroke: none; }
-.minimap-crystal.intact { fill: #b4e8d2; stroke: #22352c; stroke-width: 8; }
-.minimap[data-map="foundry"] .minimap-crystal.intact { fill: #ffb36e; stroke: #401f14; }
-.minimap[data-map="observatory"] .minimap-crystal.intact { fill: #9ce6ff; stroke: #172a45; }
+.minimap-device { fill: #ffe496; stroke: #201929; stroke-width: 8; }
+.minimap-device.level-0 { fill: #85859988; stroke: none; }
+.minimap-device.level-1 { fill: #b4e8d2; stroke: #22352c; stroke-width: 8; }
+.minimap[data-map="foundry"] .minimap-device.level-1 { fill: #ffb36e; stroke: #401f14; }
+.minimap[data-map="observatory"] .minimap-device.level-1 { fill: #9ce6ff; stroke: #172a45; }
 .minimap-altar-ring { fill: none; stroke-width: 18; opacity: 0.92; }
 .minimap-altar-core { opacity: 0.72; }
 .minimap-player-halo { fill: #ffdc8138; }

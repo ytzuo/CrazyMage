@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { bakeCanvasTexture } from '../art/SpriteAtlas';
+import { bakeCanvasTexture } from '../art/SpriteAtlas.ts';
 import type { ArenaMapId } from './maps';
 
 type Canvas = CanvasRenderingContext2D;
@@ -280,10 +280,9 @@ export class Landscape {
   private readonly moving: Phaser.GameObjects.Image[] = [];
   private readonly kelp: Phaser.GameObjects.Image[] = [];
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  constructor(
-    scene: Phaser.Scene,
-    private id: ArenaMapId,
-  ) {
+  private readonly id: ArenaMapId;
+  constructor(scene: Phaser.Scene, id: ArenaMapId) {
+    this.id = id;
     const key = 'landscape-' + id;
     const bake = (part: string, w: number, h: number, draw: (c: Canvas) => void) => {
       bakeCanvasTexture(scene, key + part, w, h, (c) => {

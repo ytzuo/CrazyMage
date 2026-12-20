@@ -9,7 +9,6 @@ import {
   atmosphereTarget,
   crystalDamage,
   crystalHealth,
-  hazardTickDamage,
   inStarflowLane,
   isArenaMap,
   stepAltarCapture,
@@ -19,7 +18,7 @@ import { readRecords, saveRecord } from '../src/game/modes.ts';
 import { summarizeRun, RunStats } from '../src/game/progression/RunStats.ts';
 import { compileBuild, initialBuild } from '../src/game/upgrades/build.ts';
 
-test('all four arena maps keep crystals, altars, and vents safely inside playable bounds and clear of player spawn', () => {
+test('all four arena maps keep crystals, and altars safely inside playable bounds and clear of player spawn', () => {
   assert.deepEqual(ARENA_MAPS, ['foundry', 'observatory', 'sanctum', 'temple']);
   assert.equal(isArenaMap('sanctum'), true);
   assert.equal(isArenaMap('foundry'), true);
@@ -28,7 +27,7 @@ test('all four arena maps keep crystals, altars, and vents safely inside playabl
 
   for (const id of ARENA_MAPS) {
     const spec = ARENA_MAP_SPECS[id];
-    assert.ok(spec.crystals.length >= 5 && spec.crystals.length <= 6);
+    assert.equal(spec.crystals.length, id === 'foundry' ? 0 : id === 'observatory' ? 5 : 6);
     assert.equal(spec.altars.length, 4);
     for (const c of spec.crystals) {
       assert.ok(c.x >= 180 && c.x <= 2220, `${id} crystal x in bounds`);
@@ -39,13 +38,8 @@ test('all four arena maps keep crystals, altars, and vents safely inside playabl
       assert.ok(a.x >= 200 && a.x <= 2200, `${id} altar x in bounds`);
       assert.ok(a.y >= 200 && a.y <= 1600, `${id} altar y in bounds`);
     }
-    for (const v of spec.vents) {
-      assert.ok(Math.hypot(v.x - 1200, v.y - 900) > INTERACTABLES.ventRadius + 40, `${id} vent clear of spawn`);
-    }
   }
-  assert.equal(ARENA_MAP_SPECS.foundry.vents.length, 4);
   assert.ok(ARENA_MAP_SPECS.observatory.starflow !== null);
-  assert.equal(ARENA_MAP_SPECS.sanctum.vents.length, 0);
   assert.equal(ARENA_MAP_SPECS.sanctum.starflow, null);
 });
 
@@ -53,8 +47,6 @@ test('crystal and hazard scaling increases monotonically across waves', () => {
   assert.ok(crystalHealth(1) < crystalHealth(10));
   assert.ok(crystalHealth(10) < crystalHealth(20));
   assert.ok(crystalDamage(1) < crystalDamage(10));
-  assert.ok(hazardTickDamage(1, 'magma') < hazardTickDamage(10, 'magma'));
-  assert.ok(hazardTickDamage(5, 'vent') > hazardTickDamage(5, 'magma'));
 });
 
 test('inStarflowLane accurately matches top and bottom orbital arcs on Observatory', () => {

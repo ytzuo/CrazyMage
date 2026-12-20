@@ -18,10 +18,6 @@ export interface Point2D {
   readonly y: number;
 }
 
-export interface ThermalVentPoint extends Point2D {
-  readonly pair: 0 | 1;
-}
-
 export interface StarflowSpec {
   readonly cx: number;
   readonly cy: number;
@@ -109,7 +105,6 @@ export interface ArenaMapSpec {
   readonly crystals: readonly CrystalPoint[];
   readonly altars: readonly Point2D[];
   readonly altarPool: readonly AltarBuffId[];
-  readonly vents: readonly ThermalVentPoint[];
   readonly starflow: StarflowSpec | null;
 }
 
@@ -124,7 +119,7 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
     crystals:[{x:520,y:580,color:0x48efda},{x:1200,y:300,color:0x50b9fa},{x:1880,y:580,color:0x48efda},
       {x:520,y:1220,color:0x50b9fa},{x:1200,y:1500,color:0x48efda},{x:1880,y:1220,color:0x50b9fa}],
     altars:[{x:790,y:900},{x:1610,y:900},{x:1200,y:530},{x:1200,y:1270}],
-    altarPool:['haste','aegis','overcharge'],vents:[],starflow:null,
+    altarPool:['haste','aegis','overcharge'],starflow:null,
   },
   sanctum: {
     id: 'sanctum',
@@ -155,7 +150,6 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
       { x: CX + 520, y: CY },
     ],
     altarPool: ['haste', 'aegis', 'overcharge'],
-    vents: [],
     starflow: null,
   },
   foundry: {
@@ -172,13 +166,7 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
     outerShadeColor: 0x120b0a,
     minimapFill: '#4528224d',
     minimapStroke: '#c9744d66',
-    crystals: [
-      { x: CX - 440, y: CY - 280, color: 0xff8d4f },
-      { x: CX + 440, y: CY - 280, color: 0xffab5e },
-      { x: CX - 440, y: CY + 280, color: 0xffab5e },
-      { x: CX + 440, y: CY + 280, color: 0xff8d4f },
-      { x: CX, y: CY - 450, color: 0xffc06e },
-    ],
+    crystals: [],
     altars: [
       { x: CX - 620, y: CY },
       { x: CX + 620, y: CY },
@@ -186,12 +174,6 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
       { x: CX, y: 250 },
     ],
     altarPool: ['overcharge', 'haste', 'overcharge', 'aegis'],
-    vents: [
-      { x: CX - 280, y: CY, pair: 0 },
-      { x: CX + 280, y: CY, pair: 0 },
-      { x: CX, y: CY - 230, pair: 1 },
-      { x: CX, y: CY + 230, pair: 1 },
-    ],
     starflow: null,
   },
   observatory: {
@@ -222,7 +204,6 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
       { x: CX, y: 1800 - 220 },
     ],
     altarPool: ['aegis', 'haste', 'aegis', 'overcharge'],
-    vents: [],
     starflow: {
       cx: CX,
       cy: CY,
@@ -240,9 +221,6 @@ export const INTERACTABLES = {
   crystalRespawnMs: 32000,
   crystalDetonateRadius: 230,
   crystalKnockback: 380,
-  magmaPoolRadius: 175,
-  magmaPoolDurationMs: 4000,
-  magmaPoolTickMs: 400,
   frostCrystalFreezeMs: 2000,
   frostCrystalBossFreezeMs: 700,
   frostCrystalSlow: 0.55,
@@ -254,13 +232,6 @@ export const INTERACTABLES = {
   altarCaptureMs: 2200,
   altarDecayRate: 0.45,
   altarPushRadius: 220,
-  ventIntervalMs: 8500,
-  ventInitialDelayMs: 5500,
-  ventWarningMs: 1500,
-  ventEruptMs: 3000,
-  ventTickMs: 400,
-  ventRadius: 112,
-  ventPlayerDamage: 8,
 } as const;
 
 /** Wave-scaled HP so crystals break in ~2-3 basic hits across early and late waves. */
@@ -273,13 +244,6 @@ export function crystalHealth(wave: number): number {
 export function crystalDamage(wave: number): number {
   const w = Math.max(1, Math.floor(wave));
   return Math.round(78 * (1 + (w - 1) * 0.16));
-}
-
-/** Wave-scaled periodic damage per tick for magma pools and foundry thermal vents. */
-export function hazardTickDamage(wave: number, kind: 'magma' | 'vent'): number {
-  const w = Math.max(1, Math.floor(wave));
-  const base = kind === 'magma' ? 18 : 26;
-  return Math.round(base * (1 + (w - 1) * 0.14));
 }
 
 /** O(1) check whether a world coordinate lies inside an Observatory Starflow orbital arc. */
