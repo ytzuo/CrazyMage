@@ -1,3 +1,4 @@
+import { prepareReadyLights } from './DeviceArt.ts';
 import type Phaser from 'phaser';
 import type { Player } from '../entities/Player';
 import type { EnemySystem } from '../enemies/EnemySystem';
@@ -29,6 +30,37 @@ export abstract class Devices {
     const v = this.scene.add.image(x, y, key).setDepth(depth);
     this.images.push(v);
     return v;
+  }
+  private readonly lights: { base: Phaser.GameObjects.Image; sparks: Phaser.GameObjects.Image }[] = [];
+  private readonly snapshotMarkers: DeviceMarker[] = [];
+  private readonly still =
+    typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  prepareLights(color: number) {
+    prepareReadyLights(this.scene);
+    for (const { x, y, glyph, level } of this.markers) {
+      this.snapshotMarkers.push({ x, y, glyph, level });
+      this.lights.push({
+        base: this.image(x, y, 'device-light', 3.6).setTint(color),
+        sparks: this.image(x, y - 60, 'device-sparks', 7.2),
+      });
+    }
+  }
+  light(ms: number) {
+    for (let i = 0; i < this.lights.length; i++) {
+      const { base, sparks } = this.lights[i],
+        { level, y } = this.markers[i];
+      base.setVisible(level > 0);
+      sparks.setVisible(level > 0);
+      if (!level) continue;
+      const t = this.still ? 0.5 : 0.5 + 0.5 * Math.sin(ms * 0.003 + i * 1.2);
+      base.setAlpha(level > 1 ? 0.92 : 0.56 + 0.28 * t);
+      sparks.setY(y - 50 - 9 * t).setAlpha(0.34 + 0.64 * t);
+    }
+  }
+  snapshot() {
+    // HUD data must never retain a Phaser image or its scene graph.
+    for (let i = 0; i < this.markers.length; i++) this.snapshotMarkers[i].level = this.markers[i].level;
+    return this.snapshotMarkers;
   }
   destroy() {
     for (const image of this.images) image.destroy();

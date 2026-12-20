@@ -253,3 +253,25 @@ test('every map has a visible starting device on portrait screens and keeps spaw
     }
   }
 });
+
+test('device lighting reuses its images, minimap snapshots never contain scene objects', () => {
+  for (const kind of [PearlBeds, StarGates, Sluices, Conductors]) {
+    const { device, images, sites } = fixture(kind);
+    device.prepareLights(0xfabfea);
+    const baseline = images();
+    const snap = device.snapshot();
+    assert.deepEqual(Object.keys(snap[0]).sort(), ['glyph', 'level', 'x', 'y']);
+    sites[0].level = 0;
+    device.light(1500);
+    assert.equal(device.snapshot(), snap);
+    assert.equal(snap[0].level, 0);
+    for (let i = 0; i < 10; i++) {
+      device.reset();
+      device.light(0);
+    }
+    assert.equal(images(), baseline);
+    assert.equal(device.snapshot()[0].level, 1);
+    device.destroy();
+    assert.equal(images(), 0);
+  }
+});

@@ -9,40 +9,21 @@ import { audioFor } from '../audio/GameAudio.ts';
 import { segmentCircleHit } from '../combat/collision.ts';
 import { bakeCanvasTexture } from '../art/SpriteAtlas.ts';
 import { Devices, entered, type DeviceMarker } from './Devices.ts';
-import { cut, line, relief, ring } from './Landscape.ts';
+import { line } from './Landscape.ts';
+import { deviceImage, printDevice, paintRod, paintCharge } from './DeviceArt.ts';
 
 const zero = { x: 0, y: 0 };
 const socketPoints = [
   [908, 774],
   [1492, 774],
   [1308, 1094],
-  [680, 1316],
-  [1720, 1316],
+  [680, 1395],
+  [1720, 1395],
   [1200, 264],
 ];
 function prepare(scene: Phaser.Scene) {
-  bakeCanvasTexture(scene, 'storm-rod', 108, 154, (c) => {
-    c.translate(50, 110);
-    cut(
-      c,
-      '#171628',
-      'M-40 9L-29 -11L-17 -17V-58L-33 -83L-31 -99L-9 -79L0 -105L10 -79L32 -99L34 -83L17 -58V-17L31 -11L41 9L0 25Z',
-    );
-    cut(c, '#685393', 'M-35 5L-26 -9L0 -15L27 -8L35 5L0 18Z');
-    cut(c, '#b299dc', 'M-35 5L-26 -9L0 -15V18Z');
-    cut(c, '#352552', 'M-18 -4L-10 -64H12L19 -4L0 5Z');
-    cut(c, '#e5af65', 'M-13 -59L-27 -84L-3 -69L0 -91L7 -69L29 -84L13 -59Z');
-    line(c, '#fad994', 4, 'M-17 -55H17M-17 -12L0 -6L17 -12');
-    cut(c, '#b6f2ff', 'M4 -50L-12 -28H-2L-6 -12L12 -36H2Z');
-    relief(c, 7, '#1d142a', '#d5c5fd');
-  });
-  bakeCanvasTexture(scene, 'storm-ball', 64, 64, (c) => {
-    c.translate(32, 32);
-    ring(c, '#86afff66', 16, 17);
-    ring(c, '#67dbff', 16, 9);
-    ring(c, '#fff9d4', 10, 5);
-    cut(c, '#fff6c5', 'M0 -31L6 -7L32 0L6 5L0 31L-6 6L-32 0L-6 -6Z');
-  });
+  printDevice(scene, 'storm-rod', paintRod);
+  bakeCanvasTexture(scene, 'storm-ball', 80, 80, paintCharge);
   bakeCanvasTexture(scene, 'storm-wire', 512, 48, (c) => {
     const bolt = 'M0 24L45 18L86 29L122 15L111 27L177 19L220 31L292 18L307 26L375 14L363 27L426 20L455 29L512 24';
     line(c, '#6655ec88', 16, bolt);
@@ -72,10 +53,8 @@ export class Conductors extends Devices {
       inside: false,
       cooldown: 0,
       glyph: 'bolt',
-      view: this.image(x, y, 'storm-rod')
-        .setOrigin(50 / 108, 110 / 154)
-        .setScale(0.82),
-      charge: this.image(x, y - 60, 'storm-ball', 7).setScale(0.42),
+      view: deviceImage(this.image(x, y, 'storm-rod')),
+      charge: this.image(x, y - 81, 'storm-ball', 7).setScale(0.88),
     }));
     this.wires = Array.from({ length: 3 }, () =>
       this.image(0, 0, 'storm-wire', 5).setOrigin(0, 0.5).setVisible(false),
@@ -90,14 +69,14 @@ export class Conductors extends Devices {
       r.cooldown = 0;
       r.level = 1;
       r.view.clearTint();
-      r.charge.setVisible(true).setScale(0.42);
+      r.charge.setVisible(true).setScale(0.88);
     }
   }
   private connect(r: Rod) {
     if (r.level !== 1 || this.nodes.length === 3) return;
     this.nodes.push(r);
     r.level = 2;
-    r.charge.setScale(0.92);
+    r.charge.setScale(1.26);
     audioFor(this.scene)?.play('lightning_impact_01', { volume: 0.52, gap: 0.12 });
     this.remaining = this.nodes.length === 1 ? 8000 : 5000;
     if (this.nodes.length === 1) return;
@@ -133,7 +112,7 @@ export class Conductors extends Devices {
       for (const r of this.nodes) {
         r.level = 0;
         r.cooldown = this.nodes.length === 1 ? 3000 : 13000;
-        r.charge.setVisible(false).setScale(0.42);
+        r.charge.setVisible(false).setScale(0.88);
         r.view.setTint(0x757287);
       }
       this.nodes.length = 0;

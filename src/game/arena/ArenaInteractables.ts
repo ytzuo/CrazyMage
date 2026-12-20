@@ -167,6 +167,8 @@ export class ArenaInteractables {
       case 'observatory': this.devices = new StarGates(this.scene); break;
     }
 
+    this.devices.prepareLights(parseInt(this.spec.accentHex.slice(1),16));
+
     // Shared reusable Rune Altar sprites (depth 5, hidden until spawned)
     const altarDiameter = INTERACTABLES.altarRadius * 2.15;
     this.altarFill = this.scene.add.image(0, 0, 'arena-altar-fill').setDisplaySize(altarDiameter, altarDiameter).setDepth(5).setVisible(false);
@@ -180,6 +182,7 @@ export class ArenaInteractables {
     this.events.reset();
     this.temple.reset();
     this.devices.reset();
+    this.devices.light(0);
     for (const n of this.novas) n.view.destroy();
     this.novas.length = 0;
 
@@ -242,6 +245,7 @@ export class ArenaInteractables {
 
     if (this.mapId === 'temple') this.temple.update(this.scene, delta, this.events.active);
     this.devices.update(delta, player, enemies, this.events, this.healing);
+    this.devices.light(this.elapsed);
     if (enemies.combatStopped || player.health.dead) return;
 
     // Update Observatory Starflow Lanes
@@ -403,7 +407,7 @@ export class ArenaInteractables {
         }
       : null;
     return {
-      devices: this.devices.markers,
+      devices: this.devices.snapshot(),
       altar,
       buff,
       onStarflow: this.onStarflow,

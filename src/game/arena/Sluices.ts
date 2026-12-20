@@ -1,3 +1,4 @@
+import { deviceImage, printDevice, paintHandle } from './DeviceArt.ts';
 import type Phaser from 'phaser';
 import type { Player } from '../entities/Player';
 import type { EnemySystem } from '../enemies/EnemySystem';
@@ -35,17 +36,7 @@ function prepare(scene: Phaser.Scene) {
     cut(c, '#ffd563', 'M0 57L192 30L103 54L324 39L307 53L540 25V49L258 65L286 51L75 75Z');
     for (let x = 50; x < length; x += 98) line(c, '#fff0a2', 5, `M${x} 27l-30 25l30 25`);
   });
-  bakeCanvasTexture(scene, 'sluice-handle', 100, 112, (c) => {
-    cut(c, '#201522', 'M6 63L22 43H72L86 62V88H7Z');
-    cut(c, '#995236', 'M10 62L25 47H68L82 62L66 76H24Z');
-    cut(c, '#33232c', 'M19 61L31 53H62L70 61L57 68H30Z');
-    line(c, '#201522', 15, 'M45 61L58 20');
-    line(c, '#ffc675', 7, 'M45 61L58 20');
-    cut(c, '#fff6c7', 'M32 7H81V30H32Z');
-    cut(c, '#f96622', 'M35 12H78V27H35Z');
-    line(c, '#ffd67a', 4, 'M43 12V27M69 12V27');
-    relief(c, 5, '#130f1e', '#df9b54');
-  });
+  printDevice(scene, 'sluice-handle', paintHandle);
   bakeCanvasTexture(scene, 'sluice-grate', 92, 168, (c) => {
     cut(c, '#231a24', 'M6 12H70V142H6Z');
     cut(c, '#95533e', 'M11 17H65V136H11Z');
@@ -64,7 +55,7 @@ export class Sluices extends Devices {
     prepare(scene);
     this.markers = [-1, 1].flatMap((side) =>
       [-1, 1].map((row) => {
-        const x = 1200 + side * 112,
+        const x = 1200 + side * (row < 0 ? 230 : 112),
           y = 900 + row * 227;
         const center = x + side * (length / 2 + 44);
         this.image(center, y, 'sluice-bed', 1.6).setFlipX(side < 0);
@@ -72,7 +63,7 @@ export class Sluices extends Devices {
           .setOrigin(side < 0 ? 0 : 1, 0.5)
           .setFlipX(side < 0);
         this.image(x + side * (length + 68), y, 'sluice-grate', 5);
-        const handle = this.image(x, y - 8, 'sluice-handle');
+        const handle = deviceImage(this.image(x, y, 'sluice-handle'));
         return { x, y, side, flow, handle, glyph: 'lever' as const, level: 1, inside: false, left: 0, tick: 0 };
       }),
     );
@@ -83,7 +74,7 @@ export class Sluices extends Devices {
       g.level = 1;
       g.left = g.tick = 0;
       g.inside = false;
-      g.handle.clearTint().setFlipX(false);
+      g.handle.clearTint().setFlipX(g.side < 0);
       g.flow.setVisible(false);
     }
   }
@@ -107,7 +98,7 @@ export class Sluices extends Devices {
       const remaining = g.left - cooldown;
       const firing = remaining > 0 && remaining <= duration;
       g.level = remaining > 0 ? 2 : g.left ? 0 : 1;
-      g.handle.setFlipX(g.left > 0).setTint(g.level === 0 ? 0x756377 : 0xffffff);
+      g.handle.setFlipX((g.left > 0) !== (g.side < 0)).setTint(g.level === 0 ? 0x756377 : 0xffffff);
       g.flow.setVisible(remaining > 0);
       if (remaining <= 0) continue;
       const age = duration - remaining;
