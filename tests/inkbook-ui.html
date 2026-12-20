@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地图主题与强化选项预览</title>
+<main class="arena"><div class="build-overlay"></div></main>
+<script type="module">
+  import '../src/style.css';
+  import '../src/ui/trial.css';
+  import { applyBookTheme } from '../src/ui/InkbookTheme.ts';
+  import { isArenaMap, DEFAULT_MAP } from '../src/game/arena/maps.ts';
+  import { BuildStore } from '../src/game/upgrades/BuildStore.ts';
+  import { BuildPanel } from '../src/ui/BuildPanel.ts';
+
+  const query = new URLSearchParams(location.search);
+  const map = query.get('map');
+  applyBookTheme(isArenaMap(map) ? map : DEFAULT_MAP);
+  const store = new BuildStore();
+  const host = document.querySelector('.build-overlay');
+  const panel = new BuildPanel(host, (batch, id) => {
+    host.dataset.choice = id;
+  }, () => {
+    panel.update(snapshot, !host.querySelector('[data-close]'));
+  }, () => false);
+  store.reset('lightning');
+  const options = ['lightning.chain', 'skill.lightning.tempo', 'lightning.damage'];
+  if (query.has('elite')) options.push('passive.cooldown');
+  const choice = { id: 'preview', kind: options.length === 4 ? 'elite' : 'normal', wave: 1, options };
+  const snapshot = { ...store.snapshot, choice };
+  panel.update(snapshot, false);
+</script>

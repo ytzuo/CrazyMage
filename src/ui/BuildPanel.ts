@@ -133,7 +133,7 @@ export class BuildPanel {
       const skill = card.effect.kind === 'skill';
       const level = passive || ultimate || skill ? stacks(snapshot.build, card) + 1 : snapshot.build.spellLevel + 1;
       const category = skill ? `${snapshot.effective.skill.name} · E` : ultimate ? `${snapshot.effective.ultimate.name} · Q` : passive ? '被动强化' : `${SCHOOL_INFO[snapshot.build.school].name}法术`;
-      return `<button class="upgrade-option reward-card school-${snapshot.build.school}${passive ? ' reward-passive' : ultimate ? ' reward-ultimate' : ''}" style="--card-index:${index}" data-upgrade="${id}" data-batch="${snapshot.choice!.id}"><span class="reward-turner"><span class="reward-face reward-back" aria-hidden="true"><span class="reward-back-seal">✦</span></span><span class="reward-face reward-front"><span class="reward-category">${category}<small>Lv.${level}</small></span><span class="reward-emblem" aria-hidden="true">${symbol}</span><strong class="reward-title">${card.name}</strong><span class="reward-description">${summary}</span><span class="reward-pick">选择强化 <i aria-hidden="true">↗</i></span></span></span></button>`;
+      return `<button class="upgrade-option reward-card${ultimate ? ' reward-ultimate' : ''}" style="--card-index:${index}" data-upgrade="${id}" data-batch="${snapshot.choice!.id}"><span class="reward-turner"><span class="reward-face reward-back" aria-hidden="true">✦</span><span class="reward-face reward-front"><span class="reward-category">${category}<small>Lv.${level}</small></span><span class="reward-emblem" aria-hidden="true">${symbol}</span><strong class="reward-title">${card.name}</strong><span class="reward-description">${summary}</span></span></span></button>`;
     }).join('')}</div>`;
   }
 

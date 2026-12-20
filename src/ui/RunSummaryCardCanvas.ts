@@ -1,3 +1,4 @@
+import { BOOK_INKS } from './InkbookTheme';
 import { isRelic, relicUrl, summaryCollections } from './RelicArt';
 import { waveLimit } from '../game/modes';
 import { formatNumber, type DamageChannel, type RunSummaryData } from '../game/progression/RunStats';
@@ -72,11 +73,11 @@ export async function renderBuildCardCanvas(
   const sans = 'Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
   const mono = 'ui-monospace, "SFMono-Regular", Menlo, monospace';
 
-  // Background gradient
+  const { ink, cloth } = BOOK_INKS[data.map];
   const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, '#16251f');
-  bg.addColorStop(0.55, '#111d19');
-  bg.addColorStop(1, '#0c1412');
+  bg.addColorStop(0, cloth);
+  bg.addColorStop(0.55, ink);
+  bg.addColorStop(1, '#14131b');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
@@ -135,7 +136,7 @@ export async function renderBuildCardCanvas(
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, 88, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(12, 22, 18, 0.72)';
+  ctx.fillStyle = ink;
   ctx.fill();
   ctx.strokeStyle = palette.accent;
   ctx.globalAlpha = 0.55;
@@ -208,13 +209,13 @@ export async function renderBuildCardCanvas(
   statItems.forEach((item, idx) => {
     const sx = 56 + idx * (statW + 12);
     drawRoundedRect(ctx, sx, statY, statW, 92, 12);
-    ctx.fillStyle = 'rgba(25, 42, 34, 0.85)';
+    ctx.fillStyle = cloth;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(148, 172, 134, 0.25)';
+    ctx.strokeStyle = 'rgba(213, 165, 95, 0.25)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    ctx.fillStyle = '#9db19b';
+    ctx.fillStyle = '#dac8b2';
     ctx.font = `13px ${sans}`;
     ctx.fillText(item.label, sx + 16, statY + 26);
 
@@ -222,7 +223,7 @@ export async function renderBuildCardCanvas(
     ctx.font = `700 24px ${mono}`;
     ctx.fillText(truncateText(ctx, item.value, statW - 32), sx + 16, statY + 58);
 
-    ctx.fillStyle = '#97ab97';
+    ctx.fillStyle = '#dac8b2';
     ctx.font = `12px ${sans}`;
     ctx.fillText(truncateText(ctx, item.sub, statW - 32), sx + 16, statY + 80);
   });
@@ -265,7 +266,7 @@ export async function renderBuildCardCanvas(
     ctx.fillStyle = '#cfd9c8';
     ctx.font = `13px ${sans}`;
     ctx.fillText(truncateText(ctx, item.label, legendW - 22), lx + 16, legendY);
-    ctx.fillStyle = '#9db19d';
+    ctx.fillStyle = '#dac8b2';
     ctx.font = `12px ${mono}`;
     ctx.fillText(`${formatNumber(item.amount)} (${item.share}%)`, lx + 16, legendY + 19);
   });
@@ -273,7 +274,7 @@ export async function renderBuildCardCanvas(
   // Final compiled attack & survivability strip
   const specY = 508;
   drawRoundedRect(ctx, 56, specY, trackW, 46, 10);
-  ctx.fillStyle = 'rgba(20, 34, 28, 0.9)';
+  ctx.fillStyle = ink;
   ctx.fill();
   ctx.strokeStyle = 'rgba(182, 166, 118, 0.25)';
   ctx.stroke();
@@ -293,7 +294,7 @@ export async function renderBuildCardCanvas(
     ctx.fillText(`${title}（${count}）`, 56, titleY);
     const upgStartY = titleY + 14;
     if (!items.length) {
-      ctx.fillStyle = '#8fa390';
+      ctx.fillStyle = '#dac8b2';
       ctx.font = `14px ${sans}`;
       ctx.fillText(`尚未获得${title}`, 76, upgStartY + 34);
     }
@@ -306,8 +307,8 @@ export async function renderBuildCardCanvas(
       ctx.fillStyle = item.category === 'ultimate'
         ? 'rgba(54, 43, 24, 0.65)'
         : item.category === 'passive'
-          ? 'rgba(30, 44, 34, 0.78)'
-          : 'rgba(22, 36, 30, 0.88)';
+          ? cloth
+          : ink;
       ctx.fill();
       ctx.strokeStyle = item.category === 'ultimate'
         ? 'rgba(232, 194, 114, 0.62)'
@@ -327,7 +328,7 @@ export async function renderBuildCardCanvas(
       ctx.font = `600 15px ${sans}`;
       ctx.fillText(truncateText(ctx, item.name, chipW - 108), ux + 50, uy + 28);
 
-      ctx.fillStyle = '#97ac98';
+      ctx.fillStyle = '#dac8b2';
       ctx.font = `11px ${sans}`;
       ctx.fillText(item.categoryLabel, ux + 50, uy + 46);
 
@@ -343,7 +344,7 @@ export async function renderBuildCardCanvas(
 
   // Footer
   const footerY = height - 42;
-  ctx.fillStyle = '#859887';
+  ctx.fillStyle = '#dac8b2';
   ctx.font = `12px ${sans}`;
   ctx.fillText(`承受伤害 ${formatNumber(data.damageTaken)} · 护盾吸收 ${formatNumber(data.shieldAbsorbed)}`, 56, footerY);
   ctx.textAlign = 'right';

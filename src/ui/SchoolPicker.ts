@@ -1,3 +1,4 @@
+import { applyBookTheme } from './InkbookTheme';
 import { launchLandscape } from './LaunchLandscape';
 import { launchStage } from './LaunchStage';
 import { arenaGlyph, crest, guideGlyph } from './LaunchGlyphs';
@@ -217,6 +218,7 @@ export class SchoolPicker {
     if(this.host.dataset.launchMap!==this.map || !stage.firstElementChild){
       this.host.querySelector('.launch-landscape')!.innerHTML=launchLandscape(this.map);
       stage.innerHTML=launchStage(this.map);
+      applyBookTheme(this.map);
       this.host.dataset.launchMap=this.map;
     }
     this.host.querySelector('#launch-school-name')!.textContent=SCHOOL_INFO[this.school].name+'法师';

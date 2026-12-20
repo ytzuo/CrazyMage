@@ -1,0 +1,15 @@
+/* Shared paper, bookcloth and ink for the game and the three guide pages. */
+:root {
+  --ink: #232236;
+  --cloth: #343450;
+  --stamp: #633788;
+  --region-accent: #bfadff;
+  --paper: #ffeac0;
+  --ochre: #d5a55f;
+  --vermilion: #a53626;
+  --grain: url('./paper-grain.png');
+  --page: var(--grain), linear-gradient(98deg, #ecc68c, #ffebc2 12%, #fff1cf 54%, #f3d39d);
+  --book-cover: var(--grain), linear-gradient(140deg, var(--cloth), var(--ink) 84%);
+  --book-type: "Songti SC", "Noto Serif SC", "SimSun", serif;
+  --print-edge: 3px 4px 0 #141221aa, 0 0 0 2px #211c2c;
+}
