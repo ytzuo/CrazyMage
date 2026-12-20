@@ -2,7 +2,7 @@ import { Conductors } from './Conductors';
 import { PearlBeds } from './PearlBeds';
 import { FrostOrreries } from './FrostOrreries';
 import type { Devices, DeviceMarker } from './Devices';
-import { Sluices } from './Sluices';
+import { FireVents } from './FireVents';
 import { Landscape } from './Landscape';
 import { TempleWater } from './Temple';
 import { MapEvents } from './MapEvents';
@@ -162,7 +162,7 @@ export class ArenaInteractables {
 
     switch (mapId) {
       case 'sanctum': this.devices = new Conductors(this.scene); break;
-      case 'foundry': this.devices = new Sluices(this.scene); break;
+      case 'foundry': this.devices = new FireVents(this.scene); break;
       case 'temple': this.devices = new PearlBeds(this.scene); break;
       case 'observatory': this.devices = new FrostOrreries(this.scene); break;
     }

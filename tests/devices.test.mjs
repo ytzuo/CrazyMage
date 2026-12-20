@@ -3,7 +3,7 @@ import { PearlBeds } from '../src/game/arena/PearlBeds.ts';
 import { FrostOrreries } from '../src/game/arena/FrostOrreries.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Sluices } from '../src/game/arena/Sluices.ts';
+import { FireVents } from '../src/game/arena/FireVents.ts';
 import { Health } from '../src/game/combat/Health.ts';
 
 function fixture(Device) {
@@ -74,7 +74,7 @@ function fixture(Device) {
     freeze(e, ms) {
       e.frozen = ms;
     },
-    effects: { skillBurst() {}, empower() {} },
+    effects: { skillBurst() {}, empower() {}, fieldEmber() {} },
     shots: {
       clears: 0,
       clearWithin() {
@@ -98,38 +98,55 @@ function fixture(Device) {
   return { device, player, events, enemies, enemy, step, sites: device.markers, images: () => images };
 }
 
-test('sluices sweep inward after warning, ignore buried enemies, and close for a flood', () => {
-  const { device, player, events, enemy, step, sites, images } = fixture(Sluices);
-  assert.equal(sites.length, 4);
+test('fire vents heat up, burn the whole disk nine times and stop without retriggering', () => {
+  const { device, player, enemy, step, sites, images } = fixture(FireVents);
   const g = sites[0];
-  const outer = enemy(g.x - 490, g.y),
-    inner = enemy(g.x - 90, g.y),
-    other = enemy(g.x - 490, g.y + 90);
-  const buried = enemy(g.x - 490, g.y);
+  const center = enemy(g.x, g.y),
+    edge = enemy(g.x, g.y + 205),
+    outside = enemy(g.x + 155, g.y + 155);
+  const buried = enemy(g.x, g.y);
   buried.burrowed = true;
   player.moveTo(g.x, g.y);
-  step(680);
-  assert.equal(outer.damage, 0);
-  step(180);
-  assert.equal(inner.damage, 0);
-  step(300);
-  assert.ok(outer.damage > 0);
-  assert.equal(inner.damage, 0);
   step(500);
-  assert.ok(inner.damage > 0);
-  assert.equal(other.damage + buried.damage, 0);
-  const before = outer.damage;
-  events.tide = true;
-  step(4000);
-  assert.equal(outer.damage, before);
-  events.tide = false;
+  assert.equal(center.damage, 0);
+  assert.ok(g.floor.visible && g.flames.every((f) => !f.visible));
+  step(100);
+  assert.equal(center.damage, 23);
+  assert.equal(edge.damage, 23);
+  assert.ok(g.flames.every((f) => f.visible));
+  step(3550);
+  assert.equal(center.damage, 9 * 23);
+  assert.equal(outside.damage + buried.damage, 0);
+  assert.equal(player.health.current, 120);
+  assert.equal(g.level, 0);
+  assert.ok(!g.floor.visible && g.flames.every((f) => !f.visible));
   step(20000);
   assert.equal(g.level, 1);
-  assert.equal(outer.damage, before, 'standing still cannot retrigger');
-  device.reset();
-  assert.ok(sites.every((s) => s.level === 1));
+  assert.equal(center.damage, 9 * 23);
   device.destroy();
   assert.equal(images(), 0);
+});
+
+test('a rising tide extinguishes jets, prevents new ignition and reset restores pilots', () => {
+  const { device, player, events, enemy, step, sites } = fixture(FireVents);
+  const [a, b] = sites;
+  const mob = enemy(a.x + 60, a.y);
+  player.moveTo(a.x, a.y);
+  step(700);
+  assert.equal(mob.damage, 23);
+  events.tide = true;
+  player.moveTo(b.x, b.y);
+  step(4000);
+  assert.equal(mob.damage, 23);
+  assert.ok(
+    sites.every((g) => g.level === 0 && !g.pilot.visible && !g.floor.visible && g.flames.every((f) => !f.visible)),
+  );
+  events.tide = false;
+  step(100);
+  assert.equal(b.level, 1);
+  assert.equal(a.level, 0);
+  device.reset();
+  assert.ok(sites.every((g) => g.level === 1 && g.pilot.visible));
 });
 
 test('orreries arm three satellites, track moving targets and freeze in a bounded area without moving the player', () => {
@@ -294,7 +311,7 @@ test('conductors form one bounded triangle, lightning recharges nodes and overla
 });
 
 test('every map has a visible starting device on portrait screens and keeps spawn clear', () => {
-  for (const kind of [PearlBeds, FrostOrreries, Sluices, Conductors]) {
+  for (const kind of [PearlBeds, FrostOrreries, FireVents, Conductors]) {
     const { sites } = fixture(kind);
     assert.ok(sites.length >= 4 && sites.length <= 6);
     assert.ok(sites.some((s) => s.x >= 1255 && s.x <= 1340 && s.y > 900 && s.y <= 1130));
@@ -306,7 +323,7 @@ test('every map has a visible starting device on portrait screens and keeps spaw
 });
 
 test('device lighting reuses its images, minimap snapshots never contain scene objects', () => {
-  for (const kind of [PearlBeds, FrostOrreries, Sluices, Conductors]) {
+  for (const kind of [PearlBeds, FrostOrreries, FireVents, Conductors]) {
     const { device, images, sites } = fixture(kind);
     device.prepareLights(0xfabfea);
     const baseline = images();

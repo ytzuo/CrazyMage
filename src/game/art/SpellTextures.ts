@@ -43,7 +43,7 @@ function cloud(ctx:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:numbe
   ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.fill();ctx.restore();
 }
 /** Upright S-curved flame tongue following real fire temperature gradient: white-yellow core -> amber -> wispy red-orange tip. */
-function drawFlameTongue(ctx:CanvasRenderingContext2D,frame:number):void {
+export function drawFlameTongue(ctx:CanvasRenderingContext2D,frame:number):void {
   const sway=[-7,6,-4,8][frame%4];
   const mid=[-4,5,3,-5][frame%4];
   const tipY=[11,8,14,9][frame%4];
@@ -295,6 +295,11 @@ export function prepareFireTextures(scene: Phaser.Scene): void {
   for(let v=0;v<SPELL_VARIANTS.fireImpact;v++){
     material(scene,`fire-impact-detail-${v}`,ctx=>fireBurst(ctx,v,false),192);
     material(scene,`fire-nova-detail-${v}`,ctx=>fireBurst(ctx,v,true),192);
+  }
+  prepareGroundFireTextures(scene);
+}
+export function prepareGroundFireTextures(scene: Phaser.Scene): void {
+  for(let v=0;v<SPELL_VARIANTS.fireField;v++){
     material(scene,`fire-field-${v}`,ctx=>fireFieldVariant(ctx,v),192);
   }
   for(let f=0;f<SPELL_VARIANTS.fireTongue;f++){

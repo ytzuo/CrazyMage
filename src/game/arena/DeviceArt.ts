@@ -89,38 +89,6 @@ export function prepareReadyLights(scene: Phaser.Scene) {
   });
 }
 
-export function paintHandle(c: Canvas) {
-  // Thick octagonal cast foot, inset ratchet, brass bearing, articulated handle.
-  shape(c, '#422631', 'M-50 -12L-28 -31H26L50 -13V12L30 26H-29L-50 12Z', 4);
-  cut(c, '#945336', 'M-49 -9H-29V24L-49 11Z');
-  shape(c, '#b66b37', 'M-50 -12L-28 -32H26L50 -13L29 6H-29Z');
-  cut(c, gold, 'M-50 -12L-28 -32H26L22 -28H-25L-43 -10L-28 6Z');
-  shape(c, '#3d2933', 'M-33 -14L-21 -24H25L35 -14L23 -5H-21Z', 2);
-  line(c, '#ffa032', 3, 'M-24 -12H25');
-  for (const x of [-24, -13, 12, 23]) line(c, gold, 3, `M${x} 12l-4 7`);
-  for (const x of [-40, 40]) oval(c, x, -11, 3, 3, cream);
-  shape(c, '#713a28', 'M-15 -6V-18Q0 -40 15 -18V-6L0 3Z');
-  line(c, ink, 17, 'M0 -18L20 -76');
-  line(c, '#986ccd', 11, 'M0 -18L20 -76');
-  line(c, cream, 4, 'M-3 -20L16 -75');
-  oval(c, 0, -14, 11, 11, ink);
-  oval(c, 0, -14, 8, 8, honey);
-  oval(c, -2, -16, 4, 4, cream);
-  c.save();
-  c.translate(17, -75);
-  c.rotate(-0.14);
-  shape(c, '#a72821', 'M-32 -12H29L35 -6V6L30 13H-31L-36 5V-7Z', 4);
-  cut(c, '#f85328', 'M-31 -10H29V3H-31Z');
-  line(c, '#ffefab', 4, 'M-24 -6H23');
-  for (const x of [-30, 28]) {
-    shape(c, honey, `M${x - 4} -12h9v25h-9Z`, 2);
-    line(c, cream, 4, `M${x} -10v9`);
-  }
-  flare(c, -26, -9, 9);
-  c.restore();
-  line(c, '#ffd366', 4, 'M-38 -39L-26 -50L-14 -39M-37 -51L-26 -61L-15 -51');
-}
-
 export function paintShell(c: Canvas, stage: number) {
   // Fan ribs shaded on one side, a deep lower valve and a separate pearlescent centre.
   shape(c, '#1d5761', 'M-58 1L-45 -13L-12 -16L19 -11L46 -17L58 9L42 23L-21 29L-51 18Z');
