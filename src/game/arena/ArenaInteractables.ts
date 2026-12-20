@@ -1,3 +1,4 @@
+import { StarGates } from './StarGates';
 import type { Devices, DeviceMarker } from './Devices';
 import { Sluices } from './Sluices';
 import { Landscape } from './Landscape';
@@ -193,6 +194,7 @@ export class ArenaInteractables {
       this.starflowViews.push(top, bot);
     }
 
+    if (mapId === 'observatory') this.devices = new StarGates(this.scene);
     if (mapId === 'foundry') this.devices = new Sluices(this.scene);
 
     // Breakable Elemental Crystals (base at depth 6, spire at depth 8)
@@ -438,13 +440,7 @@ export class ArenaInteractables {
           if (dist > INTERACTABLES.crystalDetonateRadius + enemy.spec.radius) continue;
           const dir = dist > 0 ? { x: dx / dist, y: dy / dist } : { x: 1, y: 0 };
           enemies.hit(enemy, blastDmg, dir, 'spell', null, false, null, false, false, 'derived');
-          if (!enemy.health.dead && kind === 'frost') {
-            const freezeDur = isBoss(enemy.spec.kind)
-              ? INTERACTABLES.frostCrystalBossFreezeMs
-              : INTERACTABLES.frostCrystalFreezeMs;
-            enemies.freeze(enemy, freezeDur, false);
-            enemies.slow(enemy, INTERACTABLES.frostCrystalSlow, INTERACTABLES.frostCrystalSlowMs);
-          } else if (!enemy.health.dead && !isBoss(enemy.spec.kind)) {
+          if (!enemy.health.dead && !isBoss(enemy.spec.kind)) {
             enemy.knockback.x += dir.x * INTERACTABLES.crystalKnockback;
             enemy.knockback.y += dir.y * INTERACTABLES.crystalKnockback;
           }

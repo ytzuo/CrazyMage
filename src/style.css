@@ -169,6 +169,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .minimap-boundary { fill: var(--map-fill); stroke: var(--map-line); stroke-width: 16; }
 .minimap-center { fill: none; stroke: var(--map-line); stroke-width: 14; }
 .minimap-device { fill: #ffe496; stroke: #201929; stroke-width: 8; }
+.minimap-device.level-2 { fill: #fff1a6; stroke: #ffc060; stroke-width: 14; }
 .minimap-device.level-0 { fill: #85859988; stroke: none; }
 .minimap-device.level-1 { fill: #b4e8d2; stroke: #22352c; stroke-width: 8; }
 .minimap[data-map="foundry"] .minimap-device.level-1 { fill: #ffb36e; stroke: #401f14; }

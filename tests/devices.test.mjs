@@ -1,3 +1,4 @@
+import { StarGates } from '../src/game/arena/StarGates.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sluices } from '../src/game/arena/Sluices.ts';
@@ -5,14 +6,14 @@ import { Health } from '../src/game/combat/Health.ts';
 
 function fixture(Device){
   let images=0;
-  const scene={add:{image(x,y){
+  const scene={cameras:{main:{centerOn(){}}},add:{image(x,y){
     images++;
     return new Proxy({x,y,destroy(){images--}}, {get(target, prop, receiver){
       return prop in target?target[prop]:()=>receiver;
     }});
   }}};
   const device=new Device(scene);
-  const player={view:{x:1200,y:900},health:new Health(120),moving:true, movementBlockers:[],
+  const player={view:{x:1200,y:900,setPosition(x,y){this.x=x;this.y=y}},health:new Health(120),moving:true, movementBlockers:[],
     moveTo(x,y){Object.assign(this.view,{x,y})}};
   const enemies={enemies:[],hit(e,amount){e.damage+=amount},freeze(e,ms){e.frozen=ms},
     effects:{skillBurst(){},empower(){}},shots:{clears:0,clearWithin(){this.clears++}}};
@@ -43,5 +44,26 @@ test('sluices sweep inward after warning, ignore buried enemies, and close for a
   events.tide=true;step(4000);assert.equal(outer.damage,before);
   events.tide=false;step(20000);assert.equal(g.level,1);
   assert.equal(outer.damage,before,'standing still cannot retrigger');
+  device.reset();assert.ok(sites.every(s=>s.level===1));device.destroy();assert.equal(images(),0);
+});
+
+test('star gates pair by glyph, freeze only at origin and give safe one-way travel',()=>{
+  const {device,player,sites,enemy,step,images}=fixture(StarGates);
+  const [a,b,c,d]=sites;
+  const frost=enemy(a.x,a.y),safe=enemy(b.x,b.y);
+  assert.equal(a.glyph,b.glyph);assert.notEqual(a.glyph,c.glyph);
+  player.moveTo(a.x+100,a.y);step();assert.equal(b.level,2);
+  player.moving=false;player.moveTo(a.x,a.y);step();assert.equal(a.level,1);
+  player.moving=true;player.moveTo(1200,900);step();
+  player.movementBlockers=[{x:b.x,y:b.y,radius:24}];
+  player.moveTo(a.x,a.y);step();assert.equal(a.level,1);
+  player.movementBlockers=[];player.moveTo(1200,900);step();
+  player.moveTo(a.x,a.y);step();assert.equal(player.view.x,b.x);
+  assert.equal(frost.frozen,1800);assert.equal(safe.frozen,undefined);
+  assert.equal(player.health.hurt(10),false);player.health.update(1000);
+  assert.equal(player.health.hurt(10),true);
+  assert.deepEqual(sites.map(s=>s.level),[0,0,1,1]);
+  step(16500);assert.equal(player.view.x,b.x);
+  player.moveTo(c.x,c.y);step();assert.equal(player.view.x,d.x);
   device.reset();assert.ok(sites.every(s=>s.level===1));device.destroy();assert.equal(images(),0);
 });

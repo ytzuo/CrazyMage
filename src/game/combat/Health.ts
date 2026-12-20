@@ -33,6 +33,7 @@ export class Health {
     if (!this.dead) this.current = Math.min(maximum, this.current + addedHealth);
     this.shield = Math.min(shieldMaximum, this.shield + addedShield);
   }
+  protect(ms: number): void { this.protection = Math.max(this.protection, ms); }
   hurt(damage: number, protection = 0): boolean {
     if (this.dead || this.protected || damage <= 0) return false;
     const absorbed = Math.min(this.shield, damage);
