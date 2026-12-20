@@ -264,6 +264,28 @@ test('pearls mature, respect healing modifiers and only gold grants a moving pro
   assert.equal(images(), 0);
 });
 
+test('pearl lifts as the player approaches, arcs to the player, closes and reopens', () => {
+  const { player, sites, step, device } = fixture(PearlBeds);
+  const g = sites[0];
+  const start = g.pearl.y;
+  player.moveTo(g.x + 55, g.y);
+  step();
+  assert.ok(g.pearl.y < start - 8);
+  player.moveTo(g.x, g.y);
+  step();
+  player.moveTo(g.x + 100, g.y);
+  step(200);
+  assert.ok(g.pearl.x > g.x && g.pearl.x < player.view.x);
+  assert.ok(g.pose > 0 && g.pose < 8 && g.ripple.visible);
+  step(300);
+  assert.equal(g.pose, 0);
+  assert.ok(!g.pearl.visible && !g.ripple.visible);
+  step(11500);
+  assert.ok(g.pearl.visible && g.pose >= 6);
+  device.reset();
+  assert.equal(g.pearl.y, start);
+});
+
 test('conductors form one bounded triangle, lightning recharges nodes and overlap never double hits', () => {
   const { device, sites, step, player, enemy, images } = fixture(Conductors);
   const [a, b, c, d] = sites;

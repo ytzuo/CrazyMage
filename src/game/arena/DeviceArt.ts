@@ -89,48 +89,79 @@ export function prepareReadyLights(scene: Phaser.Scene) {
   });
 }
 
-export function paintShell(c: Canvas, stage: number) {
-  // Fan ribs shaded on one side, a deep lower valve and a separate pearlescent centre.
-  shape(c, '#1d5761', 'M-58 1L-45 -13L-12 -16L19 -11L46 -17L58 9L42 23L-21 29L-51 18Z');
-  cut(c, '#438e82', 'M-56 2L-43 -10L-24 -11L-39 12ZM19 21L54 -1L55 8L39 20Z');
-  c.save();
-  if (!stage) c.scale(1, 0.28);
-  const fan = 'M-45 -6Q-69 -35 -46 -45Q-48 -66 -22 -64Q0 -88 22 -64Q48 -66 46 -45Q69 -35 45 -6L0 11Z';
-  shape(c, '#f6a16f', fan, 6);
-  line(c, '#ffebbd', 3, fan);
-  cut(
-    c,
-    '#bc5360',
-    'M-45 -9L-51 -32L-19 -13L-41 -50L-9 -16L-21 -63L0 -20L21 -63L11 -12L45 -42L24 -10L53 -30L42 -2L0 14Z',
-  );
-  line(c, '#ffe6ac', 3, 'M-18 -58L-8 -28M-40 -40L-27 -26M24 -57L11 -24M42 -42L28 -25');
-  cut(c, '#ffe6ba', 'M-11 -61Q0 -75 11 -61L0 -32Z');
-  c.restore();
-  shape(c, '#aa4658', 'M-53 -10L-30 -23H31L53 -10Q44 27 0 24Q-45 25 -53 -10Z');
-  oval(c, 0, -10, 49, 16, '#ffc992');
-  oval(c, 0, -10, 42, 12, '#6c344b');
-  if (stage) {
-    const radius = 10 + stage * 4;
-    const hue = ['', '#e1f8ff', '#2ebaff', '#ffb12e'][stage];
-    const y = -8 - radius;
-    glow(c, 0, y, 48, hue);
-    oval(c, 0, y, radius + 2, radius + 2, '#ffffda');
-    const g = c.createRadialGradient(-6, y - 7, 1, 0, y, radius);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.49, hue);
-    g.addColorStop(0.78, ['', '#89aada', '#4651ce', '#e36825'][stage]);
-    g.addColorStop(1, hue);
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(0, y, radius, 0, Math.PI * 2);
-    c.fill();
-    flare(c, -radius * 0.48, y - radius * 0.4, 9, '#ffffff');
-    if (stage === 3) flare(c, 26, y - 15, 12);
+export function paintShell(c: Canvas, open: number) {
+  // The hinge stays behind the bowl. The upper valve foreshortens as it closes.
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    shape(c, '#177776', 'M27 19Q61 9 64 -29Q76 -12 57 7Q72 -1 77 6Q60 29 27 19Z', 2);
+    line(c, '#77d7aa', 2, 'M46 16Q62 9 66 -10M56 16L70 8');
+    c.restore();
   }
-  cut(c, '#f28c71', 'M-51 -8Q0 19 51 -8Q40 23 0 21Q-42 23 -51 -8Z');
-  line(c, '#fff1bc', 4, 'M-49 -8Q0 16 49 -8');
-  line(c, '#be5663', 3, 'M-35 2L-25 14M-16 7L-12 18M0 8V19M16 7L12 18M35 2L25 14');
-  if (!stage) cut(c, '#ffbd84', 'M-47 -8Q0 -35 47 -8Q0 12 -47 -8Z');
+  const fan = 'M-49 -4Q-74 -31 -53 -45Q-52 -65 -27 -64Q0 -90 27 -64Q52 -65 53 -45Q74 -31 49 -4Q0 18 -49 -4Z';
+  c.save();
+  c.translate(0, -9);
+  c.scale(1, 0.24 + 0.76 * open);
+  shape(c, shade(c, 0, -74, 0, 76, '#fff3b0', '#ffad72', '#c14059', '#621e48'), fan, 7);
+  line(c, '#ffedbd', 3, fan);
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    cut(
+      c,
+      shade(c, 0, -60, 0, 57, '#fff0bd', '#ee806e', '#ad3e61'),
+      'M6 -5Q28 -41 27 -59Q50 -62 49 -44Q32 -17 6 -5M20 -6L53 -40Q68 -31 47 -8Z',
+    );
+    line(c, '#9c3556', 3, 'M25 -61Q25 -40 6 -9M52 -44Q37 -23 19 -12');
+    line(c, cream, 2, 'M32 -56Q42 -56 45 -48M56 -36L57 -32');
+    c.restore();
+  }
+  cut(c, shade(c, 0, -72, 0, 60, '#fffbd7', '#f7a785', '#ad3963'), 'M-21 -60Q0 -81 21 -60L0 -8Z');
+  c.restore();
+  shape(
+    c,
+    shade(c, -51, 0, 103, 0, '#95365a', '#ffb289', '#eb7464', '#a43452'),
+    'M-56 -10Q0 -38 56 -10Q50 27 0 27Q-50 27 -56 -10Z',
+    4,
+  );
+  oval(c, 0, -10, 55, 17, '#ffebaf');
+  oval(c, 0, -10, 49, 13, shade(c, 0, -22, 0, 23, '#6d2045', '#b34469', '#551c48'));
+  oval(c, 0, -7, 22, 6, '#371232aa');
+  for (const x of [-40, -22, 0, 22, 40]) {
+    const y = 8 - x * x * 0.004;
+    line(c, '#a43e5b', 3, `M${x} ${y}Q${x} ${y + 7} ${x * 0.75} ${y + 14}`);
+    line(c, '#ffcea0', 2, `M${x + 4} ${y}l${-x * 0.09} 6`);
+  }
+  if (open < 0.45) {
+    c.save();
+    c.translate(0, -10 - 31 * open);
+    c.scale(1, 1 - open * 2);
+    shape(
+      c,
+      shade(c, 0, -36, 0, 46, '#993954', '#e96865', '#ffbc89'),
+      'M-55 0Q-43 -37 0 -34Q43 -37 55 0Q0 28 -55 0Z',
+      2,
+    );
+    for (const x of [-40, -20, 0, 20, 40])
+      line(c, '#ffdf9a', 3, `M${x * 0.2} -31Q${x * 0.9} -20 ${x} ${11 - x * x * 0.006}`);
+    c.restore();
+  }
+  line(c, cream, 4, 'M-53 -9Q0 19 53 -9');
+}
+
+export function paintPearl(c: Canvas, stage: number) {
+  const hue = ['', '#e4fbff', '#2ebaff', '#ffb12e'][stage];
+  glow(c, 0, 0, 44, hue);
+  oval(c, 0, 0, 22, 22, '#fffad4');
+  const g = c.createRadialGradient(-8, -10, 1, 0, 0, 20);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.4, hue);
+  g.addColorStop(0.8, ['', '#849ad0', '#353fbb', '#c5532b'][stage]);
+  g.addColorStop(1, hue);
+  oval(c, 0, 0, 20, 20, g);
+  line(c, '#fffcce', 2, 'M3 16Q13 15 16 5');
+  flare(c, -10, -11, 10, '#fff');
+  if (stage === 3) flare(c, 22, -14, 10);
 }
 
 export function paintRod(c: Canvas) {
