@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { Player } from '../entities/Player';
 import type { EnemySystem } from '../enemies/EnemySystem';
 import type { MapEvents } from './MapEvents';
-import { audioFor } from '../audio/GameAudio.ts';
+import { audioFor, DEVICE_CUE } from '../audio/GameAudio.ts';
 import { bakeCanvasTexture } from '../art/SpriteAtlas.ts';
 import { Devices, entered } from './Devices.ts';
 import { cut, line, ring } from './Landscape.ts';
@@ -104,7 +104,7 @@ export class PearlBeds extends Devices {
         if (stage >= 2) enemies.shots.clearWithin(g.x, g.y, 220);
         if (stage === 3) this.protection = 3000;
         enemies.effects.empower(g.x, g.y, 'water');
-        audioFor(this.scene)?.play('water_impact_01', { volume: 0.65 });
+        audioFor(this.scene)?.play(DEVICE_CUE.temple, { volume: 0.65 });
         g.flight = this.still ? 0 : 420;
         g.fromY = g.pearl.y;
         g.pearl.setTexture(pearls[stage]).setDepth(10.5);

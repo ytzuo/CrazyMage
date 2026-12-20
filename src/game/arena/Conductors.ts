@@ -5,7 +5,7 @@ import type { MapEvents } from './MapEvents';
 import type { Point2D } from './maps';
 import { STRIKE } from './eventArt.ts';
 import { isBoss } from '../enemies/roster.ts';
-import { audioFor } from '../audio/GameAudio.ts';
+import { audioFor, DEVICE_CUE } from '../audio/GameAudio.ts';
 import { segmentCircleHit } from '../combat/collision.ts';
 import { prepareConductors, arcs, sparks } from './ConductorArt.ts';
 import { Devices, entered, type DeviceMarker } from './Devices.ts';
@@ -93,7 +93,7 @@ export class Conductors extends Devices {
     this.nodes.push(r);
     r.level = 2;
     r.activated = this.time;
-    audioFor(this.scene)?.play('lightning_impact_01', { volume: 0.52, gap: 0.12 });
+    audioFor(this.scene)?.play(DEVICE_CUE.sanctum, { volume: 0.52, gap: 0.12 });
     this.remaining = this.nodes.length === 1 ? 8000 : 5000;
     if (this.nodes.length === 1) return;
     for (let i = 0; i < this.nodes.length; i++) {

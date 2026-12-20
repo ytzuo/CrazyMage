@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { Player } from '../entities/Player';
 import type { Enemy, EnemySystem } from '../enemies/EnemySystem';
 import { isBoss } from '../enemies/roster.ts';
-import { audioFor } from '../audio/GameAudio.ts';
+import { audioFor, DEVICE_CUE } from '../audio/GameAudio.ts';
 import { deviceImage } from './DeviceArt.ts';
 import { Devices, entered } from './Devices.ts';
 import type { MapEvents } from './MapEvents';
@@ -204,6 +204,7 @@ export class FrostOrreries extends Devices {
       .setScale(this.still ? 1 : 0.38)
       .setAlpha(1);
     enemies.effects.skillBurst(x, y, 'ice', radius);
+    audioFor(this.scene)?.play(DEVICE_CUE.observatory, { volume: 0.45 });
     const damage = Math.round(38 * (1 + 0.14 * Math.max(0, wave - 1)));
     for (let i = enemies.enemies.length - 1; i >= 0; i--) {
       const victim = enemies.enemies[i];

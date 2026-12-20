@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GameAudio } from '../src/game/audio/GameAudio.ts';
+import { GameAudio, DEVICE_CUE } from '../src/game/audio/GameAudio.ts';
 import {
   AUDIO_STORAGE_KEYS,
   BASE_AUDIO_GAIN,
@@ -229,6 +229,8 @@ test('GameAudio with lazySchools defers school SFX until loadSchool and deduplic
       fire_cast_01: '/fire_cast_01.m4a',
       ice_cast_01: '/ice_cast_01.m4a',
       water_skill: '/water_skill.m4a',
+      lightning_impact_01: '/lightning_impact_01.m4a',
+      lightning_cast_01: '/lightning_cast_01.m4a',
     };
     const audio = new GameAudio(urls, undefined, undefined, undefined, { lazySchools: true });
     await audio.ready;
@@ -240,8 +242,15 @@ test('GameAudio with lazySchools defers school SFX until loadSchool and deduplic
     assert.ok(fetched.includes('/fire_cast_01.m4a'));
     assert.ok(!fetched.includes('/ice_cast_01.m4a'));
 
+    // A fire mage in the sanctum only needs the rod's impact cue.
+    await audio.loadCues([DEVICE_CUE.sanctum]);
+    assert.equal(audio.status.loaded, 4);
+    assert.ok(fetched.includes('/lightning_impact_01.m4a'));
+    assert.ok(!fetched.includes('/lightning_cast_01.m4a'));
+
     // Second call for the same school is a no-op
     const countBefore = fetched.length;
+    await audio.loadCues([DEVICE_CUE.sanctum]);
     await audio.loadSchool('fire');
     assert.equal(fetched.length, countBefore);
 

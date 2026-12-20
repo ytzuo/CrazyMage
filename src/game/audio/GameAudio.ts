@@ -1,5 +1,13 @@
+import type { ArenaMapId } from '../arena/maps';
 import type { School } from '../upgrades/definitions';
 import { AUDIO_STORAGE_KEYS, BASE_AUDIO_GAIN, clampVolume, effectiveMusicVolume, effectiveSfxGain, readVolume, saveVolume } from './volume.ts';
+
+export const DEVICE_CUE = {
+  foundry: 'fire_embers',
+  observatory: 'ice_impact_01',
+  sanctum: 'lightning_impact_01',
+  temple: 'water_impact_01',
+} as const satisfies Record<ArenaMapId, string>;
 
 const COMBAT_VOLUME = 0.6;
 const SCHOOL_PREFIXES = ['fire_', 'ice_', 'lightning_', 'water_'] as const;

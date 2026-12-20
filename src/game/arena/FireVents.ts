@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { Player } from '../entities/Player';
 import type { EnemySystem } from '../enemies/EnemySystem';
 import type { MapEvents } from './MapEvents';
-import { audioFor } from '../audio/GameAudio.ts';
+import { audioFor, DEVICE_CUE } from '../audio/GameAudio.ts';
 import { Devices, entered } from './Devices.ts';
 import { deviceImage } from './DeviceArt.ts';
 import { halfHeight, halfWidth, plumes, prepareVents } from './VentArt.ts';
@@ -148,7 +148,7 @@ export class FireVents extends Devices {
           .setAlpha(0.93 * cool);
       }
       if (age < g.nextHit) continue;
-      if (!g.nextHit) audioFor(this.scene)?.play('fire_embers', { volume: 0.6, gap: 0.2 });
+      if (!g.nextHit) audioFor(this.scene)?.play(DEVICE_CUE.foundry, { volume: 0.6, gap: 0.2 });
       g.nextHit += 400;
       if (!this.still) enemies.effects.fieldEmber(g.center, g.y, 110, next);
       const damage = Math.round(23 * (1 + 0.14 * Math.max(0, events.wave - 1)));

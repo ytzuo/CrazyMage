@@ -7,7 +7,7 @@ import { arenaFloorKey, arenaParapetHKey, arenaParapetVKey, arenaSigilKey, prepa
 import { prepareSharedPrimitives, SHARED_PIXEL_KEY } from '../art/SharedPrimitives';
 import { exportSpriteDataUrl } from '../art/SpriteAtlas';
 import { ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../arena/maps';
-import { GameAudio, attachAudio, detachAudio } from '../audio/GameAudio';
+import { GameAudio, DEVICE_CUE, attachAudio, detachAudio } from '../audio/GameAudio';
 import { soundUrls, themeUrl, battleMusicUrl, bossMusicUrl } from '../audio/assets';
 import { ELITE_CONFIG, isEliteTrophyWave } from '../enemies/eliteRules';
 import { isBoss } from '../enemies/roster';
@@ -615,6 +615,7 @@ export class ArenaScene extends Phaser.Scene {
     this.countdownMs = START_COUNTDOWN_MS;
     this.audio.unlock();
     void this.audio.loadSchool(school);
+    void this.audio.loadCues([DEVICE_CUE[nextMap]]);
     this.audio.setBattleMusic(true);
     this.audio.play('ui_select', { combat: false, priority: 2 });
     this.enemies.effects.empower(this.player.view.x, this.player.view.y, school);
