@@ -8,7 +8,7 @@ import { TempleWater } from './Temple';
 import { MapEvents } from './MapEvents';
 import type { BossKind } from '../enemies/roster';
 import Phaser from 'phaser';
-import { audioFor } from '../audio/GameAudio';
+import { audioFor, DEVICE_CUE } from '../audio/GameAudio';
 import { ARENA, PLAYER, type Direction } from '../config';
 import type { EnemySystem } from '../enemies/EnemySystem';
 import { isBoss } from '../enemies/roster';
@@ -202,7 +202,10 @@ export class ArenaInteractables {
     this.atmosphereOverlay?.setAlpha(0).setVisible(false);
   }
 
-  private readonly strike = (points: readonly Direction[]) => this.devices.strike?.(points);
+  private readonly strike = (points: readonly Direction[]) => {
+    audioFor(this.scene)?.play(DEVICE_CUE.sanctum, { volume: 0.55, gap: 0.12, priority: 2 });
+    this.devices.strike?.(points);
+  };
 
   private spawnNova(x: number, y: number, color: number, radius: number): void {
     if (this.novas.length >= 6) this.novas.shift()!.view.destroy();
