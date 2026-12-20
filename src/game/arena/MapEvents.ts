@@ -1,3 +1,4 @@
+import { StormArt, stormStart, stormEnd, stormInterval, stormWarning } from './StormArt.ts';
 import { WhalePass } from './Temple.ts';
 import type Phaser from 'phaser';
 import { ARENA, PLAYER } from '../config.ts';
@@ -7,7 +8,7 @@ import type { Player } from '../entities/Player';
 import { ARENA_MAP_SPECS, inStarflowLane, type ArenaMapId, type Point2D } from './maps.ts';
 import { CORE, FIELD, STRIKE, paintEvent } from './eventArt.ts';
 
-const duration = { temple:21000, sanctum: 17000, foundry: 27000, observatory: 21000 };
+const duration = { temple:21000, sanctum: stormEnd + 2000, foundry: 27000, observatory: 21000 };
 export const eventWave = (wave: number) => wave === 3 || (wave >= 7 && wave % 5 === 2);
 export { STRIKE };
 const { width, height, inset } = ARENA;
@@ -34,20 +35,23 @@ export class MapEvents {
   private round = -1;
   private struck = false;
   private nextTick = 0;
+  private readonly stormArt: StormArt;
   private ground: Phaser.GameObjects.Graphics;
   private sky: Phaser.GameObjects.Graphics;
   private readonly random: () => number;
   constructor(scene: Phaser.Scene, random: () => number) {
     this.random = random;
+    this.stormArt = new StormArt(scene);
     this.ground = scene.add.graphics().setDepth(4);
-    this.sky = scene.add.graphics().setDepth(13);
+    // Keep the strike and its sparks behind enemies (9) and the mage (10).
+    this.sky = scene.add.graphics().setDepth(8.5);
   }
 
   get strong() { return this.wave >= 12; }
   get tide() { return this.active && this.map === 'foundry'; }
   get scale() { return this.tide ? tideScale(this.time, this.strong) : 1; }
   get phase() { return (this.time - 3000) % 8000; }
-  get strikeAge() { return (this.time - 3000) % 1500; }
+  get strikeAge() { return (this.time - stormStart) % stormInterval; }
   // Reserve the edge at the end of the spawn telegraph, not just at its start.
   spawnMargin(size: number, warning: number) {
     if (!this.tide) return inset;
@@ -64,9 +68,10 @@ export class MapEvents {
     this.points.length = 0;
     this.ground.clear();
     this.sky.clear();
+    this.stormArt.hide();
   }
   reset() { this.finish(); this.wave = this.time = 0; }
-  destroy() { this.ground.destroy(); this.sky.destroy(); }
+  destroy() { this.stormArt.destroy(); this.ground.destroy(); this.sky.destroy(); }
 
   private start(map: ArenaMapId, wave: number) {
     this.finish();
@@ -102,12 +107,12 @@ export class MapEvents {
     else if (map === 'foundry') this.lava(player, enemies);
     else if (this.time >= 3000 && this.time < 19000) this.gravity(delta, player, enemies);
     if (player.health.dead) this.finish();
-    if (this.active) paintEvent(this, this.ground.clear(), this.sky.clear());
+    if (this.active) paintEvent(this, this.ground.clear(), this.sky.clear(), this.stormArt);
   }
 
   private storm(player: Player, enemies: EnemySystem, onStrike: (points: readonly Point2D[]) => void) {
-    if (this.time < 3000 || this.time >= 15000) return;
-    const round = Math.floor((this.time - 3000) / 1500);
+    if (this.time < stormStart || this.time >= stormEnd) return;
+    const round = Math.floor((this.time - stormStart) / stormInterval);
     if (round !== this.round) {
       this.round = round;
       this.struck = false;
@@ -125,7 +130,7 @@ export class MapEvents {
         this.points.push({ x: reflect(px,width), y: reflect(py,height) });
       }
     }
-    if (this.struck || this.strikeAge < 1000) return;
+    if (this.struck || this.strikeAge < stormWarning) return;
     this.struck = true;
     onStrike(this.points);
     const hit = this.points.find(p => Math.hypot(player.view.x-p.x,player.view.y-p.y) <= STRIKE + PLAYER.radius);

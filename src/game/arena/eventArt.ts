@@ -1,59 +1,19 @@
 import type Phaser from 'phaser';
 import { ARENA } from '../config.ts';
 import type { MapEvents } from './MapEvents.ts';
+import type { StormArt } from './StormArt.ts';
 
-export const STRIKE = 85, CORE = 45, FIELD = 320;
+export { STRIKE } from './StormArt.ts';
+export const CORE = 45, FIELD = 320;
 
 type Ink = Phaser.GameObjects.Graphics;
 const { width: W, height: H, inset } = ARENA;
 const tau = Math.PI * 2;
 
-export function paintEvent(e: MapEvents, g: Ink, sky: Ink) {
-  if (e.map === 'sanctum') storm(e,g,sky);
+export function paintEvent(e: MapEvents, g: Ink, sky: Ink, storm: StormArt) {
+  if (e.map === 'sanctum') storm.paint(e,g,sky);
   else if (e.map === 'foundry') tide(e,g);
   else orbit(e,g);
-}
-
-function storm(e: MapEvents, g: Ink, sky: Ink) {
-  const t = e.time, strength = Math.min(1,t/3000,(17000-t)/2000);
-  g.fillStyle(0x10082e,.38*strength).fillRect(0,0,W,H);
-  g.lineStyle(4,0xbf91ff,strength*.7).strokeRect(inset,inset,W-2*inset,H-2*inset);
-  for (let i=0;i<14;i++) {
-    const a = tau*i/14+t*.00018, x = W/2+149*Math.cos(a), y = H/2+149*Math.sin(a);
-    g.lineStyle(2,0x99dfff,strength*.8).lineBetween(x,y,x+12*Math.sin(a+t*.012),y+14*Math.cos(a));
-  }
-  if (t >= 15000) return;
-  const age = e.strikeAge;
-  for (const {x,y} of e.points) {
-    if (age < 1000) {
-      const p = age/1000;
-      g.fillStyle(0x974bff,.16+.25*p).fillCircle(x,y,STRIKE);
-      g.lineStyle(3,0xe9ccff,.95).strokeCircle(x,y,STRIKE);
-      g.lineStyle(3,0xb69aff,.88).strokeCircle(x,y,STRIKE*(1-p));
-      g.fillStyle(0xffffff,.85).fillTriangle(x-17,y+4,x+10,y-25,x+1,y+4)
-        .fillTriangle(x+17,y-4,x-10,y+25,x-1,y-4);
-      continue;
-    }
-    const fade = 1-(age-1000)/500;
-    g.fillStyle(0x160e25,.7*fade).fillCircle(x,y,STRIKE);
-    g.lineStyle(4,0xb299ff,fade).strokeCircle(x,y,STRIKE*(1.4-.6*fade));
-    for (let i=0;i<8;i++) {
-      const a=i*tau/8, dx=Math.cos(a), dy=Math.sin(a);
-      g.lineStyle(2,0xe5dcff,fade).lineBetween(x,y,x+dx*38,y+dy*38)
-        .lineBetween(x+dx*38,y+dy*38,x+dx*70+dy*13,y+dy*70-dx*13);
-    }
-    if (fade < .42) continue;
-    for (const size of [12,5,2]) {
-      sky.lineStyle(size,size===12?0x8856ff:size===5?0x91bdff:0xffffff,fade*(size===12?.38:1));
-      sky.beginPath().moveTo(x,y);
-      for (let i=1;i<=12;i++) {
-        const px=x+Math.sin(x+i*19+Math.floor(age/85))*32+i*6, py=y-i*62;
-        sky.lineTo(px,py);
-        if (i===2 || i===5) sky.lineTo(px-50,py-24).lineTo(px-38,py-33).lineTo(px-103,py-85).moveTo(px,py);
-      }
-      sky.strokePath();
-    }
-  }
 }
 
 function tide(e: MapEvents, g: Ink) {

@@ -15,7 +15,24 @@ delete globalThis.document;
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-6, `${a} != ${b}`);
 function fixture(map,wave=3,random=()=>0) {
   let created=0, destroyed=0, strikes=0;
-  const scene={add:{graphics(){
+  const sprites=[];
+  const scene={cameras:{main:{displayHeight:1080}},add:{
+    image(x,y,key) {
+      const sprite={
+        x,y,key,scene,
+        setTexture(value){this.key=value;return this},
+        setVisible(value){this.visible=value;return this},
+        setScale(x,y=x){this.scaleX=x;this.scaleY=y;return this},
+        setAlpha(value){this.alpha=value;return this},
+        setOrigin(x,y){this.originX=x;this.originY=y;return this},
+        setPosition(x,y){this.x=x;this.y=y;return this},
+        setRotation(){return this},setDepth(){return this},setFlipX(){return this},
+        destroy(){this.destroyed=true},
+      };
+      sprites.push(sprite);
+      return sprite;
+    },
+    graphics(){
     created++;
     return Object.assign(Object.create(Graphics.prototype), {
       commandBuffer: [], setDepth(){return this}, destroy(){destroyed++},
@@ -45,7 +62,7 @@ function fixture(map,wave=3,random=()=>0) {
       ms-=dt;
     }
   }
-  return {event,step,player,system,enemy,counts:()=>[created,destroyed,strikes]};
+  return {event,step,player,system,enemy,sprites,counts:()=>[created,destroyed,strikes]};
 }
 
 test('wave scheduling skips bosses and repeats on endless waves',()=>{
@@ -75,6 +92,50 @@ test('storm locks before striking, observes damage tiers and strikes exactly eig
     assert.equal(event.active,false);
     assert.deepEqual(player.hits,Array(7).fill(15));
     assert.deepEqual(counts(),[2,0,8]);
+  }
+});
+
+test('storm art stays locked, strikes on the damage frame and returns all pooled images',()=>{
+  for(const wave of [3,12]){
+    const {event,player,step,sprites}=fixture('sanctum',wave);
+    const count=wave===3?3:5;
+    const visible=()=>sprites.filter(s=>s.visible);
+    const keys=key=>visible().filter(s=>s.key===key);
+    assert.equal(sprites.length,10);
+    step(2999);
+    assert.deepEqual(visible(),[]);
+    step(1);
+    assert.equal(keys('tempest-mark').length,count);
+    player.moveTo(1100,1350);
+    step(999);
+    assert.equal(visible().length,count);
+    assert.equal(keys('tempest-mark')[0].x,1200);
+    step(1);
+    assert.equal(keys('tempest-scar').length,count);
+    const bolts=visible().filter(s=>s.key!=='tempest-scar');
+    assert.equal(bolts.length,count);
+    bolts.forEach((b,i)=>{
+      assert.equal(b.x,event.points[i].x);
+      assert.equal(b.y,event.points[i].y);
+      assert.equal(b.originX,.5);
+      near(b.originY*880,800);
+      assert.ok(800*b.scaleY>=Math.min(1080,b.y));
+    });
+    step(300);
+    assert.equal(visible().length,count);
+    assert.ok(bolts.every(b=>!b.visible));
+    step(200);
+    assert.equal(keys('tempest-mark').length,count);
+    step(1000);
+    assert.equal(visible().length,count*2);
+    event.finish();
+    assert.deepEqual(visible(),[]);
+    event.reset();
+    step(15000);
+    assert.deepEqual(visible(),[]);
+    assert.equal(sprites.length,10);
+    event.destroy();
+    assert.ok(sprites.every(s=>s.destroyed));
   }
 });
 
