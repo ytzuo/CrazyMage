@@ -88,6 +88,10 @@ function paintPaperFloor(c: CanvasRenderingContext2D, size: number, id: ArenaMap
       c.restore();
     }
   }
+  // A thin wash over the tile facets keeps the live highlights readable.
+  c.fillStyle = paper;
+  c.globalAlpha = .32;
+  c.fillRect(0, 0, size, size);
   // Baked once per map via a single ImageData pass instead of ~26k per-speck fillRect calls.
   const img = c.getImageData(0, 0, size, size);
   const data = img.data;
@@ -276,7 +280,13 @@ function paintObservatoryMechanicTextures(scene: Phaser.Scene): void {
 export function prepareArenaMapTextures(scene: Phaser.Scene, mapId: ArenaMapId): void {
   const size = ARENA.tile * 5;
   makeCanvas(scene, arenaFloorKey(mapId), size, size, c => paintPaperFloor(c, size, mapId));
-  makeCanvas(scene, arenaSigilKey(mapId), 384, 384, c => paintLandmark(c, mapId));
+  makeCanvas(scene, arenaSigilKey(mapId), 384, 384, c => {
+    paintLandmark(c, mapId);
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = stock[mapId].paper;
+    c.globalAlpha = .38;
+    c.fillRect(0, 0, 384, 384);
+  });
   const spec = ARENA_MAP_SPECS[mapId];
   const parapetHex = '#' + spec.parapetColor.toString(16).padStart(6, '0');
   makeCanvas(scene, arenaParapetHKey(mapId), 320, 18, c => {

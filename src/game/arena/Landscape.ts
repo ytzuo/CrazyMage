@@ -302,28 +302,24 @@ export class Landscape {
       relief(c, 15, '#13182b', '#8a8175');
     });
     bake('reach', 512, 256, (c) => paintReach(c, id));
-    for (const x of [-960, -480, 0, 480, 960])
-      for (const s of [-1, 1]) {
-        place('edge', x, s * 794, 2.4)
-          .setAlpha(0.84)
-          .setScale(x % 960 ? 0.7 : 0.94);
-      }
-    for (const s of [-1, 1]) {
-      for (const y of [-400, 0, 400]) place('edge', s * 1090, y, 2.4);
-    }
+    // A single landmark per district. Keep the battle lanes clear and the scenery below the devices.
+    const detail = (x: number, y: number, angle: number, scale = 1) =>
+      place('reach', x, y).setScale(scale).setRotation(angle).setAlpha(0.46);
     if (id === 'foundry') {
       bake('gear', 184, 184, (c) => {
         gear(c);
         relief(c, 7, '#241722', '#9c664b');
       });
-      for (const s of [-1, 1]) {
-        for (const y of [-512, 0, 512]) place('reach', s * 810, y).setRotation(Math.PI / 2);
-        for (const y of [-555, 555]) place('reach', s * 256, y);
-        for (const y of [-1, 1]) {
-          this.moving.push(place('gear', s * 481, y * 78));
-          place('edge', s * 815, y * 420, 1.3).setScale(0.78);
-        }
-      }
+      place('edge', -826, -578, 2.4).setAlpha(0.78);
+      detail(-826, -235, Math.PI / 2);
+      detail(-826, 277, Math.PI / 2);
+      detail(816, 537, Math.PI / 2);
+      detail(514, -560, 0);
+      this.moving.push(
+        place('gear', -488, 15).setAlpha(0.68),
+        place('gear', -376, -18).setAlpha(0.62).setScale(0.63),
+      );
+      place('gear', 896, -521).setAlpha(0.58).setScale(1.32);
     } else if (id === 'observatory') {
       bake('orbit', 512, 512, (c) => {
         ring(c, '#849ab6', 2, 236);
@@ -332,34 +328,23 @@ export class Landscape {
           ringAtPole(c, i % 3 === 0 ? 10 : 4);
         });
       });
-      this.moving.push(place('orbit', 0, 0));
-      for (const x of [-1, 1])
-        for (const y of [-1, 1]) {
-          place('reach', x * 590, y * 276).setRotation(-x * y * 0.55);
-          place('edge', x * 850, y * 450).setScale(0.65);
-        }
+      this.moving.push(place('orbit', 0, 0).setAlpha(0.58));
+      place('edge', -724, 485, 2.4).setAlpha(0.8);
+      detail(-517, -358, 0.72, 0.89);
+      detail(655, 320, -0.59, 1.27);
+      detail(318, -669, -0.16, 0.61).setFlipX(true);
     } else if (id === 'sanctum') {
       bake('flag', 144, 104, (c) => {
         cut(c, '#763954', 'M-70 -20Q-32 -60 8 -36T72 -31L42 -9L67 9L22 6L55 38Q-17 4 -70 27Z');
         cut(c, '#cb875c', 'M-70 -20Q-32 -60 8 -36T72 -31Q44 -4 0 -33T-70 -13Z');
         cut(c, '#e8ca98', 'M-14 -29L-42 0H-21L-36 17L0 -9H-25Z');
       });
-      for (const s of [-1, 1]) {
-        for (const y of [-1, 1]) {
-          place('reach', s * 372, y * 178)
-            .setRotation(s * y * 0.53)
-            .setAlpha(0.6);
-          place('edge', s * 732, y * 409).setScale(0.78);
-          this.moving.push(
-            place('flag', s * 732 + 53, y * 409 - 57, 1.3)
-              .setOrigin(0, 0.5)
-              .setScale(0.75),
-          );
-        }
-        place('reach', 0, s * 554)
-          .setRotation(s * 0.1)
-          .setAlpha(0.6);
-      }
+      place('edge', -842, -446, 2.4).setAlpha(0.75);
+      this.moving.push(place('flag', -776, -514, 2.5).setOrigin(0, 0.5).setAlpha(0.76));
+      detail(-491, -283, 0.55, 1.23);
+      detail(459, 196, 0.42, 0.93).setFlipX(true);
+      detail(848, -412, -0.83, 0.68);
+      detail(-320, 390, -0.92, 0.6);
     } else {
       bake('shoal', 240, 100, shoal);
       bake('kelp', 94, 120, (c) => {
@@ -375,25 +360,18 @@ export class Landscape {
         );
         cut(c, '#599981', 'M7 30Q-13 -12 2 -57Q-3 -15 7 11ZM0 60Q-36 32 -32 -30Q-26 22 0 60Z');
       });
-      for (const s of [-1, 1]) {
-        place('reach', s * 354, -s * 144)
-          .setRotation(-0.18)
-          .setAlpha(0.78);
-        place('reach', s * 654, s * 442).setRotation(0.56);
-        place('edge', s * 525, s * 132).setScale(0.8);
-        place('edge', s * 815, -s * 402).setScale(0.67);
-        for (const y of [-1, 1])
-          this.kelp.push(
-            place('kelp', s * 462, y * 172, 1.6)
-              .setOrigin(0.5, 1)
-              .setScale(s * y > 0 ? 0.7 : 0.9),
-          );
-        this.moving.push(
-          place('shoal', -s * 340, s * 138, 1.5)
-            .setFlipX(s < 0)
-            .setAlpha(0.58),
-        );
+      place('edge', -762, 370, 2.4).setAlpha(0.8);
+      detail(448, -155, -0.28, 0.86);
+      detail(-430, 156, -0.54, 1.1);
+      detail(699, 535, 0.33, 1.35);
+      for (const [x, y, size] of [
+        [-528, 208, 0.73],
+        [610, -91, 1.05],
+        [661, 515, 0.59],
+      ]) {
+        this.kelp.push(place('kelp', x, y, 1.6).setOrigin(0.5, 1).setScale(size).setAlpha(0.7));
       }
+      this.moving.push(place('shoal', -340, 138, 1.5).setAlpha(0.48));
     }
   }
 
@@ -413,8 +391,8 @@ export class Landscape {
           v.rotation = 0.065 * Math.sin(ms * 0.003 + i);
           break;
         case 'temple':
-          v.x = 1200 + (v.flipX ? -1 : 1) * (((ms * 0.044 + 1130) % 2940) - 1470);
-          v.y = 900 + (v.flipX ? -136 : 136) + 21 * Math.sin(ms * 0.001 + i);
+          v.x = ((ms * 0.044 + 1130) % 2940) - 270;
+          v.y = 1036 + 21 * Math.sin(ms * 0.001);
       }
     }
   }

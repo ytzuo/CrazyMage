@@ -56,7 +56,7 @@ export class PearlBeds extends Devices {
     prepare(scene);
     this.screen = this.image(0, 0, 'pearl-screen', 7).setVisible(false);
     this.markers = [
-      [1086, 1100],
+      [1310, 1100],
       [1460, 768],
       [578, 659],
       [1828, 1142],

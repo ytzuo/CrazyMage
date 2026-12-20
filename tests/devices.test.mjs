@@ -246,7 +246,7 @@ test('every map has a visible starting device on portrait screens and keeps spaw
   for (const kind of [PearlBeds, StarGates, Sluices, Conductors]) {
     const { sites } = fixture(kind);
     assert.ok(sites.length >= 4 && sites.length <= 6);
-    assert.ok(sites.some((s) => Math.abs(s.x - 1200) <= 140 && Math.abs(s.y - 900) <= 230));
+    assert.ok(sites.some((s) => s.x >= 1255 && s.x <= 1340 && s.y > 900 && s.y <= 1130));
     for (const s of sites) {
       assert.ok(s.x > 180 && s.x < 2220 && s.y > 180 && s.y < 1620);
       assert.ok(Math.hypot(s.x - 1200, s.y - 900) > 165);

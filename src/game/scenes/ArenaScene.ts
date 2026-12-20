@@ -323,6 +323,8 @@ export class ArenaScene extends Phaser.Scene {
       this.sigilImage.setTexture(sigilKey).clearTint().setAlpha(1);
     }
 
+    this.sigilImage.setScale(.84);
+
     // Arena boundary stone parapet & arcane ward perimeter built from tiled Images (avoids TileSprite offscreen canvases).
     if (this.outerShades.length === 0) {
       const shadeSpecs: [number, number, number, number][] = [
