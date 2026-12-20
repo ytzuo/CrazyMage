@@ -1,3 +1,4 @@
+import '../ui/GuideTheme';
 import './style.css';
 import { requestCloseEmbeddedGuide, setupGuidePage } from '../platform/guideBridge';
 import { setupAppShell } from '../platform/shell';

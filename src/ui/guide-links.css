@@ -1,3 +1,18 @@
+@import './inkbook.css';
+
+.book :is(.book-header, .book-top) {
+  border-bottom: 3px double var(--ochre);
+}
+.book :is(.book-header, .book-top) h1 {
+  color: var(--paper);
+}
+.book :is(.book-header, .book-top) a {
+  color: #fff0cd;
+  font-weight: 600;
+}
+.book :is(.book-header, .book-top) a:hover { text-decoration: underline; }
+.book input::placeholder { color: #e0cdbb; opacity: 1; }
+
 .guide-links {
   display: flex;
   justify-self: end;

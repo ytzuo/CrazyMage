@@ -1,3 +1,4 @@
+import { guideInk } from '../ui/GuideTheme';
 import './style.css';
 import Phaser from 'phaser';
 import { CATALOG, CATEGORY_NAMES, category, schoolOf, subject, note, metrics, type Category } from './catalog';
@@ -15,7 +16,7 @@ const scene=new PreviewScene($('stage'),status=>{
 },()=>{$('loading').remove();});
 const selection=()=>({card:current,layers,upgraded});
 scene.selection=selection();
-const game=new Phaser.Game({type:Phaser.AUTO,parent:'stage',width:900,height:360,backgroundColor:'#15221e',scene,audio:{noAudio:true},disablePreFX:true,disablePostFX:true,render:{antialias:true}});
+const game=new Phaser.Game({type:Phaser.AUTO,parent:'stage',width:900,height:360,backgroundColor:guideInk,scene,audio:{noAudio:true},disablePreFX:true,disablePostFX:true,render:{antialias:true}});
 function renderFilters():void {
   $('schools').replaceChildren(...(['fire','ice','lightning','water','passive'] as const).map(value=>{
     const button=document.createElement('button');button.textContent=value==='passive'?'通用':SCHOOL_INFO[value].name;

@@ -1,3 +1,4 @@
+import { paintGuideFloor } from '../ui/GuideTheme';
 import { preloadInkbook, installInkbook, ensureInkbookArt } from '../../assets/inkbook/install';
 import { bakeCanvasTexture } from '../game/art/SpriteAtlas';
 import Phaser from 'phaser';
@@ -30,10 +31,7 @@ export class PreviewScene extends Phaser.Scene {
   create():void {
     installInkbook(this);
     if(!ensureInkbookArt(this))return;
-    bakeCanvasTexture(this,'upgrade-floor',256,256,c=>{
-      c.fillStyle='#15221e';c.fillRect(0,0,256,256);c.strokeStyle='#24352b';
-      for(let y=0;y<256;y+=64)for(let x=0;x<256;x+=64){c.strokeRect(x+.5,y+.5,63,63);c.fillStyle='#3b4935';c.fillRect(x+31,y+31,2,2);}
-    });
+    bakeCanvasTexture(this, 'upgrade-floor', 256, 256, paintGuideFloor);
     for(let y=0;y<1800;y+=256)for(let x=0;x<2400;x+=256)this.add.image(x,y,'upgrade-floor').setOrigin(0);
     const seal=this.add.graphics();seal.lineStyle(1,0xb6a36a,.18).strokeCircle(1100,910,255).strokeCircle(1100,910,265);
     seal.lineStyle(1,0xb6a36a,.1).lineBetween(660,910,1570,910).lineBetween(1100,590,1100,1230);

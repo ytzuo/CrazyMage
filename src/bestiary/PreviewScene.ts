@@ -1,3 +1,4 @@
+import { paintGuideFloor } from '../ui/GuideTheme';
 import { preloadInkbook, installInkbook, ensureInkbookArt } from '../../assets/inkbook/install';
 import Phaser from 'phaser';
 import { Player } from '../game/entities/Player';
@@ -101,19 +102,7 @@ export class PreviewScene extends Phaser.Scene {
   create(): void {
     installInkbook(this);
     if (!ensureInkbookArt(this)) return;
-    bakeCanvasTexture(this, 'bestiary-floor', 256, 256, (c) => {
-      c.fillStyle = '#172321';
-      c.fillRect(0, 0, 256, 256);
-      c.strokeStyle = '#263631';
-      c.lineWidth = 1;
-      for (let y = 0; y < 256; y += 64) {
-        for (let x = 0; x < 256; x += 64) {
-          c.strokeRect(x + 0.5, y + 0.5, 63, 63);
-          c.fillStyle = '#35433a';
-          c.fillRect(x + 31, y + 31, 2, 2);
-        }
-      }
-    });
+    bakeCanvasTexture(this, 'bestiary-floor', 256, 256, paintGuideFloor);
     for (let y = 0; y < 1800; y += 256) {
       for (let x = 0; x < 2400; x += 256) {
         this.add.image(x, y, 'bestiary-floor').setOrigin(0).setDepth(0);
