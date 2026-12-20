@@ -31,7 +31,7 @@ export abstract class Devices {
     this.images.push(v);
     return v;
   }
-  private readonly lights: { base: Phaser.GameObjects.Image; sparks: Phaser.GameObjects.Image }[] = [];
+  private readonly lights: { base: Phaser.GameObjects.Image; sparks: Phaser.GameObjects.Image | null }[] = [];
   private readonly snapshotMarkers: DeviceMarker[] = [];
   protected readonly still =
     typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -41,7 +41,7 @@ export abstract class Devices {
       this.snapshotMarkers.push({ x, y, glyph, level });
       this.lights.push({
         base: this.image(x, y, 'device-light', 3.6).setTint(color),
-        sparks: this.image(x, y - 60, 'device-sparks', 7.2),
+        sparks: glyph === 'bolt' ? null : this.image(x, y - 60, 'device-sparks', 7.2),
       });
     }
   }
@@ -50,12 +50,12 @@ export abstract class Devices {
       const { base, sparks } = this.lights[i],
         { level, x, y } = this.markers[i];
       base.setVisible(level > 0);
-      sparks.setVisible(level > 0);
+      sparks?.setVisible(level > 0);
       if (!level) continue;
       const t = this.still ? 0.5 : 0.5 + 0.5 * Math.sin(ms * 0.003 + i * 1.2);
       const near = player ? Math.max(0, Math.min(1, (172 - Math.hypot(player.x - x, player.y - y)) / 120)) : 0;
-      base.setScale(1 - 0.12 * near).setAlpha(level > 1 ? 0.95 : 0.52 + 0.21 * t + 0.27 * near);
-      sparks.setY(y - 50 - 9 * t).setAlpha(0.16 + 0.48 * t + 0.36 * near);
+      base.setScale((sparks ? 1 : 0.78) - 0.12 * near).setAlpha(level > 1 ? 0.95 : 0.52 + 0.21 * t + 0.27 * near);
+      sparks?.setY(y - 50 - 9 * t).setAlpha(0.16 + 0.48 * t + 0.36 * near);
     }
   }
   snapshot() {

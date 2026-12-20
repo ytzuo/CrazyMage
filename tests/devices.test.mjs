@@ -10,12 +10,17 @@ function fixture(Device) {
   let images = 0;
   const scene = {
     add: {
-      image(x, y) {
+      image(x, y, key) {
         images++;
         return new Proxy(
           {
             x,
             y,
+            key,
+            setTexture(value) {
+              this.key = value;
+              return this;
+            },
             setVisible(value) {
               this.visible = value;
               return this;
@@ -345,18 +350,21 @@ test('conductors form one bounded triangle, lightning recharges nodes and overla
   assert.equal(images(), 0);
 });
 
-test('claws spread to discharge, the pulse moves between endpoints and disconnect reclaims the effects', () => {
+test('the engraved stone rises to discharge, the pulse moves between endpoints and disconnect reclaims the effects', () => {
   const { device, sites, player, step, images } = fixture(Conductors);
   const [a, b] = sites;
+  device.prepareLights(0xbfadff);
   const baseline = images();
+  assert.equal(baseline, 24);
+  assert.equal(a.view.key, 'storm-ready');
   player.moveTo(a.x + 90, a.y);
   step(200);
-  const standby = a.right.rotation;
-  assert.ok(standby > 0 && !a.spark.visible);
+  const standby = a.view.y;
+  assert.ok(standby < a.y - 50);
   player.moveTo(a.x, a.y);
   step(300);
-  assert.ok(a.right.rotation > standby && a.left.rotation === -a.right.rotation);
-  assert.ok(a.charge.y < a.y - 95 && a.spark.visible);
+  assert.ok(a.view.y < standby - 8);
+  assert.equal(a.view.key, 'storm-charged');
   player.moveTo(b.x, b.y);
   step(150);
   const [pulse] = device.pulses;
@@ -365,13 +373,14 @@ test('claws spread to discharge, the pulse moves between endpoints and disconnec
   step(100);
   assert.ok(pulse.x > before);
   step(5200);
-  assert.ok(!pulse.visible && !a.spark.visible && !a.charge.visible && a.right.rotation < 0);
+  assert.ok(!pulse.visible && a.view.y === a.y - 50);
+  assert.equal(a.view.key, 'storm-spent');
   device.strike([a]);
   step(200);
-  assert.ok(a.spark.visible && a.charge.visible);
+  assert.ok(a.view.y < a.y - 60);
   device.reset();
-  assert.equal(a.right.rotation, 0);
-  assert.ok(!a.spark.visible);
+  assert.equal(a.view.y, a.y - 50);
+  assert.equal(a.view.key, 'storm-ready');
   assert.equal(images(), baseline);
 });
 

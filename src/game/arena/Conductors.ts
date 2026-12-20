@@ -7,9 +7,8 @@ import { STRIKE } from './eventArt.ts';
 import { isBoss } from '../enemies/roster.ts';
 import { audioFor, DEVICE_CUE } from '../audio/GameAudio.ts';
 import { segmentCircleHit } from '../combat/collision.ts';
-import { prepareConductors, arcs, sparks } from './ConductorArt.ts';
+import { prepareConductors, arcs, stones } from './ConductorArt.ts';
 import { Devices, entered, type DeviceMarker } from './Devices.ts';
-import { deviceImage } from './DeviceArt.ts';
 
 const zero = { x: 0, y: 0 };
 const socketPoints = [
@@ -24,11 +23,7 @@ interface Rod extends DeviceMarker {
   inside: boolean;
   cooldown: number;
   view: Phaser.GameObjects.Image;
-  charge: Phaser.GameObjects.Image;
-  left: Phaser.GameObjects.Image;
-  right: Phaser.GameObjects.Image;
-  spark: Phaser.GameObjects.Image;
-  open: number;
+  lift: number;
   activated: number;
 }
 export class Conductors extends Devices {
@@ -41,25 +36,20 @@ export class Conductors extends Devices {
   constructor(scene: Phaser.Scene) {
     super(scene);
     prepareConductors(scene);
-    this.markers = socketPoints.map(([x, y]) => ({
-      x,
-      y,
-      level: 1,
-      inside: false,
-      cooldown: 0,
-      glyph: 'bolt',
-      view: deviceImage(this.image(x, y, 'storm-rod')),
-      charge: this.image(x, y - 81, 'storm-ball', 7).setScale(0.52),
-      left: this.image(x - 17, y - 40, 'storm-claw', 6.1)
-        .setScale(0.5)
-        .setFlipX(true),
-      right: this.image(x + 17, y - 40, 'storm-claw', 6.1).setScale(0.5),
-      spark: this.image(x, y, sparks[0], 6.3)
-        .setOrigin(0.5, 122 / 148)
-        .setVisible(false),
-      open: 0,
-      activated: 0,
-    }));
+    this.markers = socketPoints.map(([x, y]) => {
+      this.image(x, y, 'storm-socket').setScale(0.5);
+      return {
+        x,
+        y,
+        level: 1,
+        inside: false,
+        cooldown: 0,
+        glyph: 'bolt',
+        view: this.image(x, y - 50, stones[1], 6.1).setScale(0.5),
+        lift: 0,
+        activated: 0,
+      };
+    });
     this.wires = Array.from({ length: 3 }, () => this.image(0, 0, arcs[0], 5).setOrigin(0, 0.5).setVisible(false));
     this.pulses = Array.from({ length: 3 }, () =>
       this.image(0, 0, 'storm-pulse', 5.1).setScale(0.65).setVisible(false),
@@ -77,21 +67,18 @@ export class Conductors extends Devices {
       r.inside = false;
       r.cooldown = 0;
       r.level = 1;
-      r.view.clearTint();
-      r.open = r.activated = 0;
-      r.left.clearTint().setRotation(0);
-      r.right.clearTint().setRotation(0);
-      r.charge
-        .setVisible(true)
-        .setScale(0.52)
-        .setY(r.y - 81);
-      r.spark.setVisible(false);
+      r.lift = r.activated = 0;
+      r.view
+        .setTexture(stones[1])
+        .clearTint()
+        .setY(r.y - 50);
     }
   }
   private connect(r: Rod) {
     if (r.level !== 1 || this.nodes.length === 3) return;
     this.nodes.push(r);
     r.level = 2;
+    r.view.setTexture(stones[2]);
     r.activated = this.time;
     audioFor(this.scene)?.play(DEVICE_CUE.sanctum, { volume: 0.52, gap: 0.12 });
     this.remaining = this.nodes.length === 1 ? 8000 : 5000;
@@ -113,11 +100,7 @@ export class Conductors extends Devices {
   private setCooldown(r: Rod, ms: number) {
     r.cooldown = ms;
     r.level = ms ? 0 : 1;
-    const tint = ms ? 0x686587 : 0xffffff;
-    r.left.setTint(tint);
-    r.right.setTint(tint);
-    r.view.setTint(tint);
-    r.charge.setVisible(!ms);
+    r.view.setTexture(stones[r.level]).setTint(ms ? 0x8986a5 : 0xffffff);
   }
   strike(points: readonly Point2D[]) {
     for (const r of this.markers) {
@@ -126,25 +109,18 @@ export class Conductors extends Devices {
       this.connect(r);
     }
   }
-  private animate(r: Rod, player: Player, dt: number, frame: number) {
+  private animate(r: Rod, player: Player, dt: number) {
     const charged = r.level === 2;
-    const near = Math.max(0, 1 - Math.hypot(r.x - player.view.x, r.y - player.view.y) / 185);
-    const goal = charged ? 1 : r.level === 0 ? -1 : near * 0.6;
-    r.open = this.still ? goal : r.open + (goal - r.open) * Math.min(1, dt / 85);
-    r.left.setRotation(-r.open * 0.34);
-    r.right.setRotation(r.open * 0.34);
-    r.spark.setVisible(charged);
-    if (!r.level) return;
-    const t = this.still ? 0 : Math.sin(this.time * (charged ? 0.009 : 0.0036) + r.x);
-    const burst = charged && !this.still ? Math.max(0, 1 - (this.time - r.activated) / 330) : 0;
-    const lift = Math.max(0, r.open);
-    r.charge
-      .setY(r.y - 81 - 20 * lift - 3 * t - 7 * burst)
-      .setScale(0.52 + 0.16 * lift + 0.12 * burst + 0.018 * t);
-    if (charged) {
-      if (frame >= 0) r.spark.setTexture(sparks[frame]);
-      r.spark.setAlpha(Math.min(1, this.remaining / 600) * (0.86 + 0.14 * t));
-    }
+    const near = r.level === 1 ? Math.max(0, 1 - Math.hypot(r.x - player.view.x, r.y - player.view.y) / 165) : 0;
+    const goal = charged ? 14 : near * 5;
+    r.lift = this.still ? goal : r.lift + (goal - r.lift) * Math.min(1, dt / 85);
+    if (Math.abs(r.lift - goal) < 0.05) r.lift = goal;
+    const age = this.time - r.activated;
+    const rise =
+      charged && !this.still
+        ? 1.5 * Math.sin(age * 0.005) + (age < 330 ? 4 * Math.sin((Math.PI * age) / 330) : 0)
+        : 0;
+    r.view.setY(r.y - 50 - r.lift - rise);
   }
   update(dt: number, player: Player, enemies: EnemySystem, events: MapEvents) {
     const before = Math.floor(this.time / 92);
@@ -164,7 +140,7 @@ export class Conductors extends Devices {
         if (!r.cooldown) this.setCooldown(r, 0);
       }
       if (entered(player.view, r, 48)) this.connect(r);
-      this.animate(r, player, dt, frame);
+      this.animate(r, player, dt);
     }
     const count = this.nodes.length === 3 ? 3 : this.nodes.length === 2 ? 1 : 0;
     if (!count) return;
