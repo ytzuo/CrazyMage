@@ -1,15 +1,23 @@
 /* The launcher's preview-sleep rule pauses all descendants together. */
 .sky-light, .sky-meteor, .sky-strike { opacity: 0; }
+.sky-mist { opacity: .18; }
+.sky-flame { opacity: .72; }
 @media (prefers-reduced-motion: no-preference) {
   .sky-stars { animation: sky-shimmer 4s ease-in-out infinite alternate; }
+  .sky-mist { animation: sky-drift 12s ease-in-out infinite alternate; }
   .sky-strike { animation: sky-discharge 8s linear infinite; }
   .sky-light { animation: sky-ember 4s linear infinite; }
+  .sky-flame { animation: sky-flicker 1.7s ease-in-out infinite; }
   .sky-orbit { animation: sky-turn 48s linear infinite; }
   .sky-meteor { animation: sky-streak 9s linear infinite; }
 }
 @keyframes sky-shimmer {
   from { opacity: .32; }
   to { opacity: .84; }
+}
+@keyframes sky-drift {
+  from { transform: translate(-105px, 14px); opacity: .12; }
+  to { transform: translate(95px, -12px); opacity: .32; }
 }
 @keyframes sky-discharge {
   0%, 12%, 100% { opacity: 0; }
@@ -22,6 +30,12 @@
   14% { opacity: 1; transform: translate(-7px, -36px) rotate(-16deg); }
   55% { opacity: .85; transform: translate(20px, -135px) rotate(20deg); }
   100% { opacity: 0; transform: translate(-18px, -235px) scale(.35); }
+}
+@keyframes sky-flicker {
+  0%, 100% { transform: skewX(4deg) scaleY(.78); }
+  24% { transform: skewX(-5deg) scaleY(1.09); opacity: .94; }
+  47% { transform: skewX(2deg) scaleY(.66); }
+  74% { transform: skewX(-7deg) scaleY(.92); opacity: .86; }
 }
 @keyframes sky-turn { to { transform: rotate(360deg); } }
 @keyframes sky-streak {
@@ -48,6 +62,7 @@
 }
 .sea-shoal { transform:translate(640px,360px); }
 @media (prefers-reduced-motion:no-preference) {
+  .sea-ring { animation:sky-turn 82s linear infinite reverse; }
   .sea-shoal { animation:shoal-cross 21s linear infinite -4s; }
 }
 @keyframes shoal-cross {
