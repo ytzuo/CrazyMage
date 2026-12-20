@@ -314,7 +314,7 @@ export class Landscape {
       detail(-826, -235, Math.PI / 2);
       detail(-826, 277, Math.PI / 2);
       detail(816, 537, Math.PI / 2);
-      detail(514, -560, 0);
+      detail(514, -650, 0);
       this.moving.push(
         place('gear', -488, 15).setAlpha(0.68),
         place('gear', -376, -18).setAlpha(0.62).setScale(0.63),

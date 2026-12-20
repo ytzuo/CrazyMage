@@ -98,28 +98,38 @@ function fixture(Device) {
   return { device, player, events, enemies, enemy, step, sites: device.markers, images: () => images };
 }
 
-test('fire vents heat up, burn the whole disk nine times and stop without retriggering', () => {
+test('only a lever ignites its rectangular grate, hitting nine times within its bounds', () => {
   const { device, player, enemy, step, sites, images } = fixture(FireVents);
   const g = sites[0];
-  const center = enemy(g.x, g.y),
-    edge = enemy(g.x, g.y + 205),
-    outside = enemy(g.x + 155, g.y + 155);
-  const buried = enemy(g.x, g.y);
+  const center = enemy(g.center, g.y);
+  const edge = enemy(g.center + 175, g.y);
+  const corner = enemy(g.center - 169, g.y + 108);
+  const outside = enemy(g.center - 173, g.y + 109);
+  const handle = enemy(g.x, g.y);
+  const buried = enemy(g.center, g.y);
   buried.burrowed = true;
+  player.moveTo(g.center, g.y);
+  step(800);
+  assert.equal(g.level, 1);
+  assert.ok(g.smoke.every((f) => f.visible));
+  const start = g.arm.rotation;
   player.moveTo(g.x, g.y);
   step(500);
   assert.equal(center.damage, 0);
-  assert.ok(g.floor.visible && g.flames.every((f) => !f.visible));
+  assert.ok(g.heat.visible && g.flames.every((f) => !f.visible));
+  assert.equal(g.arm.rotation, -start);
   step(100);
   assert.equal(center.damage, 23);
   assert.equal(edge.damage, 23);
+  assert.equal(corner.damage, 23);
+  assert.ok(g.smoke.every((f) => !f.visible));
   assert.ok(g.flames.every((f) => f.visible));
   step(3550);
   assert.equal(center.damage, 9 * 23);
-  assert.equal(outside.damage + buried.damage, 0);
+  assert.equal(outside.damage + handle.damage + buried.damage, 0);
   assert.equal(player.health.current, 120);
   assert.equal(g.level, 0);
-  assert.ok(!g.floor.visible && g.flames.every((f) => !f.visible));
+  assert.ok(!g.heat.visible && g.flames.every((f) => !f.visible));
   step(20000);
   assert.equal(g.level, 1);
   assert.equal(center.damage, 9 * 23);
@@ -127,10 +137,10 @@ test('fire vents heat up, burn the whole disk nine times and stop without retrig
   assert.equal(images(), 0);
 });
 
-test('a rising tide extinguishes jets, prevents new ignition and reset restores pilots', () => {
+test('a rising tide extinguishes jets, prevents new ignition and reset restores smoke and handles', () => {
   const { device, player, events, enemy, step, sites } = fixture(FireVents);
   const [a, b] = sites;
-  const mob = enemy(a.x + 60, a.y);
+  const mob = enemy(a.center, a.y);
   player.moveTo(a.x, a.y);
   step(700);
   assert.equal(mob.damage, 23);
@@ -139,14 +149,17 @@ test('a rising tide extinguishes jets, prevents new ignition and reset restores 
   step(4000);
   assert.equal(mob.damage, 23);
   assert.ok(
-    sites.every((g) => g.level === 0 && !g.pilot.visible && !g.floor.visible && g.flames.every((f) => !f.visible)),
+    sites.every(
+      (g) =>
+        g.level === 0 && g.smoke.every((f) => !f.visible) && !g.heat.visible && g.flames.every((f) => !f.visible),
+    ),
   );
   events.tide = false;
   step(100);
   assert.equal(b.level, 1);
   assert.equal(a.level, 0);
   device.reset();
-  assert.ok(sites.every((g) => g.level === 1 && g.pilot.visible));
+  assert.ok(sites.every((g) => g.level === 1 && g.smoke.every((f) => f.visible)));
 });
 
 test('orreries arm three satellites, track moving targets and freeze in a bounded area without moving the player', () => {
