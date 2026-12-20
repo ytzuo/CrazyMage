@@ -1,10 +1,9 @@
 import type Phaser from 'phaser';
 import { bakeCanvasTexture } from '../art/SpriteAtlas.ts';
-import { cut, line, ring } from './Landscape.ts';
+import { cut, line } from './Landscape.ts';
 
 export type Canvas = CanvasRenderingContext2D;
 export const ink = '#1a1627',
-  honey = '#e8973f',
   cream = '#fff4bd',
   gold = '#ffd575';
 export function shape(c: Canvas, fill: string | CanvasGradient, path: string, width = 3, edge = ink) {
@@ -162,39 +161,4 @@ export function paintPearl(c: Canvas, stage: number) {
   line(c, '#fffcce', 2, 'M3 16Q13 15 16 5');
   flare(c, -10, -11, 10, '#fff');
   if (stage === 3) flare(c, 22, -14, 10);
-}
-
-export function paintRod(c: Canvas) {
-  // Faceted plinth, twisted copper bands, split gold lightning collector.
-  shape(c, '#29223e', 'M-42 0L-21 -18H22L42 0V15L0 31L-42 15Z', 4);
-  cut(c, '#524877', 'M-40 4L0 18V28L-40 13Z');
-  shape(c, '#9f85cc', 'M-43 -3L-21 -21H21L43 -3L0 16Z');
-  cut(c, '#e9d6ff', 'M-40 -4L-21 -19H9L-10 -9L0 13Z');
-  line(c, honey, 3, 'M-37 8L0 22L37 8');
-  shape(c, '#353163', 'M-23 -4L-15 -57H15L23 -4L0 7Z', 4);
-  cut(c, '#725ab1', 'M-21 -6L-14 -55H-2V4Z');
-  line(c, '#d99b52', 5, 'M-22 -11L0 -3L21 -11M-17 -43L0 -36L18 -43');
-  line(c, cream, 2, 'M-21 -13L-2 -6M-16 -45L0 -38');
-  cut(c, '#97ffff', 'M4 -34L-9 -19H-1L-3 -8L10 -25H3Z');
-  for (const side of [-1, 1]) {
-    c.save();
-    c.scale(side, 1);
-    shape(c, '#be6e38', 'M0 -45L22 -51L37 -88L14 -75L18 -68L0 -58Z');
-    cut(c, '#ffe78b', 'M1 -47L17 -56L34 -84L16 -74L21 -69L1 -56Z');
-    cut(c, '#fffbce', 'M17 -74L34 -84L21 -69Z');
-    c.restore();
-  }
-  shape(c, honey, 'M-21 -57L0 -51L21 -57V-46L0 -40L-21 -46Z', 2);
-  cut(c, gold, 'M-20 -56L0 -50V-43L-20 -48Z');
-}
-
-export function paintCharge(c: Canvas) {
-  c.translate(40, 40);
-  glow(c, 0, 0, 40, '#52caff');
-  ring(c, '#2a3470', 20, 11);
-  ring(c, '#71dcff', 17, 9);
-  ring(c, '#e8ffff', 3, 17);
-  cut(c, '#2d58b3', 'M5 -15L-10 2H-2L-6 14L11 -4H2Z');
-  flare(c, -11, -10, 9, '#ffffff');
-  line(c, '#c6fbff', 2, 'M-21 14L-28 4L-21 6L-31 -12M21 -12L29 -3L24 -4L31 13');
 }

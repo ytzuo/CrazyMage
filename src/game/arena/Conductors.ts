@@ -7,10 +7,9 @@ import { STRIKE } from './eventArt.ts';
 import { isBoss } from '../enemies/roster.ts';
 import { audioFor } from '../audio/GameAudio.ts';
 import { segmentCircleHit } from '../combat/collision.ts';
-import { bakeCanvasTexture } from '../art/SpriteAtlas.ts';
+import { prepareConductors, arcs, sparks } from './ConductorArt.ts';
 import { Devices, entered, type DeviceMarker } from './Devices.ts';
-import { line } from './Landscape.ts';
-import { deviceImage, printDevice, paintRod, paintCharge } from './DeviceArt.ts';
+import { deviceImage } from './DeviceArt.ts';
 
 const zero = { x: 0, y: 0 };
 const socketPoints = [
@@ -21,31 +20,27 @@ const socketPoints = [
   [1720, 1395],
   [1200, 264],
 ];
-function prepare(scene: Phaser.Scene) {
-  printDevice(scene, 'storm-rod', paintRod);
-  bakeCanvasTexture(scene, 'storm-ball', 80, 80, paintCharge);
-  bakeCanvasTexture(scene, 'storm-wire', 512, 48, (c) => {
-    const bolt = 'M0 24L45 18L86 29L122 15L111 27L177 19L220 31L292 18L307 26L375 14L363 27L426 20L455 29L512 24';
-    line(c, '#6655ec88', 16, bolt);
-    line(c, '#9cafff', 7, bolt);
-    line(c, '#fffbd8', 3, bolt);
-  });
-}
 interface Rod extends DeviceMarker {
   inside: boolean;
   cooldown: number;
   view: Phaser.GameObjects.Image;
   charge: Phaser.GameObjects.Image;
+  left: Phaser.GameObjects.Image;
+  right: Phaser.GameObjects.Image;
+  spark: Phaser.GameObjects.Image;
+  open: number;
+  activated: number;
 }
 export class Conductors extends Devices {
   readonly markers: Rod[];
   private readonly nodes: Rod[] = [];
   private readonly wires: Phaser.GameObjects.Image[];
+  private readonly pulses: Phaser.GameObjects.Image[];
   private remaining = 0;
   private time = 0;
   constructor(scene: Phaser.Scene) {
     super(scene);
-    prepare(scene);
+    prepareConductors(scene);
     this.markers = socketPoints.map(([x, y]) => ({
       x,
       y,
@@ -54,29 +49,50 @@ export class Conductors extends Devices {
       cooldown: 0,
       glyph: 'bolt',
       view: deviceImage(this.image(x, y, 'storm-rod')),
-      charge: this.image(x, y - 81, 'storm-ball', 7).setScale(0.88),
+      charge: this.image(x, y - 81, 'storm-ball', 7).setScale(0.52),
+      left: this.image(x - 17, y - 40, 'storm-claw', 6.1)
+        .setScale(0.5)
+        .setFlipX(true),
+      right: this.image(x + 17, y - 40, 'storm-claw', 6.1).setScale(0.5),
+      spark: this.image(x, y, sparks[0], 6.3)
+        .setOrigin(0.5, 122 / 148)
+        .setVisible(false),
+      open: 0,
+      activated: 0,
     }));
-    this.wires = Array.from({ length: 3 }, () =>
-      this.image(0, 0, 'storm-wire', 5).setOrigin(0, 0.5).setVisible(false),
+    this.wires = Array.from({ length: 3 }, () => this.image(0, 0, arcs[0], 5).setOrigin(0, 0.5).setVisible(false));
+    this.pulses = Array.from({ length: 3 }, () =>
+      this.image(0, 0, 'storm-pulse', 5.1).setScale(0.65).setVisible(false),
     );
+  }
+  private disconnect() {
+    this.nodes.length = 0;
+    for (const w of this.wires) w.setVisible(false);
+    for (const pulse of this.pulses) pulse.setVisible(false);
   }
   reset() {
     this.time = this.remaining = 0;
-    this.nodes.length = 0;
-    for (const w of this.wires) w.setVisible(false);
+    this.disconnect();
     for (const r of this.markers) {
       r.inside = false;
       r.cooldown = 0;
       r.level = 1;
       r.view.clearTint();
-      r.charge.setVisible(true).setScale(0.88);
+      r.open = r.activated = 0;
+      r.left.clearTint().setRotation(0);
+      r.right.clearTint().setRotation(0);
+      r.charge
+        .setVisible(true)
+        .setScale(0.52)
+        .setY(r.y - 81);
+      r.spark.setVisible(false);
     }
   }
   private connect(r: Rod) {
     if (r.level !== 1 || this.nodes.length === 3) return;
     this.nodes.push(r);
     r.level = 2;
-    r.charge.setScale(1.26);
+    r.activated = this.time;
     audioFor(this.scene)?.play('lightning_impact_01', { volume: 0.52, gap: 0.12 });
     this.remaining = this.nodes.length === 1 ? 8000 : 5000;
     if (this.nodes.length === 1) return;
@@ -85,6 +101,7 @@ export class Conductors extends Devices {
         b = this.nodes[(i + 1) % this.nodes.length];
       const dx = b.x - a.x,
         dy = b.y - a.y;
+      this.pulses[i].setRotation(Math.atan2(dy, dx));
       this.wires[i]
         .setPosition(a.x, a.y)
         .setRotation(Math.atan2(dy, dx))
@@ -93,46 +110,79 @@ export class Conductors extends Devices {
       if (this.nodes.length === 2) break;
     }
   }
+  private setCooldown(r: Rod, ms: number) {
+    r.cooldown = ms;
+    r.level = ms ? 0 : 1;
+    const tint = ms ? 0x686587 : 0xffffff;
+    r.left.setTint(tint);
+    r.right.setTint(tint);
+    r.view.setTint(tint);
+    r.charge.setVisible(!ms);
+  }
   strike(points: readonly Point2D[]) {
     for (const r of this.markers) {
       if (!points.some((p) => Math.hypot(p.x - r.x, p.y - r.y) <= STRIKE + 28)) continue;
-      if (r.cooldown > 0) {
-        r.cooldown = 0;
-        r.level = 1;
-        r.view.clearTint();
-        r.charge.setVisible(true);
-      }
+      if (r.cooldown > 0) this.setCooldown(r, 0);
       this.connect(r);
     }
   }
+  private animate(r: Rod, player: Player, dt: number, frame: number) {
+    const charged = r.level === 2;
+    const near = Math.max(0, 1 - Math.hypot(r.x - player.view.x, r.y - player.view.y) / 185);
+    const goal = charged ? 1 : r.level === 0 ? -1 : near * 0.6;
+    r.open = this.still ? goal : r.open + (goal - r.open) * Math.min(1, dt / 85);
+    r.left.setRotation(-r.open * 0.34);
+    r.right.setRotation(r.open * 0.34);
+    r.spark.setVisible(charged);
+    if (!r.level) return;
+    const t = this.still ? 0 : Math.sin(this.time * (charged ? 0.009 : 0.0036) + r.x);
+    const burst = charged && !this.still ? Math.max(0, 1 - (this.time - r.activated) / 330) : 0;
+    const lift = Math.max(0, r.open);
+    r.charge
+      .setY(r.y - 81 - 20 * lift - 3 * t - 7 * burst)
+      .setScale(0.52 + 0.16 * lift + 0.12 * burst + 0.018 * t);
+    if (charged) {
+      if (frame >= 0) r.spark.setTexture(sparks[frame]);
+      r.spark.setAlpha(Math.min(1, this.remaining / 600) * (0.86 + 0.14 * t));
+    }
+  }
   update(dt: number, player: Player, enemies: EnemySystem, events: MapEvents) {
+    const before = Math.floor(this.time / 92);
     this.time += dt;
+    const after = Math.floor(this.time / 92);
+    const frame = this.still || before === after ? -1 : after % arcs.length;
     this.remaining = Math.max(0, this.remaining - dt);
     if (!this.remaining && this.nodes.length) {
       for (const r of this.nodes) {
-        r.level = 0;
-        r.cooldown = this.nodes.length === 1 ? 3000 : 13000;
-        r.charge.setVisible(false).setScale(0.88);
-        r.view.setTint(0x757287);
+        this.setCooldown(r, this.nodes.length === 1 ? 3000 : 13000);
       }
-      this.nodes.length = 0;
-      for (const w of this.wires) w.setVisible(false);
+      this.disconnect();
     }
     for (const r of this.markers) {
       if (r.cooldown > 0) {
         r.cooldown = Math.max(0, r.cooldown - dt);
-        if (!r.cooldown) {
-          r.level = 1;
-          r.view.clearTint();
-          r.charge.setVisible(true);
-        }
+        if (!r.cooldown) this.setCooldown(r, 0);
       }
       if (entered(player.view, r, 48)) this.connect(r);
+      this.animate(r, player, dt, frame);
     }
     const count = this.nodes.length === 3 ? 3 : this.nodes.length === 2 ? 1 : 0;
     if (!count) return;
-    const alpha = Math.min(1, this.remaining / 450) * (0.87 + 0.12 * Math.sin(this.time * 0.023));
-    for (let i = 0; i < count; i++) this.wires[i].setAlpha(alpha);
+    const alpha = Math.min(1, this.remaining / 450);
+    for (let i = 0; i < count; i++) {
+      const a = this.nodes[i],
+        b = this.nodes[(i + 1) % this.nodes.length];
+      const w = this.wires[i];
+      if (frame >= 0) w.setTexture(arcs[(frame + i) % arcs.length]);
+      w.setAlpha(alpha);
+      if (!this.still) {
+        const t = ((5000 - this.remaining) / 720 + i / 3) % 1;
+        this.pulses[i]
+          .setVisible(true)
+          .setPosition(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+          .setAlpha(alpha);
+      }
+    }
     // Use a shared hit interval at triangle corners. Damage can remove an enemy or append children.
     for (let j = enemies.enemies.length - 1; j >= 0; j--) {
       const e = enemies.enemies[j];

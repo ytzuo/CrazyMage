@@ -345,6 +345,36 @@ test('conductors form one bounded triangle, lightning recharges nodes and overla
   assert.equal(images(), 0);
 });
 
+test('claws spread to discharge, the pulse moves between endpoints and disconnect reclaims the effects', () => {
+  const { device, sites, player, step, images } = fixture(Conductors);
+  const [a, b] = sites;
+  const baseline = images();
+  player.moveTo(a.x + 90, a.y);
+  step(200);
+  const standby = a.right.rotation;
+  assert.ok(standby > 0 && !a.spark.visible);
+  player.moveTo(a.x, a.y);
+  step(300);
+  assert.ok(a.right.rotation > standby && a.left.rotation === -a.right.rotation);
+  assert.ok(a.charge.y < a.y - 95 && a.spark.visible);
+  player.moveTo(b.x, b.y);
+  step(150);
+  const [pulse] = device.pulses;
+  assert.ok(pulse.visible && pulse.x > a.x && pulse.x < b.x);
+  const before = pulse.x;
+  step(100);
+  assert.ok(pulse.x > before);
+  step(5200);
+  assert.ok(!pulse.visible && !a.spark.visible && !a.charge.visible && a.right.rotation < 0);
+  device.strike([a]);
+  step(200);
+  assert.ok(a.spark.visible && a.charge.visible);
+  device.reset();
+  assert.equal(a.right.rotation, 0);
+  assert.ok(!a.spark.visible);
+  assert.equal(images(), baseline);
+});
+
 test('every map has a visible starting device on portrait screens and keeps spawn clear', () => {
   for (const kind of [PearlBeds, FrostOrreries, FireVents, Conductors]) {
     const { sites } = fixture(kind);
