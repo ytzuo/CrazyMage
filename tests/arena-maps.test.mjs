@@ -7,8 +7,6 @@ import {
   DEFAULT_MAP,
   INTERACTABLES,
   atmosphereTarget,
-  crystalDamage,
-  crystalHealth,
   inStarflowLane,
   isArenaMap,
   stepAltarCapture,
@@ -18,7 +16,7 @@ import { readRecords, saveRecord } from '../src/game/modes.ts';
 import { summarizeRun, RunStats } from '../src/game/progression/RunStats.ts';
 import { compileBuild, initialBuild } from '../src/game/upgrades/build.ts';
 
-test('all four arena maps keep crystals, and altars safely inside playable bounds and clear of player spawn', () => {
+test('all four arena maps keep altars safely inside playable bounds and clear of player spawn', () => {
   assert.deepEqual(ARENA_MAPS, ['foundry', 'observatory', 'sanctum', 'temple']);
   assert.equal(isArenaMap('sanctum'), true);
   assert.equal(isArenaMap('foundry'), true);
@@ -27,13 +25,7 @@ test('all four arena maps keep crystals, and altars safely inside playable bound
 
   for (const id of ARENA_MAPS) {
     const spec = ARENA_MAP_SPECS[id];
-    assert.equal(spec.crystals.length, id === 'sanctum' ? 6 : 0);
     assert.equal(spec.altars.length, 4);
-    for (const c of spec.crystals) {
-      assert.ok(c.x >= 180 && c.x <= 2220, `${id} crystal x in bounds`);
-      assert.ok(c.y >= 180 && c.y <= 1620, `${id} crystal y in bounds`);
-      assert.ok(Math.hypot(c.x - 1200, c.y - 900) >= 250, `${id} crystal clear of spawn`);
-    }
     for (const a of spec.altars) {
       assert.ok(a.x >= 200 && a.x <= 2200, `${id} altar x in bounds`);
       assert.ok(a.y >= 200 && a.y <= 1600, `${id} altar y in bounds`);
@@ -41,12 +33,6 @@ test('all four arena maps keep crystals, and altars safely inside playable bound
   }
   assert.ok(ARENA_MAP_SPECS.observatory.starflow !== null);
   assert.equal(ARENA_MAP_SPECS.sanctum.starflow, null);
-});
-
-test('crystal and hazard scaling increases monotonically across waves', () => {
-  assert.ok(crystalHealth(1) < crystalHealth(10));
-  assert.ok(crystalHealth(10) < crystalHealth(20));
-  assert.ok(crystalDamage(1) < crystalDamage(10));
 });
 
 test('inStarflowLane accurately matches top and bottom orbital arcs on Observatory', () => {

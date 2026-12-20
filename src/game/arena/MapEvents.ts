@@ -88,7 +88,7 @@ export class MapEvents {
   }
 
   update(delta: number, map: ArenaMapId, wave: number, player: Player, enemies: EnemySystem,
-    detonate: (points: readonly Point2D[]) => void) {
+    onStrike: (points: readonly Point2D[]) => void) {
     if (wave !== this.wave) this.start(map, wave);
     if (!this.active || delta <= 0) return;
     this.time += delta;
@@ -98,14 +98,14 @@ export class MapEvents {
       if(player.health.dead)this.finish();
       return;
     }
-    if (map === 'sanctum') this.storm(player, enemies, detonate);
+    if (map === 'sanctum') this.storm(player, enemies, onStrike);
     else if (map === 'foundry') this.lava(player, enemies);
     else if (this.time >= 3000 && this.time < 19000) this.gravity(delta, player, enemies);
     if (player.health.dead) this.finish();
     if (this.active) paintEvent(this, this.ground.clear(), this.sky.clear());
   }
 
-  private storm(player: Player, enemies: EnemySystem, detonate: (points: readonly Point2D[]) => void) {
+  private storm(player: Player, enemies: EnemySystem, onStrike: (points: readonly Point2D[]) => void) {
     if (this.time < 3000 || this.time >= 15000) return;
     const round = Math.floor((this.time - 3000) / 1500);
     if (round !== this.round) {
@@ -127,7 +127,7 @@ export class MapEvents {
     }
     if (this.struck || this.strikeAge < 1000) return;
     this.struck = true;
-    detonate(this.points);
+    onStrike(this.points);
     const hit = this.points.find(p => Math.hypot(player.view.x-p.x,player.view.y-p.y) <= STRIKE + PLAYER.radius);
     if (hit) player.hurt(15,hit.x,hit.y);
     if (!player.health.dead) this.damage(enemies, .35, .15, .015);

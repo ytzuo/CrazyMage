@@ -517,7 +517,7 @@ const scene = new ArenaScene(movement, (state: MovementState) => {
       const shape = d.glyph === 'pearl' ? 'M-48 0A48 48 0 1 0 48 0A48 48 0 1 0 -48 0'
         : d.glyph === 'moon' ? 'M18 -56A55 55 0 1 0 48 30A51 51 0 0 1 18 -56Z'
         : d.glyph === 'star' ? 'M0 -64L19 -18L60 0L19 18L0 64L-19 18L-60 0L-19 -18Z'
-        : d.glyph === 'lever' ? 'M-48 -30H48V30H-48Z' : 'M0 -42L34 0L0 42L-34 0Z';
+        : d.glyph === 'lever' ? 'M-48 -30H48V30H-48Z' : 'M9 -64L-44 10H-7L-22 62L48 -15H9L27 -64Z';
       return `<path class="minimap-device level-${d.level}" transform="translate(${d.x} ${d.y})" d="${shape}"/>`;
     }).join('');
   }

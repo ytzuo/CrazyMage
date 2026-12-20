@@ -1,4 +1,4 @@
-import { DEFAULT_MAP, INTERACTABLES, type ArenaMapId } from '../arena/maps';
+import { DEFAULT_MAP, type ArenaMapId } from '../arena/maps';
 import type { ArenaInteractables } from '../arena/ArenaInteractables';
 import { EliteCombat } from './EliteCombat';
 import { ELITE_AFFIX_SPECS, ELITE_CONFIG, eliteBaseKind, eliteCountForWave, eliteSpec, fissionChildSpec, maxActiveElites, rollEliteAffix, type EliteAffix } from './eliteRules';
@@ -86,6 +86,8 @@ export interface Enemy {
   windup: number;
   cooldown: number;
   attackTime: number;
+  nextGridHit?: number;
+  shockMs?: number;
   frozen: number;
   enragedBurst: boolean;
   icePrison: Phaser.GameObjects.Image | null;
@@ -156,35 +158,21 @@ export class EnemySystem {
   attachInteractables(interactables: ArenaInteractables | null): void { this.interactables = interactables; }
   find(id: number): Enemy | undefined { return this.enemyById.get(id); }
   has(enemy: Enemy): boolean { return this.enemyById.get(enemy.id) === enemy; }
-  get anchorCount(): number { return this.bosses.astrolabes.anchorCount + (this.interactables?.crystalTargetCount ?? 0); }
+  get anchorCount(): number { return this.bosses.astrolabes.anchorCount; }
   fillAnchorTargets(out: { id: number; x: number; y: number }[], pool: { id: number; x: number; y: number }[], startIndex: number): number {
-    let count = this.bosses.astrolabes.fillAnchorTargets(out, pool, startIndex);
-    if (this.interactables) count = this.interactables.fillCrystalTargets(out, pool, count);
-    return count;
+    return this.bosses.astrolabes.fillAnchorTargets(out, pool, startIndex);
   }
   hitAnchor(id: number, damage: number): { id: number; x: number; y: number; shattered: boolean } | null {
-    if (id > INTERACTABLES.crystalIdBase && this.interactables) {
-      return this.interactables.hitCrystal(id, damage, this.effects);
-    }
     return this.bosses.astrolabes.hitAnchor(id, damage, this.effects);
   }
   damageAnchorsSegment(x1: number, y1: number, x2: number, y2: number, radius: number, damage: number, hitIds?: Set<number>) {
-    const a = this.bosses.astrolabes.damageAnchorsSegment(x1, y1, x2, y2, radius, damage, hitIds, this.effects);
-    if (!this.interactables) return a;
-    const c = this.interactables.damageCrystalsSegment(x1, y1, x2, y2, radius, damage, hitIds, this.effects);
-    return a.length === 0 ? c : c.length === 0 ? a : [...a, ...c];
+    return this.bosses.astrolabes.damageAnchorsSegment(x1, y1, x2, y2, radius, damage, hitIds, this.effects);
   }
   damageAnchorsCircle(cx: number, cy: number, radius: number, damage: number, fanAim?: Direction, cosHalfAngle?: number): number {
-    const a = this.bosses.astrolabes.damageAnchorsCircle(cx, cy, radius, damage, this.effects, fanAim, cosHalfAngle);
-    const c = this.interactables ? this.interactables.damageCrystalsCircle(cx, cy, radius, damage, this.effects, fanAim, cosHalfAngle) : 0;
-    return a + c;
+    return this.bosses.astrolabes.damageAnchorsCircle(cx, cy, radius, damage, this.effects, fanAim, cosHalfAngle);
   }
   earliestAnchorSegment(x1: number, y1: number, x2: number, y2: number, radius: number): number | null {
-    const a = this.bosses.astrolabes.earliestAnchorSegment(x1, y1, x2, y2, radius);
-    const c = this.interactables ? this.interactables.earliestCrystalSegment(x1, y1, x2, y2, radius) : null;
-    if (a === null) return c;
-    if (c === null) return a;
-    return Math.min(a, c);
+    return this.bosses.astrolabes.earliestAnchorSegment(x1, y1, x2, y2, radius);
   }
 
   private spawn(player: Player, wave: number, kind: EnemyKind, eliteAffix: EliteAffix | null = null): Enemy | null {
@@ -517,11 +505,17 @@ export class EnemySystem {
       enemy.frostRemaining=Math.max(0,enemy.frostRemaining-delta);
       if(!enemy.frostRemaining)enemy.frostStacks=0;
       if(enemy.iceShard){enemy.iceShard.remaining-=delta;if(enemy.iceShard.remaining<=0)enemy.iceShard=null;}
+      if (enemy.shockMs) enemy.shockMs = Math.max(0, enemy.shockMs - delta);
       if (enemy.frozen > 0) {
         actionDelta = Math.max(0, delta - enemy.frozen);
         enemy.frozen = Math.max(0, enemy.frozen - delta);
         if (enemy.frozen === 0) { enemy.frozenExecution=false; enemy.icePrison?.destroy(); enemy.icePrison = null; }
         if (enemy.frozen > 0) { enemy.icePrison?.setAlpha(Math.min(1,enemy.frozen/250)); enemy.knockback.x = enemy.knockback.y = 0; enemy.body.setTint(0x80dfff); enemy.motion.syncTint(enemy.body); this.bosses.syncTint(enemy); continue; }
+      }
+      if (enemy.shockMs) {
+        enemy.body.setTint(0xe5c0ff);
+        enemy.motion.syncTint(enemy.body);
+        continue;
       }
       enemy.flash = Math.max(0, enemy.flash - delta);
       if (enemy.flash === 0) {

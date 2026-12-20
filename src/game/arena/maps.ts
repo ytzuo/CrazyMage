@@ -1,17 +1,10 @@
 import type { BossKind } from '../enemies/roster';
 export type ArenaMapId = 'sanctum' | 'foundry' | 'observatory' | 'temple';
-export type CrystalKind = 'arcane' | 'magma' | 'frost' | 'tide';
 export type AltarBuffId = 'haste' | 'aegis' | 'overcharge';
 
 export const ARENA_MAPS: readonly ArenaMapId[] = ['foundry', 'observatory', 'sanctum', 'temple'];
 export const DEFAULT_MAP: ArenaMapId = 'sanctum';
 export const isArenaMap = (value: string): value is ArenaMapId => ARENA_MAPS.includes(value as ArenaMapId);
-
-export interface CrystalPoint {
-  readonly x: number;
-  readonly y: number;
-  readonly color: number;
-}
 
 export interface Point2D {
   readonly x: number;
@@ -93,7 +86,6 @@ export interface ArenaMapSpec {
   readonly name: string;
   readonly shortName: string;
   readonly symbol: string;
-  readonly crystalKind: CrystalKind;
   readonly bgHex: string;
   readonly accentHex: string;
   readonly borderColor: number;
@@ -102,7 +94,6 @@ export interface ArenaMapSpec {
   readonly outerShadeColor: number;
   readonly minimapFill: string;
   readonly minimapStroke: string;
-  readonly crystals: readonly CrystalPoint[];
   readonly altars: readonly Point2D[];
   readonly altarPool: readonly AltarBuffId[];
   readonly starflow: StarflowSpec | null;
@@ -113,10 +104,9 @@ const CY = 900;
 
 export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
   temple: {
-    id:'temple', name:'沉没神殿', shortName:'神殿', symbol:'≋', crystalKind:'tide',
+    id:'temple', name:'沉没神殿', shortName:'神殿', symbol:'≋',
     bgHex:'#092430', accentHex:'#70f4df', borderColor:0x48b4ba, innerBorderColor:0x87e4d2,
     parapetColor:0x256276, outerShadeColor:0x051724, minimapFill:'#15495865', minimapStroke:'#74f1df99',
-    crystals: [],
     altars:[{x:790,y:900},{x:1610,y:900},{x:1200,y:530},{x:1200,y:1270}],
     altarPool:['haste','aegis','overcharge'],starflow:null,
   },
@@ -125,7 +115,6 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
     name: '雷霆祭坛',
     shortName: '雷霆坛',
     symbol: 'ϟ',
-    crystalKind: 'arcane',
     bgHex: '#17152e',
     accentHex: '#bfadff',
     borderColor: 0x9886ce,
@@ -134,14 +123,6 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
     outerShadeColor: 0x0d0b20,
     minimapFill: '#39335c55',
     minimapStroke: '#b9a2ff88',
-    crystals: [
-      { x: CX - 350, y: CY - 250, color: 0x94cfff },
-      { x: CX + 350, y: CY - 250, color: 0xb899ff },
-      { x: CX - 350, y: CY + 250, color: 0x898efa },
-      { x: CX + 350, y: CY + 250, color: 0x94cfff },
-      { x: 260, y: 260, color: 0xb899ff },
-      { x: 2400 - 260, y: 1800 - 260, color: 0x898efa },
-    ],
     altars: [
       { x: CX, y: CY - 370 },
       { x: CX, y: CY + 370 },
@@ -156,7 +137,6 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
     name: '熔核锻炉场',
     shortName: '锻炉场',
     symbol: '❖',
-    crystalKind: 'magma',
     bgHex: '#1c1413',
     accentHex: '#f0945d',
     borderColor: 0xc86d48,
@@ -165,7 +145,6 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
     outerShadeColor: 0x120b0a,
     minimapFill: '#4528224d',
     minimapStroke: '#c9744d66',
-    crystals: [],
     altars: [
       { x: CX - 620, y: CY },
       { x: CX + 620, y: CY },
@@ -180,7 +159,6 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
     name: '星霜观测台',
     shortName: '观测台',
     symbol: '✧',
-    crystalKind: 'frost',
     bgHex: '#111828',
     accentHex: '#94d9ff',
     borderColor: 0x6f99c7,
@@ -189,7 +167,6 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
     outerShadeColor: 0x090e19,
     minimapFill: '#24345255',
     minimapStroke: '#7ba6d666',
-    crystals: [],
     altars: [
       { x: CX - 560, y: CY },
       { x: CX + 560, y: CY },
@@ -209,11 +186,6 @@ export const ARENA_MAP_SPECS: Readonly<Record<ArenaMapId, ArenaMapSpec>> = {
 };
 
 export const INTERACTABLES = {
-  crystalIdBase: 100000,
-  crystalRadius: 26,
-  crystalRespawnMs: 32000,
-  crystalDetonateRadius: 230,
-  crystalKnockback: 380,
   altarInitialDelayMs: 14000,
   altarIntervalMs: 26000,
   altarLifetimeMs: 18000,
@@ -222,18 +194,6 @@ export const INTERACTABLES = {
   altarDecayRate: 0.45,
   altarPushRadius: 220,
 } as const;
-
-/** Wave-scaled HP so crystals break in ~2-3 basic hits across early and late waves. */
-export function crystalHealth(wave: number): number {
-  const w = Math.max(1, Math.floor(wave));
-  return Math.round(45 + (w - 1) * 9);
-}
-
-/** Wave-scaled detonation damage so crystals stay tactically lethal throughout a run. */
-export function crystalDamage(wave: number): number {
-  const w = Math.max(1, Math.floor(wave));
-  return Math.round(78 * (1 + (w - 1) * 0.16));
-}
 
 /** O(1) check whether a world coordinate lies inside an Observatory Starflow orbital arc. */
 export function inStarflowLane(x: number, y: number, spec: StarflowSpec | null): boolean {

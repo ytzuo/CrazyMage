@@ -20,14 +20,6 @@ export function arenaParapetVKey(mapId: ArenaMapId): string {
   return `arena-parapet-v-${mapId}`;
 }
 
-export function crystalBaseKey(mapId: ArenaMapId): string {
-  return `arena-crystal-base-${mapId}`;
-}
-
-export function crystalSpireKey(mapId: ArenaMapId, color: number): string {
-  return `arena-crystal-spire-${mapId}-${color.toString(16)}`;
-}
-
 function makeCanvas(
   scene: Phaser.Scene,
   key: string,
@@ -127,30 +119,6 @@ function paintPaperFloor(c: CanvasRenderingContext2D, size: number, id: ArenaMap
   c.globalAlpha = 1;
 }
 
-function paintCrystalBase(c: CanvasRenderingContext2D, id: ArenaMapId): void {
-  const { ink, shadow, foil, line } = stock[id];
-  cut(c, '#080e1880', 'M6 59L30 44L75 55L68 71L33 81L7 70Z');
-  cut(c, ink, 'M11 47L40 36L69 47V65L40 76L11 65Z');
-  cut(c, shadow, 'M14 51L39 60V72L14 63Z');
-  cut(c, foil, 'M14 48L40 39L66 48L40 58Z');
-  cut(c, ink, 'M22 48L40 42L58 48L40 54Z');
-  cut(c, line, 'M40 58L44 64L40 71L36 64ZM14 53L31 60L31 62L14 56ZM66 53L49 60L49 62L66 56Z');
-}
-
-function paintCrystalSpire(c: CanvasRenderingContext2D, id: ArenaMapId, color: number): void {
-  const hue = '#' + color.toString(16).padStart(6, '0');
-  const spread = id === 'foundry' ? 15 : id === 'observatory' ? 10 : 12;
-  c.translate(40, 0);
-  c.scale(spread / 12, 1);
-  cut(c, '#151922', 'M0 1L15 25L9 45L0 51L-10 45L-15 25Z');
-  cut(c, hue, 'M0 5L12 25L7 43L0 48L-8 43L-12 25Z');
-  cut(c, '#fff0c9', 'M0 5L-3 24L-12 25Z');
-  cut(c, '#16152673', 'M-3 24L12 25L7 43L0 48Z');
-  cut(c, '#fff9d596', 'M0 5L12 25L-3 24Z');
-  if (id === 'sanctum') cut(c, '#eefbff', 'M5 13L-6 30H0L-5 42L8 25H2Z');
-  else cut(c, '#fff2c6', 'M-9 28L-5 27L-4 40Z');
-}
-
 function paintSharedInteractiveTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, 'arena-altar-ring', 224, 224, c => {
     const cx = 112, cy = 112;
@@ -204,7 +172,7 @@ function paintSharedInteractiveTextures(scene: Phaser.Scene): void {
     c.fill();
   });
 
-  makeCanvas(scene, 'arena-crystal-nova', 256, 256, c => {
+  makeCanvas(scene, 'arena-altar-nova', 256, 256, c => {
     const g = c.createRadialGradient(128, 128, 16, 128, 128, 124);
     g.addColorStop(0, 'rgba(255,255,255,0.85)');
     g.addColorStop(0.42, 'rgba(255,255,255,0.34)');
@@ -323,14 +291,6 @@ export function prepareArenaMapTextures(scene: Phaser.Scene, mapId: ArenaMapId):
     c.lineWidth = 1;
     for (let y = 0; y < 320; y += 80) c.strokeRect(2.5, y + 2.5, 13, 75);
   });
-
-  makeCanvas(scene, crystalBaseKey(mapId), 80, 96, c => paintCrystalBase(c, mapId));
-
-  for (const crystal of spec.crystals) {
-    makeCanvas(scene, crystalSpireKey(mapId, crystal.color), 80, 96, c =>
-      paintCrystalSpire(c, mapId, crystal.color),
-    );
-  }
 
   paintSharedInteractiveTextures(scene);
   if (mapId === 'observatory') paintObservatoryMechanicTextures(scene);
