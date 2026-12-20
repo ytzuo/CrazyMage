@@ -1,3 +1,4 @@
+import { PearlBeds } from '../src/game/arena/PearlBeds.ts';
 import { StarGates } from '../src/game/arena/StarGates.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,5 +66,20 @@ test('star gates pair by glyph, freeze only at origin and give safe one-way trav
   assert.deepEqual(sites.map(s=>s.level),[0,0,1,1]);
   step(16500);assert.equal(player.view.x,b.x);
   player.moveTo(c.x,c.y);step();assert.equal(player.view.x,d.x);
+  device.reset();assert.ok(sites.every(s=>s.level===1));device.destroy();assert.equal(images(),0);
+});
+
+test('pearls mature, respect healing modifiers and only gold grants a moving projectile screen',()=>{
+  const {device,sites,step,player,events,enemies,images}=fixture(PearlBeds);
+  const go=i=>player.moveTo(sites[i].x,sites[i].y);
+  player.health.hurt(80);go(0);step();
+  assert.equal(player.health.current,45);assert.equal(enemies.shots.clears,0);
+  events.active=true;step(500);events.active=false;step();
+  assert.deepEqual(sites.map(s=>s.level),[0,2,2,2,2,2]);
+  go(1);step(25,.5);assert.equal(player.health.current,50);assert.equal(enemies.shots.clears,1);
+  step(12000);assert.equal(sites[1].level,1,'waiting on the shell does not harvest it');
+  go(2);step();assert.equal(player.health.current,66);
+  player.moveTo(1200,900);step(2950);
+  const before=enemies.shots.clears;step(200);assert.equal(enemies.shots.clears,before+1);
   device.reset();assert.ok(sites.every(s=>s.level===1));device.destroy();assert.equal(images(),0);
 });

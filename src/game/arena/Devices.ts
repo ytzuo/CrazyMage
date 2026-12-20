@@ -5,7 +5,7 @@ import type { Point2D } from './maps';
 import type { MapEvents } from './MapEvents';
 
 export interface DeviceMarker extends Point2D {
-  readonly glyph: 'lever' | 'moon' | 'star' | 'crystal';
+  readonly glyph: 'pearl' | 'lever' | 'moon' | 'star' | 'crystal';
   level: number; // 0 dormant, 1 ready, 2–3 active or enhanced
 }
 

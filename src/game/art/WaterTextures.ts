@@ -11,7 +11,6 @@ export const WATER_ART = {
   whale: 'water-whale-tex',
   whaleShadow: 'water-whale-shadow-tex',
   templeChevron: 'temple-chevron-tex',
-  templeSpring: 'temple-spring-tex',
   templeBubble: 'temple-bubble-tex',
   templeLanes: 'temple-lanes-tex',
 } as const;
@@ -264,17 +263,6 @@ export function prepareTempleTextures(scene: Phaser.Scene): void {
     c.beginPath();
     c.moveTo(5, 3); c.lineTo(22, 14); c.lineTo(5, 25);
     c.stroke();
-  });
-  make(scene, WATER_ART.templeSpring, 224, 224, c => {
-    const cx = 112, cy = 112;
-    c.fillStyle = 'rgba(64, 238, 170, 0.25)';
-    c.beginPath(); c.arc(cx, cy, 102, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(136, 255, 189, 0.85)';
-    c.lineWidth = 3;
-    c.beginPath(); c.arc(cx, cy, 102, 0, Math.PI * 2); c.stroke();
-    c.fillStyle = 'rgba(202, 255, 221, 0.96)';
-    c.fillRect(cx - 15, cy - 4, 30, 8);
-    c.fillRect(cx - 4, cy - 15, 8, 30);
   });
   make(scene, WATER_ART.templeBubble, 20, 20, c => {
     c.strokeStyle = 'rgba(150, 235, 239, 0.55)';

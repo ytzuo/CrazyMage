@@ -27,7 +27,7 @@ test('all four arena maps keep crystals, and altars safely inside playable bound
 
   for (const id of ARENA_MAPS) {
     const spec = ARENA_MAP_SPECS[id];
-    assert.equal(spec.crystals.length, id === 'foundry' || id === 'observatory' ? 0 : 6);
+    assert.equal(spec.crystals.length, id === 'sanctum' ? 6 : 0);
     assert.equal(spec.altars.length, 4);
     for (const c of spec.crystals) {
       assert.ok(c.x >= 180 && c.x <= 2220, `${id} crystal x in bounds`);

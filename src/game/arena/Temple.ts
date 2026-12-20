@@ -14,22 +14,15 @@ const track=(x:number,side:number)=>900+side*(350+115*Math.sin(x/310));
 
 export class TempleWater {
   time=0;
-  private springs:(Direction & {life:number;tick:number})[]=[];
   private lanesBuilt=false;
   private laneView?:Phaser.GameObjects.Image;
   private bubbles:Phaser.GameObjects.Image[]=[];
   private chevrons:Phaser.GameObjects.Image[]=[];
-  private springViews:Phaser.GameObjects.Image[]=[];
   reset(){
-    this.time=0;this.springs.length=0;
+    this.time=0;
     this.laneView?.destroy();this.laneView=undefined;this.lanesBuilt=false;
     for(const b of this.bubbles)b.destroy();this.bubbles.length=0;
     for(const c of this.chevrons)c.destroy();this.chevrons.length=0;
-    for(const s of this.springViews)s.destroy();this.springViews.length=0;
-  }
-  spring(x:number,y:number){
-    if(this.springs.length>=6)this.springs.shift();
-    this.springs.push({x,y,life:5000,tick:1000});
   }
   private get flow(){return (Math.floor(this.time/15000)%2?-1:1)*Math.min(1,(15000-this.time%15000)/2000);}
   speed(p:Direction,dir:Direction){
@@ -51,20 +44,9 @@ export class TempleWater {
     for(let i=0;i<36;i++){
       this.chevrons.push(scene.add.image(0,0,WATER_ART.templeChevron).setDisplaySize(22,22).setAlpha(0.65).setDepth(3.1));
     }
-    for(let i=0;i<6;i++){
-      this.springViews.push(scene.add.image(0,0,WATER_ART.templeSpring).setDisplaySize(224,224).setDepth(3.2).setVisible(false));
-    }
   }
-  update(scene:Phaser.Scene,dt:number,player:Player,paused:boolean,healing:number){
+  update(scene:Phaser.Scene,dt:number,paused:boolean){
     if(!paused) this.time+=dt;
-    for(let i=this.springs.length-1;i>=0;i--){
-      const p=this.springs[i];p.life-=dt;p.tick-=dt;
-      if(p.tick<=0){
-        p.tick+=1000;
-        if(Math.hypot(player.view.x-p.x,player.view.y-p.y)<=102)player.health.heal(3*healing);
-      }
-      if(p.life<=0)this.springs.splice(i,1);
-    }
     if(!scene.textures || typeof scene.add.image!=='function') return;
     this.ensureSprites(scene);
     const cam=scene.cameras?.main?.worldView;
@@ -97,15 +79,6 @@ export class TempleWater {
         const vis=x>=minX&&x<=maxX&&y>=minY&&y<=maxY;
         ch.setVisible(vis);
         if(vis)ch.setPosition(x,y).setRotation(rot).setTint(tint);
-      }
-    }
-    for(let i=0;i<this.springViews.length;i++){
-      const sv=this.springViews[i];
-      if(i<this.springs.length){
-        const p=this.springs[i];
-        sv.setPosition(p.x,p.y).setAlpha(Math.min(1,p.life/500)).setVisible(true);
-      }else{
-        sv.setVisible(false);
       }
     }
   }

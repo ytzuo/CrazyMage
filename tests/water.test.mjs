@@ -215,17 +215,13 @@ test('all 12 water upgrades compose cleanly and stay bounded in a sustained endl
   }
 });
 
-test('current reverses, pauses during the whale and a spring heals only five ticks', () => {
+test('current reverses and pauses during the whale', () => {
   const sea = new TempleWater();
   const pos = { x: 1200, y: 1250 + 115 * Math.sin(1200 / 310) };
-  let hp = 0;
-  const player = { view: pos, health: { heal(n) { hp += n; } } };
-  sea.spring(pos.x, pos.y);
   assert.equal(sea.speed(pos, aim), 1.35);
-  for (let i = 0; i < 6; i++) sea.update(scene, 1000, player, true, 1);
-  assert.equal(hp, 15);
+  for (let i = 0; i < 6; i++) sea.update(scene, 1000, true);
   assert.equal(sea.time, 0);
-  sea.update(scene, 15000, player, false, 1);
+  sea.update(scene, 15000, false);
   assert.equal(sea.speed(pos, aim), 0.8);
   sea.reset();
   assert.equal(sea.time, 0);

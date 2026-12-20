@@ -1,3 +1,4 @@
+import { PearlBeds } from './PearlBeds';
 import { StarGates } from './StarGates';
 import type { Devices, DeviceMarker } from './Devices';
 import { Sluices } from './Sluices';
@@ -195,6 +196,7 @@ export class ArenaInteractables {
     }
 
     if (mapId === 'observatory') this.devices = new StarGates(this.scene);
+    if (mapId === 'temple') this.devices = new PearlBeds(this.scene);
     if (mapId === 'foundry') this.devices = new Sluices(this.scene);
 
     // Breakable Elemental Crystals (base at depth 6, spire at depth 8)
@@ -427,7 +429,6 @@ export class ArenaInteractables {
       const blastDmg = crystalDamage(wave);
       const kind = this.spec.crystalKind;
       for (const det of dets) {
-        if(kind==='tide')this.temple.spring(det.x,det.y);
         if (kind === 'arcane' || kind === 'tide') {
           enemies.shots.clearWithin(det.x, det.y, INTERACTABLES.crystalDetonateRadius);
         }
@@ -451,7 +452,7 @@ export class ArenaInteractables {
       }
     }
 
-    if(this.mapId==='temple')this.temple.update(this.scene,delta,player,this.events.active,this.healing);
+    if (this.mapId === 'temple') this.temple.update(this.scene, delta, this.events.active);
     // 3. Update crystal hover, hit flash, and respawn timers
     const waveHp = crystalHealth(wave);
     for (let i = 0; i < this.crystals.length; i++) {
