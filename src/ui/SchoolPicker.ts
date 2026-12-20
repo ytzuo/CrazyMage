@@ -1,6 +1,6 @@
 import { launchLandscape } from './LaunchLandscape';
 import { launchStage } from './LaunchStage';
-import { arenaGlyph, crest, guideGlyph } from './LaunchGlyphs';
+import { crest, guideGlyph } from './LaunchGlyphs';
 import { TRIAL_WAVES } from '../game/trial/rules';
 import { ARENA_MAPS, ARENA_MAP_SPECS, DEFAULT_MAP, isArenaMap, type ArenaMapId } from '../game/arena/maps';
 import { MODE_NAMES, isGameMode, readRecords, formatTime, type GameMode } from '../game/modes';
@@ -69,7 +69,7 @@ export class SchoolPicker {
         <div class="launch-mode-options" role="group" aria-label="游戏模式"><button data-mode="race" aria-pressed="true"><span>竞速</span><small>20 波</small></button><button data-mode="endless" aria-pressed="false"><span>无尽</span><small aria-hidden="true">∞</small></button><button data-mode="trial" aria-pressed="false"><span>失控试炼</span><small>3 幕</small></button></div>
         <div class="launch-maps" role="group" aria-label="试验场地图">${ARENA_MAPS.map(id => {
           const spec = ARENA_MAP_SPECS[id];
-          return `<button class="launch-map map-${id}" data-map="${id}" aria-pressed="${id === DEFAULT_MAP}" aria-label="选择${spec.name}">${arenaGlyph(id)}<span>${spec.shortName}</span></button>`;
+          return `<button class="launch-map map-${id}" data-map="${id}" aria-pressed="${id === DEFAULT_MAP}" aria-label="选择${spec.name}"><i class="map-sym" aria-hidden="true"></i><span>${spec.shortName}</span></button>`;
         }).join('')}</div>
         <div class="launch-schools" role="group" aria-label="法术流派">${SCHOOLS.map(school=>{
           const symbol=school==='water' ? '<path d="M32 5Q9 32 12 42A21 21 0 0 0 53 41Q53 32 32 5Z"/><path class="sigil-core" d="M16 39Q24 30 33 39T49 38Q34 63 16 39Z"/>' : school==='fire'
