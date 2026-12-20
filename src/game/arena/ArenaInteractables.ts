@@ -1,6 +1,6 @@
 import { Conductors } from './Conductors';
 import { PearlBeds } from './PearlBeds';
-import { StarGates } from './StarGates';
+import { FrostOrreries } from './FrostOrreries';
 import type { Devices, DeviceMarker } from './Devices';
 import { Sluices } from './Sluices';
 import { Landscape } from './Landscape';
@@ -164,7 +164,7 @@ export class ArenaInteractables {
       case 'sanctum': this.devices = new Conductors(this.scene); break;
       case 'foundry': this.devices = new Sluices(this.scene); break;
       case 'temple': this.devices = new PearlBeds(this.scene); break;
-      case 'observatory': this.devices = new StarGates(this.scene); break;
+      case 'observatory': this.devices = new FrostOrreries(this.scene); break;
     }
 
     this.devices.prepareLights(parseInt(this.spec.accentHex.slice(1),16));
@@ -245,7 +245,7 @@ export class ArenaInteractables {
 
     if (this.mapId === 'temple') this.temple.update(this.scene, delta, this.events.active);
     this.devices.update(delta, player, enemies, this.events, this.healing);
-    this.devices.light(this.elapsed);
+    this.devices.light(this.elapsed, player.view);
     if (enemies.combatStopped || player.health.dead) return;
 
     // Update Observatory Starflow Lanes

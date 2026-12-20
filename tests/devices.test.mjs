@@ -1,6 +1,6 @@
 import { Conductors } from '../src/game/arena/Conductors.ts';
 import { PearlBeds } from '../src/game/arena/PearlBeds.ts';
-import { StarGates } from '../src/game/arena/StarGates.ts';
+import { FrostOrreries } from '../src/game/arena/FrostOrreries.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sluices } from '../src/game/arena/Sluices.ts';
@@ -9,7 +9,6 @@ import { Health } from '../src/game/combat/Health.ts';
 function fixture(Device) {
   let images = 0;
   const scene = {
-    cameras: { main: { centerOn() {} } },
     add: {
       image(x, y) {
         images++;
@@ -17,6 +16,23 @@ function fixture(Device) {
           {
             x,
             y,
+            setVisible(value) {
+              this.visible = value;
+              return this;
+            },
+            setPosition(x, y) {
+              this.x = x;
+              this.y = y;
+              return this;
+            },
+            setRotation(value) {
+              this.rotation = value;
+              return this;
+            },
+            setY(value) {
+              this.y = value;
+              return this;
+            },
             destroy() {
               images--;
             },
@@ -49,6 +65,9 @@ function fixture(Device) {
   };
   const enemies = {
     enemies: [],
+    has(e) {
+      return this.enemies.includes(e);
+    },
     hit(e, amount) {
       e.damage += amount;
     },
@@ -113,51 +132,83 @@ test('sluices sweep inward after warning, ignore buried enemies, and close for a
   assert.equal(images(), 0);
 });
 
-test('star gates pair by glyph, freeze only at origin and give safe one-way travel', () => {
-  const { device, player, sites, enemy, step, images } = fixture(StarGates);
-  const [a, b, c, d] = sites;
-  const frost = enemy(a.x, a.y),
-    safe = enemy(b.x, b.y);
-  assert.equal(a.glyph, b.glyph);
-  assert.notEqual(a.glyph, c.glyph);
-  player.moveTo(a.x + 100, a.y);
-  step();
-  assert.equal(b.level, 2);
-  player.moving = false;
+test('orreries arm three satellites, track moving targets and freeze in a bounded area without moving the player', () => {
+  const { device, player, sites, enemy, step, images } = fixture(FrostOrreries);
+  const [a, b] = sites;
   player.moveTo(a.x, a.y);
-  step();
-  assert.equal(a.level, 1);
-  player.moving = true;
-  player.moveTo(1200, 900);
-  step();
-  player.movementBlockers = [{ x: b.x, y: b.y, radius: 24 }];
-  player.moveTo(a.x, a.y);
-  step();
-  assert.equal(a.level, 1);
-  player.movementBlockers = [];
-  player.moveTo(1200, 900);
-  step();
-  player.moveTo(a.x, a.y);
-  step();
-  assert.equal(player.view.x, b.x);
-  assert.equal(frost.frozen, 1800);
-  assert.equal(safe.frozen, undefined);
-  assert.equal(player.health.hurt(10), false);
-  player.health.update(1000);
-  assert.equal(player.health.hurt(10), true);
+  step(600);
   assert.deepEqual(
-    sites.map((s) => s.level),
-    [0, 0, 1, 1],
+    sites.map((g) => g.level),
+    [0, 1, 1, 1],
   );
-  step(16500);
-  assert.equal(player.view.x, b.x);
-  player.moveTo(c.x, c.y);
-  step();
-  assert.equal(player.view.x, d.x);
-  device.reset();
-  assert.ok(sites.every((s) => s.level === 1));
+  assert.equal(player.view.x, a.x);
+  assert.equal(player.health.protected, false);
+  player.moveTo(b.x, b.y);
+  step(250);
+  assert.equal(b.level, 1);
+  const mob = enemy(b.x + 210, b.y),
+    elite = enemy(b.x + 405, b.y),
+    boss = enemy(b.x + 390, b.y, 'boss');
+  elite.elite = true;
+  const hidden = enemy(b.x + 270, b.y);
+  hidden.burrowed = true;
+  const spawning = enemy(b.x + 280, b.y);
+  spawning.spawning = 300;
+  const far = enemy(b.x + 445, b.y);
+  step(150);
+  assert.equal(mob.damage, 0);
+  mob.view.x += 90;
+  step(300);
+  assert.equal(mob.damage, 38);
+  assert.equal(mob.frozen, 1100);
+  assert.equal(elite.frozen, 600);
+  assert.equal(boss.frozen, 250);
+  step(3200);
+  assert.equal(mob.damage, 114);
+  assert.equal(hidden.damage + spawning.damage + far.damage, 0);
+  step(15000);
+  assert.equal(a.level, 1);
+  assert.equal(b.level, 1);
   device.destroy();
   assert.equal(images(), 0);
+});
+
+test('unspent stars expire, detached targets are dropped and a restart clears flights', () => {
+  const { device, player, sites, enemy, enemies, step } = fixture(FrostOrreries);
+  const [a, b] = sites;
+  player.moveTo(a.x, a.y);
+  step(10100);
+  const late = enemy(a.x, a.y);
+  step(1000);
+  assert.equal(late.damage, 0);
+  player.moveTo(b.x, b.y);
+  const target = enemy(b.x + 100, b.y);
+  step(550);
+  enemies.enemies.pop();
+  target.view.x = a.x;
+  const other = enemy(b.x + 120, b.y);
+  step(400);
+  assert.equal(late.damage, 0);
+  assert.equal(other.damage, 38);
+  step(550);
+  player.moveTo(1200, 900);
+  device.reset();
+  step(2000);
+  assert.equal(other.damage, 38);
+  assert.ok(sites.every((g) => g.level === 1));
+});
+
+test('a star launched just before expiry finishes its own flight while unused stars disappear', () => {
+  const { device, player, sites, enemy, step } = fixture(FrostOrreries);
+  const [a] = sites;
+  player.moveTo(a.x, a.y);
+  step(9900);
+  const target = enemy(a.x + 200, a.y);
+  step(180);
+  assert.equal(device.stars.filter((s) => s.visible).length, 1);
+  step(300);
+  assert.equal(target.damage, 38);
+  assert.ok(device.stars.every((s) => !s.visible));
 });
 
 test('pearls mature, respect healing modifiers and only gold grants a moving projectile screen', () => {
@@ -243,7 +294,7 @@ test('conductors form one bounded triangle, lightning recharges nodes and overla
 });
 
 test('every map has a visible starting device on portrait screens and keeps spawn clear', () => {
-  for (const kind of [PearlBeds, StarGates, Sluices, Conductors]) {
+  for (const kind of [PearlBeds, FrostOrreries, Sluices, Conductors]) {
     const { sites } = fixture(kind);
     assert.ok(sites.length >= 4 && sites.length <= 6);
     assert.ok(sites.some((s) => s.x >= 1255 && s.x <= 1340 && s.y > 900 && s.y <= 1130));
@@ -255,7 +306,7 @@ test('every map has a visible starting device on portrait screens and keeps spaw
 });
 
 test('device lighting reuses its images, minimap snapshots never contain scene objects', () => {
-  for (const kind of [PearlBeds, StarGates, Sluices, Conductors]) {
+  for (const kind of [PearlBeds, FrostOrreries, Sluices, Conductors]) {
     const { device, images, sites } = fixture(kind);
     device.prepareLights(0xfabfea);
     const baseline = images();

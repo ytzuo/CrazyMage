@@ -3,7 +3,7 @@ import { bakeCanvasTexture } from '../art/SpriteAtlas.ts';
 import type { ArenaMapId } from './maps';
 
 type Canvas = CanvasRenderingContext2D;
-export function cut(c: Canvas, ink: string, path: string) {
+export function cut(c: Canvas, ink: string | CanvasGradient, path: string) {
   c.fillStyle = ink;
   c.fill(new Path2D(path));
 }

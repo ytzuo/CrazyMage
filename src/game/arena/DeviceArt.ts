@@ -2,29 +2,29 @@ import type Phaser from 'phaser';
 import { bakeCanvasTexture } from '../art/SpriteAtlas.ts';
 import { cut, line, ring } from './Landscape.ts';
 
-type Canvas = CanvasRenderingContext2D;
-const ink = '#1a1627',
+export type Canvas = CanvasRenderingContext2D;
+export const ink = '#1a1627',
   honey = '#e8973f',
   cream = '#fff4bd',
   gold = '#ffd575';
-function shape(c: Canvas, fill: string, path: string, width = 3, edge = ink) {
+export function shape(c: Canvas, fill: string | CanvasGradient, path: string, width = 3, edge = ink) {
   cut(c, fill, path);
   line(c, edge, width, path);
 }
-function oval(c: Canvas, x: number, y: number, rx: number, ry: number, fill: string) {
+export function oval(c: Canvas, x: number, y: number, rx: number, ry: number, fill: string | CanvasGradient) {
   c.beginPath();
   c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
   c.fillStyle = fill;
   c.fill();
 }
-function flare(c: Canvas, x: number, y: number, size: number, color = cream) {
+export function flare(c: Canvas, x: number, y: number, size: number, color = cream) {
   c.save();
   c.translate(x, y);
   c.scale(size, size);
   cut(c, color, 'M0 -1L.2 -.2L.85 0L.2 .2L0 1L-.2 .2L-.85 0L-.2 -.2Z');
   c.restore();
 }
-function glow(c: Canvas, x: number, y: number, r: number, color: string) {
+export function glow(c: Canvas, x: number, y: number, r: number, color: string) {
   const g = c.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, color + 'cf');
   g.addColorStop(0.5, color + '46');
@@ -32,6 +32,22 @@ function glow(c: Canvas, x: number, y: number, r: number, color: string) {
   c.fillStyle = g;
   c.fillRect(x - r, y - r, r * 2, r * 2);
 }
+// Gradients are baked once. Keep the bright bevel on the upper left.
+export function shade(c: Canvas, x: number, y: number, dx: number, dy: number, ...colors: string[]) {
+  const g = c.createLinearGradient(x, y, x + dx, y + dy);
+  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+  return g;
+}
+export function part(scene: Phaser.Scene, key: string, size: number, paint: (c: Canvas) => void) {
+  bakeCanvasTexture(scene, key, size * 2, size * 2, (c) => {
+    c.translate(size, size);
+    c.scale(2, 2);
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    paint(c);
+  });
+}
+
 // Shared 2x print scale. Feet are at (0,0), positive y faces the player.
 export function printDevice(scene: Phaser.Scene, key: string, paint: (c: Canvas) => void) {
   bakeCanvasTexture(scene, key, 352, 352, (c) => {
@@ -103,43 +119,6 @@ export function paintHandle(c: Canvas) {
   flare(c, -26, -9, 9);
   c.restore();
   line(c, '#ffd366', 4, 'M-38 -39L-26 -50L-14 -39M-37 -51L-26 -61L-15 -51');
-}
-
-export function paintGate(c: Canvas, moon: boolean) {
-  const tint = moon ? '#5feaff' : '#ceb4ff';
-  shape(c, '#24346a', 'M-59 -4L-38 -16H40L59 -3V10L29 26H-30L-59 10Z', 4);
-  cut(c, '#4b668b', 'M-57 -2L-27 10H28L57 -2L28 19H-28Z');
-  line(c, '#dba255', 3, 'M-58 1L-28 14H28L57 1');
-  oval(c, 0, -5, 55, 15, tint);
-  shape(c, moon ? '#155593' : '#5046a3', 'M-43 -5V-56A43 43 0 0 1 43 -56V-5Q0 13 -43 -5Z');
-  glow(c, 0, -22, 46, moon ? '#45ebff' : '#b482ff');
-  line(c, '#89e3ff', 3, 'M-29 -21Q-42 -73 6 -79M27 -58Q42 -7 -13 -12');
-  line(c, '#ddfcff', 2, 'M-28 -42Q-26 -66 -8 -69M21 -30Q14 -18 -5 -18');
-  for (const [w, color] of [
-    [18, ink],
-    [13, '#956248'],
-    [7, '#ffcf6a'],
-    [2, cream],
-  ] as const)
-    line(c, color, w, 'M-46 -5V-54A46 46 0 0 1 46 -54V-5');
-  for (const side of [-1, 1]) {
-    c.save();
-    c.scale(side, 1);
-    shape(c, '#274171', 'M35 -36L45 -50L56 -38V1L45 7L35 2Z');
-    cut(c, '#78bcd4', 'M37 -32L45 -45V3L37 0Z');
-    shape(c, gold, 'M32 -7L56 -10L61 -3L58 6L44 11L31 6Z', 2);
-    cut(c, '#a86841', 'M32 0L44 4L60 -2L58 5L44 10L32 6Z');
-    shape(c, tint, 'M46 -73L56 -56L46 -41L37 -56Z', 2);
-    cut(c, '#fff7cb', 'M46 -71V-49L39 -56Z');
-    c.restore();
-  }
-  shape(c, gold, 'M-15 -97L0 -113L15 -97L0 -84Z');
-  cut(c, cream, 'M-14 -97L0 -111V-86Z');
-  if (moon) cut(c, cream, 'M6 -70A21 21 0 1 0 20 -38A21 21 0 0 1 6 -70Z');
-  else flare(c, 0, -48, 23);
-  flare(c, 20, -68, 5);
-  flare(c, -23, -28, 4);
-  line(c, cream, 3, 'M-20 1Q0 6 20 1');
 }
 
 export function paintShell(c: Canvas, stage: number) {

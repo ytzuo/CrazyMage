@@ -6,7 +6,7 @@ import type { Point2D } from './maps';
 import type { MapEvents } from './MapEvents';
 
 export interface DeviceMarker extends Point2D {
-  readonly glyph: 'pearl' | 'lever' | 'moon' | 'star' | 'bolt';
+  readonly glyph: 'pearl' | 'lever' | 'star' | 'bolt';
   level: number; // 0 dormant, 1 ready, 2–3 active or enhanced
 }
 
@@ -33,7 +33,7 @@ export abstract class Devices {
   }
   private readonly lights: { base: Phaser.GameObjects.Image; sparks: Phaser.GameObjects.Image }[] = [];
   private readonly snapshotMarkers: DeviceMarker[] = [];
-  private readonly still =
+  protected readonly still =
     typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   prepareLights(color: number) {
     prepareReadyLights(this.scene);
@@ -45,16 +45,17 @@ export abstract class Devices {
       });
     }
   }
-  light(ms: number) {
+  light(ms: number, player?: Point2D) {
     for (let i = 0; i < this.lights.length; i++) {
       const { base, sparks } = this.lights[i],
-        { level, y } = this.markers[i];
+        { level, x, y } = this.markers[i];
       base.setVisible(level > 0);
       sparks.setVisible(level > 0);
       if (!level) continue;
       const t = this.still ? 0.5 : 0.5 + 0.5 * Math.sin(ms * 0.003 + i * 1.2);
-      base.setAlpha(level > 1 ? 0.92 : 0.56 + 0.28 * t);
-      sparks.setY(y - 50 - 9 * t).setAlpha(0.34 + 0.64 * t);
+      const near = player ? Math.max(0, Math.min(1, (172 - Math.hypot(player.x - x, player.y - y)) / 120)) : 0;
+      base.setScale(1 - 0.12 * near).setAlpha(level > 1 ? 0.95 : 0.52 + 0.21 * t + 0.27 * near);
+      sparks.setY(y - 50 - 9 * t).setAlpha(0.16 + 0.48 * t + 0.36 * near);
     }
   }
   snapshot() {
