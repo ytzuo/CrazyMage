@@ -1,10 +1,10 @@
 import type Phaser from 'phaser';
-import atlasUrl from './inkbook.png?url';
+import atlasUrl from './inkbook.webp?url';
 import atlasJsonUrl from './inkbook.json?url';
 import { hasSpriteKey, INKBOOK_ATLAS_KEY } from '../../src/game/art/SpriteAtlas';
 
 /** Call in preload before other code registers character textures.
- * Loads inkbook.png + inkbook.json directly as one unified Phaser texture atlas,
+ * Loads inkbook.webp + inkbook.json directly as one unified Phaser texture atlas,
  * eliminating 193 CanvasTexture copies, ~35 MB duplicate RAM/VRAM, and GPU texture-switch flushes.
  */
 export function preloadInkbook(scene: Phaser.Scene): void {

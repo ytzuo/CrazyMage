@@ -1,6 +1,6 @@
 # 角色与敌人贴图
 
-当前主渲染管线优先使用预加载切分的 **版画角色图集**（`assets/inkbook/inkbook.png`，4096×2532，约 6.13 MB，含 193 帧），由 `assets/inkbook/install.ts`（`preloadInkbook` / `installInkbook`）在场景准备时拆分为同名同尺寸的 `CanvasTexture` 后立即释放源图；当图集加载失败时，自动回退至 2× 超采样 Canvas 2D 程序绘制器（`MageTextures.ts`、`MageLegTextures.ts`、`CharacterTextures.ts`、`EnemyModelDetails.ts`、`EnemyLegTextures.ts`、`SpecialEnemyTextures.ts`、`GuardianTextures.ts`、`WeaverTextures.ts`、`AstrolabeTextures.ts`、`FoundryTextures.ts`）。`FoundryAttackTextures.ts`（鸣铸炉主 13 张招式贴图）等法术/攻击特效纹理仍由程序初始化或懒生成缓存。游戏过程中只变换共享纹理上的 Image，不依赖网络图片或逐帧生成纹理。
+竞技场、敌人及强化图鉴使用同一张版画角色图集（`assets/inkbook/inkbook.webp`，4096×2532，约 1.51 MB，193 帧）。`assets/inkbook/install.ts` 显式传入 WebP 和帧坐标 JSON，由 Phaser 直接注册共享纹理。保留 PNG 供图标制作使用。更新画稿时应使用 `assets/inkbook/source/build.cjs` 同步生成 PNG、WebP（质量 90）和帧坐标。当图集加载失败时，自动回退至 2× 超采样 Canvas 2D 程序绘制器（`MageTextures.ts`、`MageLegTextures.ts`、`CharacterTextures.ts`、`EnemyModelDetails.ts`、`EnemyLegTextures.ts`、`SpecialEnemyTextures.ts`、`GuardianTextures.ts`、`WeaverTextures.ts`、`AstrolabeTextures.ts`、`FoundryTextures.ts`）。`FoundryAttackTextures.ts`（鸣铸炉主 13 张招式贴图）等法术/攻击特效纹理仍由程序初始化或懒生成缓存。游戏过程中只变换共享纹理上的 Image，不依赖网络图片或逐帧生成纹理。
 
 当前覆盖的完整版画美术范围（193 帧）：
 - **玩家法师（4 流派 × 男女 = 8 外观，60 帧）**：木刻印本风格，尖顶弯折巫师帽配元素徽章与围巾披风，砖红火焰（金焰杖）、冰蓝冰霜（浅白发色、双冰晶杖）、紫罗兰闪电（金围巾、八芒星电杖）、青绿/海青潮汐（水滴帽纹、金叉青晶杖），女法师采用金色麻花辫（冰霜为浅白麻花辫）；每人含整身、披风、躯干、头部、左臂（`256×384`，按 `0.25` 缩放到世界尺寸 `64×96`）与左右靴（`52×66`）共 7 帧，另含 4 柄流派法杖（`128×224`），并带动态连接杖柄的衣袖。

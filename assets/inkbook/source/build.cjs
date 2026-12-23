@@ -38,6 +38,7 @@ for(const key of keys){
 const sheet=createCanvas(atlas.width,y+row+2);
 sheet.getContext('2d').drawImage(atlas,0,0);
 save('inkbook',sheet);
+write('inkbook.webp',sheet.encodeSync('webp',90));
 write('inkbook.json',JSON.stringify({frames,meta:{image:'inkbook.png',format:'RGBA8888',size:{w:sheet.width,h:sheet.height},scale:'1'}},null,2)+'\n');
 write('catalog.json',JSON.stringify({mages,enemies,bosses,joints,legOverlap:8,mage:{res:2,body:[128,192],leg:{y:167,left:39,right:64},pivots:{torso:[64,128],cape:[63,114],head:[63,111],arm:[43,116]}}},null,2)+'\n');
 console.log(keys.length,'textures',sheet.width,sheet.height);
