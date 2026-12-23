@@ -1,4 +1,20 @@
-# 桌面与安卓打包发布指南（Tauri v2）
+# 网页、桌面与安卓打包发布指南
+
+## Web 静态发布包
+
+在仓库根目录运行以下命令。只构建 Web 时使用 Node.js 和 Python 3，无需安装 Rust 或 Android SDK。
+
+```sh
+npm ci
+npm run build
+python3 tools/package-web.py
+```
+
+脚本生成 `unstable-mage-web.zip` 并输出 SHA-256。压缩包根目录包含游戏入口、三本图鉴、`assets/` 和展示页封面 `cover.webp`。将内容解压到静态站点的子目录即可运行，访问目录时保留末尾斜杠，如 `/games/mage/`。
+
+GitHub Actions 的 `verify` 任务会上传 `mage-web` 构建产物。桌面和 Android 构建成功后，原有发布任务将 Web 压缩包与各平台安装包一并放入 Release。MyBlog 选定已发布的标签后，应使用同一次构建日志中的 SHA-256 核对压缩包。
+
+## 原生应用
 
 本项目使用 **Tauri v2** 将同一份前端产物（`dist/`）打包为四端独立离线应用：
 

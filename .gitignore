@@ -2,6 +2,7 @@
 node_modules/
 .pnpm-store/
 dist/
+/unstable-mage-web.zip
 coverage/
 .vite/
 .cache/
