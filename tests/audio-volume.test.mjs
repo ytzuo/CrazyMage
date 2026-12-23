@@ -197,7 +197,7 @@ test('GameAudio switches cleanly between home, battle, and Boss loops with at mo
   }
 });
 
-test('GameAudio with lazySchools defers school SFX until loadSchool and deduplicates loads', async () => {
+test('GameAudio with lazySchools defers shared combat and school SFX until loadSchool and deduplicates loads', async () => {
   const prevWindow = globalThis.window;
   const prevDoc = globalThis.document;
   const prevCtx = globalThis.AudioContext;
@@ -234,10 +234,11 @@ test('GameAudio with lazySchools defers school SFX until loadSchool and deduplic
     };
     const audio = new GameAudio(urls, undefined, undefined, undefined, { lazySchools: true });
     await audio.ready;
-    assert.deepEqual(fetched.slice().sort(), ['/shield_break.m4a', '/ui_select.m4a']);
-    assert.equal(audio.status.loaded, 2);
+    assert.deepEqual(fetched, ['/ui_select.m4a']);
+    assert.equal(audio.status.loaded, 1);
 
     await audio.loadSchool('fire');
+    assert.ok(fetched.includes('/shield_break.m4a'));
     assert.equal(audio.status.loaded, 3);
     assert.ok(fetched.includes('/fire_cast_01.m4a'));
     assert.ok(!fetched.includes('/ice_cast_01.m4a'));

@@ -94,12 +94,7 @@ export class GameAudio {
     window.addEventListener('keydown', unlock, { signal, capture: true });
     window.addEventListener('blur', () => { this.stop(); this.pauseCombatMusic(false); }, { signal });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.stop(); this.pauseCombatMusic(false); } }, { signal });
-    if (options?.lazySchools) {
-      const coreIds = Object.keys(urls).filter(id => !SCHOOL_PREFIXES.some(p => id.startsWith(p)));
-      this.ready = this.loadCues(coreIds);
-    } else {
-      this.ready = this.loadCues(Object.keys(urls));
-    }
+    this.ready = this.loadCues(options?.lazySchools ? ['ui_select'] : Object.keys(urls));
   }
   private ensureContext(): AudioContext | null {
     if (this.context || this.disposed) return this.context;
@@ -139,12 +134,14 @@ export class GameAudio {
     this.startHomeMusic();
     this.startCombatMusic();
   }
-  /** Lazily fetch & decode all cues for one school (idempotent). */
+  /** Prepare shared combat cues and the selected school during the countdown. */
   loadSchool(school: School): Promise<void> {
     if (this.loadedSchools.has(school)) return Promise.resolve();
     this.loadedSchools.add(school);
     const prefix = `${school}_`;
-    return this.loadCues(Object.keys(this.urls).filter(id => id.startsWith(prefix)));
+    return this.loadCues(Object.keys(this.urls).filter(id =>
+      id !== 'ui_select' && (id.startsWith(prefix) || !SCHOOL_PREFIXES.some(p => id.startsWith(p)))
+    ));
   }
   /** Lazily fetch (and decode once AudioContext is available) a specific set of cue IDs (idempotent). */
   async loadCues(ids: readonly string[]): Promise<void> {
